@@ -23,6 +23,8 @@ interface Pres {
   created_at: string; theme: string; font_style: string;
   is_published: boolean;
   dynamic_theme?: any;
+  include_speeches?: boolean | null;
+  presenters_names?: unknown;
   hosting_expires_at?: string | null;
   offline_since?: string | null;
   cover?: { slide_type: string; layout_template: string; content: any } | null;
@@ -74,7 +76,7 @@ const Dashboard = () => {
   const load = async () => {
     if (!user) return;
     const { data } = await supabase.from("presentations")
-      .select("id,title,slug,slides_count,view_count,created_at,theme,font_style,is_published,dynamic_theme,hosting_expires_at,offline_since")
+      .select("id,title,slug,slides_count,view_count,created_at,theme,font_style,is_published,dynamic_theme,include_speeches,presenters_names,hosting_expires_at,offline_since")
       .eq("user_id", user.id).is("deleted_at", null).order("created_at", { ascending: false });
     const items = (data as any[]) ?? [];
 
@@ -289,7 +291,11 @@ const Dashboard = () => {
                           <Pencil className="h-4 w-4" />
                         </Link>
                       </Button>
-                      <ExportMenu presentationId={p.id} title={p.title} themeId={p.theme} fontId={p.font_style} slug={p.slug} variant="ghost" size="icon" label={`Exportar ${p.title}`} />
+                      <ExportMenu
+                        presentationId={p.id} title={p.title} themeId={p.theme} fontId={p.font_style} slug={p.slug}
+                        includeSpeeches={!!p.include_speeches} presentersNames={Array.isArray(p.presenters_names) ? (p.presenters_names as string[]) : []}
+                        variant="ghost" size="icon" label={`Exportar ${p.title}`}
+                      />
                       <Button variant="ghost" size="sm" onClick={() => togglePublished(p)} title={p.is_published ? "Tornar privada" : "Publicar"} aria-label={p.is_published ? `Tornar ${p.title} privada` : `Publicar ${p.title}`}>
                         {p.is_published ? <Lock className="h-4 w-4" /> : <Globe className="h-4 w-4" />}
                       </Button>

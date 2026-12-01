@@ -1,39 +1,64 @@
-// Client-side PDF export.
-// Renders each slide off-screen at 1920x1080 using SlideRenderer (no animations),
-// captures it via html2canvas and assembles a 16:9 landscape PDF using jsPDF.
-// Produces a true-to-layout PDF (matches the on-screen design), independent of
-// browser print dialogs.
+// Export PDF da apresentação.
 //
-// Motor v2: a renderização offscreen vive em ./exportRaster e liga os
-// fallbacks estáticos dos efeitos de cena (html2canvas não desenha filter,
-// backdrop-filter nem mix-blend-mode), para o arquivo bater com a tela.
+// Cada slide é rasterizado pelo motor de exportação (./exportRaster: o mesmo
+// SlideRenderer da tela, sem animação, num palco de 1920×1080) e entra no PDF
+// como JPEG — embutido direto, sem o jsPDF decodificar e recomprimir PNG em
+// JavaScript, o que era a etapa mais lenta e deixava o arquivo pesado.
+//
+// Por cima da imagem vai uma camada de texto invisível nas posições em que o
+// navegador pintou cada linha: o PDF fica pesquisável e o texto pode ser
+// selecionado e copiado. Cada slide vira também um marcador (sumário lateral).
 import { jsPDF } from "jspdf";
-import { rasterizeSlide } from "@/lib/exportRaster";
+import { canvasToBytes, captureEach, createSlideRasterizer, SLIDE_W, type RasterSlide, type TextBlock } from "@/lib/exportRaster";
+import { downloadBlob, exportFileName, throwIfAborted, toPdfText, type ExportProgress } from "@/lib/exportFiles";
 import type { ThemeColors } from "@/lib/slugify";
 import type { CreativeBrief } from "@/lib/creativeBrief";
 
-interface SlideRow {
-  id?: string;
-  position: number;
-  slide_type: string;
-  layout_template: string | null;
-  content: any;
-}
+/** Página 16:9 do PowerPoint (13,333 × 7,5 pol.): impressão e tela no mesmo tamanho. */
+export const PDF_PAGE_W = 960;
+export const PDF_PAGE_H = 540;
 
-interface ExportPdfOpts {
+export type PdfQuality = "standard" | "high";
+
+const QUALITY: Record<PdfQuality, { scale: number; jpeg: number }> = {
+  // 1920×1080: leve, ótimo para tela e envio.
+  standard: { scale: 1, jpeg: 0.9 },
+  // 3840×2160: nítido em projetor 4K e na impressão.
+  high: { scale: 2, jpeg: 0.92 },
+};
+
+export interface ExportPdfOpts {
   title: string;
   themeId: string;
   fontId: string;
-  slides: SlideRow[];
+  slides: RasterSlide[];
   dynamicTheme?: Partial<ThemeColors> | null;
-  /**
-   * Brief do Creative Director. Sem ele o PDF era rasterizado com a
-   * densidade/espaçamento padrão do SlideRenderer, enquanto a tela usava a
-   * densidade do brief — o arquivo exportado não batia com o que o usuário
-   * via. Mesma fonte de verdade nos dois caminhos.
-   */
+  /** Brief do Creative Director: mesma densidade/espaçamento da tela. */
   creativeBrief?: CreativeBrief | null;
-  onProgress?: (current: number, total: number) => void;
+  quality?: PdfQuality;
+  /** Camada de texto invisível (pesquisa e cópia). Padrão: ligada. */
+  searchable?: boolean;
+  onProgress?: ExportProgress;
+  signal?: AbortSignal;
+}
+
+/** Escreve as linhas medidas como texto invisível, esticado à largura pintada. */
+export function addInvisibleText(pdf: jsPDF, blocks: TextBlock[], pageScale: number, offsetX = 0, offsetY = 0): void {
+  pdf.setFont("helvetica", "normal");
+  for (const block of blocks) {
+    for (const line of block.lines) {
+      const text = toPdfText(line.text).trim();
+      if (!text || line.w < 2) continue;
+      const size = Math.max(1, line.fontSize * pageScale);
+      pdf.setFontSize(size);
+      const natural = pdf.getTextWidth(text);
+      if (natural <= 0) continue;
+      const horizontalScale = Math.min(4, Math.max(0.25, (line.w * pageScale) / natural));
+      // Linha da base aproximada: 80% da altura da caixa da linha.
+      const baseline = offsetY + (line.y + line.h * 0.8) * pageScale;
+      pdf.text(text, offsetX + line.x * pageScale, baseline, { renderingMode: "invisible", horizontalScale });
+    }
+  }
 }
 
 export async function exportPresentationToPdf({
@@ -43,34 +68,46 @@ export async function exportPresentationToPdf({
   slides,
   dynamicTheme = null,
   creativeBrief = null,
+  quality = "high",
+  searchable = true,
   onProgress,
-}: ExportPdfOpts) {
+  signal,
+}: ExportPdfOpts): Promise<void> {
   if (!slides.length) throw new Error("Nenhum slide para exportar");
+  const q = QUALITY[quality];
+  const total = slides.length;
+  onProgress?.(0, total);
 
-  // 16:9 landscape. Use 'pt' so we can think in a stable 1280x720 canvas (PDF points).
-  const PDF_W = 1280;
-  const PDF_H = 720;
-  const pdf = new jsPDF({ orientation: "landscape", unit: "pt", format: [PDF_W, PDF_H] });
-  pdf.setProperties({ title, creator: "SlideAI" });
-
-  for (let i = 0; i < slides.length; i++) {
-    onProgress?.(i, slides.length);
-    const dataUrl = await rasterizeSlide(slides[i], {
-      themeId,
-      fontId,
-      // Fonte de verdade do tema: a coluna presentations.dynamic_theme
-      // (passada por quem chama). O legado content.dynamic_theme do primeiro
-      // slide fica só como fallback para decks antigos.
-      dynamicTheme: dynamicTheme ?? slides[0]?.content?.dynamic_theme ?? null,
-      creativeBrief,
-      index: i,
-    });
-    if (i > 0) pdf.addPage([PDF_W, PDF_H], "landscape");
-    pdf.addImage(dataUrl, "PNG", 0, 0, PDF_W, PDF_H, undefined, "FAST");
+  // Fonte de verdade do tema: presentations.dynamic_theme (passada por quem
+  // chama); o legado content.dynamic_theme do primeiro slide é só fallback.
+  const look = { themeId, fontId, dynamicTheme: dynamicTheme ?? slides[0]?.content?.dynamic_theme ?? null, creativeBrief };
+  const raster = await createSlideRasterizer(look, slides, signal);
+  let pages: { jpeg: Promise<Uint8Array>; text: TextBlock[] }[];
+  try {
+    pages = await captureEach(
+      raster,
+      slides,
+      { scale: q.scale, background: "#000000", collectText: searchable },
+      // A codificação do JPEG roda em paralelo com os próximos slides.
+      ({ canvas, text }) => ({ jpeg: canvasToBytes(canvas, "image/jpeg", q.jpeg), text }),
+      { signal, onProgress },
+    );
+  } finally {
+    raster.dispose();
   }
 
-  onProgress?.(slides.length, slides.length);
+  const pdf = new jsPDF({ orientation: "landscape", unit: "pt", format: [PDF_PAGE_W, PDF_PAGE_H], compress: true });
+  pdf.setProperties({ title, creator: "SlideAI", subject: `${total} slides` });
+  const pageScale = PDF_PAGE_W / SLIDE_W;
+  for (let i = 0; i < pages.length; i++) {
+    throwIfAborted(signal);
+    if (i > 0) pdf.addPage([PDF_PAGE_W, PDF_PAGE_H], "landscape");
+    const bytes = await pages[i].jpeg;
+    pdf.addImage(bytes, "JPEG", 0, 0, PDF_PAGE_W, PDF_PAGE_H, `slide-${i}`, "NONE");
+    if (searchable) addInvisibleText(pdf, pages[i].text, pageScale);
+    const headline = toPdfText(String(slides[i]?.content?.headline ?? "")).trim();
+    try { pdf.outline.add(null, `${i + 1}. ${headline || `Slide ${i + 1}`}`.slice(0, 120), { pageNumber: i + 1 }); } catch { /* sumário é opcional */ }
+  }
 
-  const safeName = title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60) || "apresentacao";
-  pdf.save(`${safeName}.pdf`);
+  downloadBlob(pdf.output("blob"), exportFileName(title, "pdf"));
 }
