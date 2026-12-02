@@ -6,7 +6,8 @@
 //   • Âncoras de transição entre apresentadores
 //
 // NUNCA renderizado dentro do slide — só no editor.
-// Inclui exportar (TXT) e imprimir (script formatado).
+// Exportar: menu único (PDF, PDF com slides, Word, Markdown, TXT, imprimir),
+// com o roteiro completo ou só as falas de um apresentador.
 // ============================================================
 import { useEffect, useMemo, useState } from "react";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
@@ -15,7 +16,9 @@ import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
-import { Download, Printer, Users, X, FileDown, FileText, Sparkles, Loader2 } from "lucide-react";
+import { Users, X, Sparkles, Loader2 } from "lucide-react";
+import { SpeechExportMenu } from "@/components/SpeechExportMenu";
+import type { DeckLook, RasterSlide } from "@/lib/exportRaster";
 
 export interface PresenterEntry {
   id: string;
@@ -33,7 +36,9 @@ interface SlideNoteData {
 }
 
 interface PresenterNotesPanelProps {
-  slides: Array<{ headline?: string; presenters_data?: PresenterEntry[] }>;
+  slides: Array<{ headline?: string; presenters_data?: PresenterEntry[]; speaker_notes?: string | null }>;
+  /** Slides e aparência do deck: habilita o roteiro com as imagens dos slides. */
+  getExportDeck?: () => { slides: RasterSlide[]; look: DeckLook };
   activeIdx: number;
   presentationTitle: string;
   presentersNames: string[];
@@ -48,84 +53,6 @@ interface PresenterNotesPanelProps {
 }
 
 
-function downloadTxt(filename: string, content: string) {
-  const blob = new Blob([content], { type: "text/plain;charset=utf-8" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = filename;
-  a.click();
-  URL.revokeObjectURL(url);
-}
-
-function buildFullScript(
-  title: string,
-  slides: Array<{ headline?: string; presenters_data?: PresenterEntry[] }>,
-): string {
-  const parts: string[] = [];
-  parts.push(`# ${title}\n# Roteiro de falas — apresentação completa\n`);
-  slides.forEach((s, i) => {
-    parts.push(`\n══════════════════════════════════════════`);
-    parts.push(`SLIDE ${i + 1} — ${s.headline ?? "(sem título)"}`);
-    parts.push(`══════════════════════════════════════════`);
-    const presenters = s.presenters_data ?? [];
-    if (presenters.length === 0) {
-      parts.push(`(Sem falas atribuídas)`);
-    } else {
-      presenters.forEach((p) => {
-        parts.push(`\n► ${p.name || "Apresentador"}`);
-        if (p.transition_anchor) parts.push(`  ↪ ${p.transition_anchor}`);
-        if (p.exact_speech) {
-          parts.push(`\n  🎤 FALA:`);
-          parts.push(p.exact_speech.split("\n").map((l) => `     ${l}`).join("\n"));
-        }
-      });
-    }
-  });
-  return parts.join("\n");
-}
-
-/** Texto do deck (escrito pelo usuário ou pela IA) entra como texto, nunca como HTML. */
-const esc = (v: unknown): string =>
-  String(v ?? "").replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch]!);
-
-function printScript(rawTitle: string, slides: Array<{ headline?: string; presenters_data?: PresenterEntry[] }>) {
-  // A janela de impressão é da mesma origem do app: HTML vindo do conteúdo
-  // rodaria com a sessão do usuário.
-  const title = esc(rawTitle);
-  const w = window.open("", "_blank", "width=900,height=700");
-  if (!w) return;
-  const html = `
-    <html><head><title>${title} — Roteiro</title>
-    <style>
-      body{font-family:Georgia,serif;max-width:780px;margin:40px auto;padding:0 30px;line-height:1.6;color:#222}
-      h1{font-size:28px;border-bottom:2px solid #222;padding-bottom:10px}
-      h2{font-size:18px;margin-top:36px;background:#f5f5f5;padding:8px 12px;border-left:4px solid #A855F7}
-      h3{font-size:14px;margin-top:18px;color:#444;text-transform:uppercase;letter-spacing:0.05em}
-      .pres{margin-top:14px;padding-left:14px;border-left:3px solid #ddd}
-      .anchor{font-style:italic;color:#666;font-size:13px;margin-bottom:8px}
-      .speech{background:#eef6ff;padding:10px 14px;border-radius:6px;font-size:15px;font-weight:500;margin-top:8px}
-      .slide-no{color:#A855F7;font-weight:bold}
-      @media print{body{margin:20px}h2{break-before:page}}
-    </style></head><body>
-    <h1>${title}</h1>
-    ${slides.map((s, i) => `
-      <h2><span class="slide-no">Slide ${i + 1}.</span> ${s.headline ? esc(s.headline) : "(sem título)"}</h2>
-      ${(s.presenters_data ?? []).map((p) => `
-        <div class="pres">
-          <h3>${esc(p.name || "Apresentador")}</h3>
-          ${p.transition_anchor ? `<div class="anchor">↪ ${esc(p.transition_anchor)}</div>` : ""}
-          ${p.exact_speech ? `<div class="speech"><strong>Fala:</strong><br>${esc(p.exact_speech).replace(/\n/g, "<br>")}</div>` : ""}
-        </div>
-      `).join("")}
-    `).join("")}
-    </body></html>
-  `;
-  w.document.write(html);
-  w.document.close();
-  setTimeout(() => w.print(), 400);
-}
-
 export const PresenterNotesPanel = ({
   slides,
   activeIdx,
@@ -138,6 +65,7 @@ export const PresenterNotesPanel = ({
   onClose,
   id,
   className,
+  getExportDeck,
 }: PresenterNotesPanelProps) => {
   const current = slides[activeIdx];
   // Garantir que todos os apresentadores configurados tenham entrada
@@ -173,34 +101,16 @@ export const PresenterNotesPanel = ({
           <Users className="h-3.5 w-3.5 text-primary" /> Falas dos apresentadores
         </span>
         <div className="flex items-center gap-1">
-          <Button
-            size="icon" variant="ghost" className="h-7 w-7"
-            title="Exportar roteiro em PDF (com numeração e contagem de palavras)"
-            onClick={async () => (await import("@/lib/exportScript")).exportScriptToPdf(presentationTitle, slides as any)}
-          >
-            <FileDown className="h-3.5 w-3.5" />
-          </Button>
-          <Button
-            size="icon" variant="ghost" className="h-7 w-7"
-            title="Exportar roteiro em DOCX (Word)"
-            onClick={async () => (await import("@/lib/exportScript")).exportScriptToDocx(presentationTitle, slides as any)}
-          >
-            <FileText className="h-3.5 w-3.5" />
-          </Button>
-          <Button
-            size="icon" variant="ghost" className="h-7 w-7"
-            title="Exportar TXT simples"
-            onClick={() => downloadTxt(`${presentationTitle}-roteiro.txt`, buildFullScript(presentationTitle, slides))}
-          >
-            <Download className="h-3.5 w-3.5" />
-          </Button>
-          <Button
-            size="icon" variant="ghost" className="h-7 w-7"
-            title="Imprimir roteiro completo"
-            onClick={() => printScript(presentationTitle, slides)}
-          >
-            <Printer className="h-3.5 w-3.5" />
-          </Button>
+          <SpeechExportMenu
+            presentersNames={presentersNames}
+            canIncludeSlides={!!getExportDeck}
+            getSource={() => ({
+              title: presentationTitle,
+              presentersNames,
+              slides: slides.map((s) => ({ headline: s.headline, speaker_notes: s.speaker_notes ?? null, presenters_data: s.presenters_data ?? [] })),
+              deck: getExportDeck?.(),
+            })}
+          />
           <button type="button" onClick={onClose} aria-label="Fechar painel de falas" title="Fechar" className="hover:bg-muted rounded p-1 [@media(pointer:coarse)]:p-2.5">
             <X className="h-3 w-3" />
           </button>

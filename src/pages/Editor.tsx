@@ -931,7 +931,10 @@ const Editor = () => {
             <Button asChild variant="ghost" size="sm" className="hidden lg:inline-flex">
               <Link to={`/slides/${pres.slug}`} target="_blank" aria-label="Apresentar (abre em nova aba)"><Play className="h-4 w-4" /> <span className="hidden md:inline">Apresentar</span></Link>
             </Button>
-            <ExportMenu presentationId={pres.id} getDeck={getExportDeck} title={pres.title} themeId={pres.theme} fontId={pres.font_style} slug={pres.slug} />
+            <ExportMenu
+              presentationId={pres.id} getDeck={getExportDeck} getCurrentIndex={() => activeIdx} title={pres.title} themeId={pres.theme}
+              fontId={pres.font_style} slug={pres.slug} includeSpeeches={!!pres.include_speeches} presentersNames={pres.presenters_names ?? []}
+            />
             {/* Celular e tablet: zoom, publicar e apresentar num menu (como o "⋯" do Canva). */}
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
@@ -1142,8 +1145,13 @@ const Editor = () => {
           <PresenterNotesPanel
             slides={slides.map((s, i) => ({
               headline: s.content?.headline,
+              speaker_notes: s.speaker_notes,
               presenters_data: ensurePresenterSpeeches(s as any, pres.presenters_names ?? [], i) as any,
             }))}
+            getExportDeck={() => {
+              const deck = getExportDeck();
+              return { slides: deck.slides, look: { themeId: pres.theme, fontId: pres.font_style, dynamicTheme: deck.dynamicTheme ?? null, creativeBrief: deck.creativeBrief ?? null } };
+            }}
             activeIdx={activeIdx}
             presentationTitle={pres.title}
             presentersNames={pres.presenters_names ?? []}

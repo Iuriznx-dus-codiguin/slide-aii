@@ -223,6 +223,9 @@
     display: block !important;
   }
   .print-slide:last-child { page-break-after: auto; }
+  /* Visualizador: na impressão só o deck de impressão (sem o palco, o HUD e a barra de progresso). */
+  .slide-viewer > :not(.print-deck) { display: none !important; }
+  .slide-viewer { min-height: 0 !important; display: block !important; }
 }
 
 /* ========== Slide transition keyframes ========== */

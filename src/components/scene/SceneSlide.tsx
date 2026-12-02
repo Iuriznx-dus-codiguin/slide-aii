@@ -199,8 +199,7 @@ const SceneText = ({ c, type, theme, displayFont, ctrl, anchorsOn, hero, showBul
 
 export const SceneSlide = ({ slide, theme, fontId, bodyFont, displayFont, index, noAnimate, dynamicMode, creativeBrief }: SceneSlideProps) => {
   const c = slide.content ?? {};
-  const { staticEffects, only } = useSceneRender();
-  const visualOnly = only === "visual";
+  const { staticEffects } = useSceneRender();
   const visual: SceneVisual | undefined = c.visual;
   const model = useMemo(() => buildVisualModel(visual), [visual]);
   const layout = sceneLayoutFor(slide.layout_template, !!model);
@@ -266,7 +265,7 @@ export const SceneSlide = ({ slide, theme, fontId, bodyFont, displayFont, index,
 
   const framed = (node: ReactNode, withFrame = true) => (
     <div className="relative w-full h-full min-h-0" data-scene-slot="visual">
-      {withFrame && !hasMedia && !visualOnly && <FocalFrame theme={theme} />}
+      {withFrame && !hasMedia && <FocalFrame theme={theme} />}
       {node}
     </div>
   );
@@ -338,19 +337,6 @@ export const SceneSlide = ({ slide, theme, fontId, bodyFont, displayFont, index,
   // Sem bloco visual renderizável (não deveria acontecer: o SlideRenderer só
   // manda para cá slides com visual), mostra só o texto.
   if (!body) body = <SceneText {...textProps} hero />;
-
-  // Export PPTX: só o visual, sobre fundo transparente, com o texto ocupando
-  // o mesmo espaço (invisível) para o layout não mudar.
-  if (visualOnly) {
-    return (
-      <div className="relative w-full h-full overflow-hidden scene-visual-only" style={{ color: theme.text, fontFamily: bodyFont, containerType: "size" }}>
-        <style>{".scene-visual-only [data-scene-text]{visibility:hidden}"}</style>
-        {fullBleed
-          ? <div className="absolute inset-0" data-scene-slot="visual">{visualNode}</div>
-          : <div className="absolute inset-0" style={{ padding: spec.padding }}>{body}</div>}
-      </div>
-    );
-  }
 
   return (
     <div className="relative w-full h-full overflow-hidden" style={{ color: theme.text, fontFamily: bodyFont, containerType: "size", background: theme.bg }}>

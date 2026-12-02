@@ -9,6 +9,7 @@ import { Seo } from "@/components/Seo";
 import { absoluteUrl, truncateDescription } from "@/lib/seo";
 import { SlideStage } from "@/components/SlideStage";
 import { ExportMenu, type ExportDeck } from "@/components/ExportMenu";
+import { MotionConfig } from "framer-motion";
 import { CinematicHUD, actForSlide, type NarrativeAct } from "@/components/CinematicHUD";
 import { toast } from "sonner";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -273,7 +274,7 @@ const SlideViewer = () => {
   );
 
   return (
-    <div className="min-h-screen bg-black text-white flex flex-col select-none">
+    <div className="slide-viewer min-h-screen bg-black text-white flex flex-col select-none">
       <Seo
         title={`${pres.title} | SlideAI`}
         description={seoDescription}
@@ -345,7 +346,11 @@ const SlideViewer = () => {
             {pres.include_speeches && (
               <PresenterNotesPopover slide={current} slideIndex={idx} presentersNames={pres.presenters_names ?? []} />
             )}
-            <ExportMenu presentationId={pres.id} getDeck={getDeck} title={pres.title} themeId={pres.theme} fontId={pres.font_style} slug={pres.slug} variant="ghost" size="sm" className="text-white hover:bg-white/10 hover:text-white" />
+            <ExportMenu
+              presentationId={pres.id} getDeck={getDeck} getCurrentIndex={() => idx} title={pres.title} themeId={pres.theme} fontId={pres.font_style}
+              slug={pres.slug} includeSpeeches={!!pres.include_speeches} presentersNames={pres.presenters_names ?? []}
+              variant="ghost" size="sm" className="text-white hover:bg-white/10 hover:text-white"
+            />
             <Button variant="ghost" size="sm" className="text-white hover:bg-white/10" onClick={toggleFullscreen} aria-label={fullscreen ? "Sair da tela cheia" : "Apresentar em tela cheia"}>
               {fullscreen ? <Minimize2 className="h-4 w-4" aria-hidden /> : <Maximize2 className="h-4 w-4" aria-hidden />}
               <span className="hidden md:inline ml-1">Apresentar</span>
@@ -364,7 +369,6 @@ const SlideViewer = () => {
       {/* Slide canvas — fullscreen: 100vw/100vh com letterbox 16:9 */}
       <main ref={stageRef} className={`flex-1 flex items-center justify-center relative ${fullscreen ? "p-0" : "p-2 md:p-6"}`}>
         <div
-          data-export-target="slide"
           role="region"
           aria-roledescription="slide"
           aria-label={`Slide ${idx + 1} de ${slides.length}`}
@@ -420,7 +424,12 @@ const SlideViewer = () => {
       )}
       {/* Hidden print-only deck — every slide becomes a printable A4-landscape page */}
       {printDeck && (
-        <div className="hidden print:block" data-no-print="false">
+        <div className="print-deck hidden print:block">
+          {/* Sem data-no-print: a regra [data-no-print] do index.css esconde o
+              elemento na impressão qualquer que seja o valor (o deck saía em
+              branco). Na impressão só este deck aparece (.slide-viewer no
+              index.css); animações pulam para o estado final. */}
+          <MotionConfig skipAnimations>
           {slides.map((s, i) => (
             <div key={s.id} className="print-slide" style={{ width: 1920, height: 1080 }}>
               <SlideRenderer
@@ -436,6 +445,7 @@ const SlideViewer = () => {
               />
             </div>
           ))}
+          </MotionConfig>
         </div>
       )}
     </div>

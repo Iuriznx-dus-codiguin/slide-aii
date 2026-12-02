@@ -1,8 +1,8 @@
 // Geometria dos diagramas nativos do motor de cenas (v2) — módulo puro.
 //
-// Uma geometria só para duas saídas: o SVG/HTML da tela (src/components/scene)
-// e os shapes nativos do PPTX (src/lib/exportPptx.ts). Tudo determinístico,
-// sem DOM, testável.
+// Geometria do SVG/HTML da tela (src/components/scene). Os exports desenham
+// o mesmo componente (src/lib/exportRaster), então PDF e PPTX herdam esta
+// geometria sem cópia. Tudo determinístico, sem DOM, testável.
 //
 // Sistema de coordenadas: largura fixa W = 1000 e altura H = 1000 / aspect,
 // onde aspect é a proporção do slot de mídia do layout. Caixas em unidades
