@@ -4,7 +4,7 @@
 // meio, no tamanho da janela) e, no Editor e no painel, só abria o
 // visualizador numa nova aba. Agora qualquer tela gera a imagem pelo motor de
 // exportação, em 3840×2160, sem animação.
-import { canvasToBytes, captureEach, createSlideRasterizer, type DeckLook, type RasterSlide } from "@/lib/exportRaster";
+import { canvasToBytes, captureEach, createSlideRasterizer, encodeLater, type DeckLook, type RasterSlide } from "@/lib/exportRaster";
 import { downloadBlob, exportBaseName, exportFileName, type ExportProgress } from "@/lib/exportFiles";
 import { createZip } from "@/lib/zip";
 
@@ -45,7 +45,7 @@ export async function exportSlidesToZip({ title, slides, onProgress, signal, for
       raster,
       slides,
       { scale: format === "png" ? 1 : 2, background: "#000000" },
-      ({ canvas }) => canvasToBytes(canvas, type, 0.92),
+      ({ canvas }) => encodeLater(canvas, type, 0.92),
       { signal, onProgress },
     );
   } finally {

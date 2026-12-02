@@ -16,7 +16,7 @@ const FORMATS: { id: ScriptFormat; label: string; hint: string; icon: typeof Fil
   { id: "docx", label: "Word (.docx)", hint: "Para editar e revisar", icon: FileType2 },
   { id: "md", label: "Markdown (.md)", hint: "Notion, Obsidian, GitHub", icon: FileCode2 },
   { id: "txt", label: "Texto (.txt)", hint: "Teleprompter e celular", icon: ScrollText },
-  { id: "print", label: "Imprimir", hint: "Abre a impressão do navegador", icon: Printer },
+  { id: "print", label: "Imprimir", hint: "Abre a caixa de impressão", icon: Printer },
 ];
 
 /** Itens do menu: quem + formatos. Fica dentro de um DropdownMenuContent/SubContent. */
@@ -27,7 +27,7 @@ export function SpeechExportItems({ presentersNames, canIncludeSlides, disabled,
   onExport: (format: ScriptFormat, presenter?: string) => void;
 }) {
   const [who, setWho] = useState("__all__");
-  const names = presentersNames.filter(Boolean);
+  const names = [...new Set(presentersNames.map((n) => (n ?? "").trim()).filter(Boolean))];
   return (
     <>
       {names.length > 1 && (

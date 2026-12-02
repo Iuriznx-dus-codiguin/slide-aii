@@ -30,6 +30,7 @@ import { SlideRenderer } from "@/components/SlideRenderer";
 import { SceneRenderProvider, type SceneRenderOptions } from "@/components/scene/SceneRenderContext";
 import { analyzeImage } from "@/lib/imageAnalysis";
 import { FONTS, type ThemeColors } from "@/lib/slugify";
+import { slideFontsReady } from "@/lib/slideFonts";
 import type { CreativeBrief } from "@/lib/creativeBrief";
 import { throwIfAborted } from "@/lib/exportFiles";
 
@@ -226,10 +227,25 @@ async function createStage(): Promise<{ frame: HTMLIFrameElement; doc: Document;
   frame.title = "export";
   frame.style.cssText = `position:fixed;left:-${SLIDE_W * 4}px;top:0;width:${SLIDE_W}px;height:${SLIDE_H}px;border:0;pointer-events:none;z-index:-1;`;
   document.body.appendChild(frame);
-  const doc = frame.contentDocument!;
+  try {
+    return await fillStage(frame);
+  } catch (e) {
+    frame.remove();
+    throw e;
+  }
+}
+
+async function fillStage(frame: HTMLIFrameElement): Promise<{ frame: HTMLIFrameElement; doc: Document; mount: HTMLDivElement }> {
+  const doc = frame.contentDocument;
+  if (!doc) throw new Error("Não foi possível preparar a exportação neste navegador");
   doc.open();
-  doc.write(`<!doctype html><html lang="${document.documentElement.lang || "pt-BR"}"><head><meta charset="utf-8"><base href="${document.baseURI}"></head><body><div id="slide-export-root"></div></body></html>`);
+  doc.write(`<!doctype html><html><head><meta charset="utf-8"></head><body><div id="slide-export-root"></div></body></html>`);
   doc.close();
+  doc.documentElement.lang = document.documentElement.lang || "pt-BR";
+  // URLs relativas (imagens, folhas) resolvem como na página.
+  const base = doc.createElement("base");
+  base.href = document.baseURI;
+  doc.head.appendChild(base);
   // Classes do <html> (tema claro/escuro) e todas as folhas do app, inclusive
   // a das fontes dos slides.
   doc.documentElement.className = document.documentElement.className;
@@ -366,6 +382,41 @@ function cumulativeOpacity(el: Element, win: Window, root: HTMLElement): number 
   return o;
 }
 
+interface ClipBox { l: number; t: number; r: number; b: number }
+
+/**
+ * Área visível de um elemento: interseção das caixas dos ancestrais com
+ * overflow diferente de visible (cartões com overflow:hidden, line-clamp).
+ * Segue a regra do bloco de contenção: um ancestral não posicionado não corta
+ * um descendente absolute cujo bloco de contenção está acima dele.
+ */
+function clipBoxOf(el: Element, win: Window, root: HTMLElement): ClipBox {
+  const rr = root.getBoundingClientRect();
+  let box: ClipBox = { l: rr.left, t: rr.top, r: rr.right, b: rr.bottom };
+  let escaping: "" | "absolute" | "fixed" = "";
+  for (let cur: Element | null = el; cur && cur !== root; cur = cur.parentElement) {
+    const cs = win.getComputedStyle(cur);
+    if (escaping) {
+      const isCb = cs.transform !== "none" || (escaping === "absolute" && cs.position !== "static");
+      if (!isCb) continue;
+      escaping = "";
+    }
+    // O próprio pai do texto também corta (o texto é descendente dele).
+    if (cs.overflowX !== "visible" || cs.overflowY !== "visible") {
+      const r = cur.getBoundingClientRect();
+      box = { l: Math.max(box.l, r.left), t: Math.max(box.t, r.top), r: Math.min(box.r, r.right), b: Math.min(box.b, r.bottom) };
+    }
+    if (cs.position === "absolute" || cs.position === "fixed") escaping = cs.position;
+  }
+  return box;
+}
+
+const insideClip = (r: DOMRect, c: ClipBox) => {
+  const x = r.left + r.width / 2;
+  const y = r.top + r.height / 2;
+  return x >= c.l - 1 && x <= c.r + 1 && y >= c.t - 1 && y <= c.b + 1;
+};
+
 const applyTransform = (text: string, transform: string): string =>
   transform === "uppercase" ? text.toLocaleUpperCase("pt-BR")
     : transform === "lowercase" ? text.toLocaleLowerCase("pt-BR")
@@ -377,7 +428,7 @@ const applyTransform = (text: string, transform: string): string =>
  * rótulos de diagrama) fica no desenho: dezenas de caixinhas soltas só
  * atrapalhariam quem edita.
  */
-function extractTextBlocks(root: HTMLElement): TextBlock[] {
+export function extractTextBlocks(root: HTMLElement): TextBlock[] {
   const doc = root.ownerDocument;
   const win = doc.defaultView!;
   const origin = root.getBoundingClientRect();
@@ -406,8 +457,19 @@ function extractTextBlocks(root: HTMLElement): TextBlock[] {
   type RunStyle = Omit<TextRun, "text" | "breakBefore">;
   const range = doc.createRange();
   const blocks: TextBlock[] = [];
+  const clipCache = new Map<Element, ClipBox>();
+  const clipFor = (el: Element) => {
+    let c = clipCache.get(el);
+    if (!c) { c = clipBoxOf(el, win, root); clipCache.set(el, c); }
+    return c;
+  };
   for (const [block, nodes] of groups) {
     const bcs = win.getComputedStyle(block);
+    // Escala de transform nos ancestrais (getBoundingClientRect já vem
+    // escalado; font-size não): corrige o tamanho que vai para o PowerPoint.
+    const layoutW = block.offsetWidth;
+    const scaleRaw = layoutW > 0 ? block.getBoundingClientRect().width / layoutW : 1;
+    const scale = Number.isFinite(scaleRaw) && Math.abs(scaleRaw - 1) > 0.02 ? scaleRaw : 1;
     const runs: TextRun[] = [];
     const styles: RunStyle[] = [];
     const words: { text: string; r: DOMRect; fontSize: number; style: number }[] = [];
@@ -432,23 +494,29 @@ function extractTextBlocks(root: HTMLElement): TextBlock[] {
         italic: cs.fontStyle === "italic",
         underline: decoration.includes("underline"),
         strike: decoration.includes("line-through"),
-        fontSize: parseFloat(cs.fontSize) || 16,
+        fontSize: (parseFloat(cs.fontSize) || 16) * scale,
         fontFamily: primaryFamily(cs.fontFamily),
-        letterSpacing: parseFloat(cs.letterSpacing) || 0,
+        letterSpacing: (parseFloat(cs.letterSpacing) || 0) * scale,
       };
-      // Palavras com a posição em que o navegador as pintou.
-      let any = false;
+      // Palavras com a posição em que o navegador as pintou. As que ficam
+      // fora da área visível (cortadas por overflow ou line-clamp) não
+      // existem para quem vê a tela: ficam de fora do arquivo também.
+      const clip = clipFor(el);
+      const visible: string[] = [];
+      let clipped = false;
       for (const m of raw.matchAll(/\S+/g)) {
         range.setStart(textNode, m.index!);
         range.setEnd(textNode, m.index! + m[0].length);
         const r = range.getBoundingClientRect();
         if (r.width <= 0 || r.height <= 0) continue;
-        any = true;
+        if (!insideClip(r, clip)) { clipped = true; continue; }
+        visible.push(m[0]);
         words.push({ text: applyTransform(m[0], cs.textTransform), r, fontSize: style.fontSize, style: styles.length });
       }
-      if (!any) continue;
+      if (!visible.length) continue;
       styles.push(style);
-      let text = applyTransform(/^(pre|pre-wrap|break-spaces)$/.test(cs.whiteSpace) ? raw : raw.replace(/\s+/g, " "), cs.textTransform);
+      const source = clipped ? visible.join(" ") : raw;
+      let text = applyTransform(/^(pre|pre-wrap|break-spaces)$/.test(cs.whiteSpace) ? source : source.replace(/\s+/g, " "), cs.textTransform);
       const prev = runs[runs.length - 1];
       if (pendingSpace && prev && !/\s$/.test(prev.text) && !/^\s/.test(text)) text = ` ${text}`;
       runs.push({ ...style, text, breakBefore: pendingBreak || undefined });
@@ -511,7 +579,7 @@ function extractTextBlocks(root: HTMLElement): TextBlock[] {
     blocks.push({
       x: boxLeft, y: top, w: Math.max(1, boxRight - boxLeft), h: Math.max(1, bottom - top),
       align,
-      lineHeight: parseFloat(bcs.lineHeight) || 0,
+      lineHeight: (parseFloat(bcs.lineHeight) || 0) * scale,
       runs: runs.filter((r) => r.text.length > 0),
       lineRuns,
       lines,
@@ -549,6 +617,17 @@ function hideHtmlText(root: HTMLElement): void {
 // Sessão
 // ────────────────────────────────────────────────────────────────
 
+/**
+ * Dois palcos em paralelo por padrão; um só em aparelho com pouca memória
+ * (cada captura 4K ocupa ~33 MB de canvas, e o iOS limita o total).
+ */
+function defaultConcurrency(): number {
+  if (typeof navigator === "undefined") return 1;
+  const memory = (navigator as Navigator & { deviceMemory?: number }).deviceMemory;
+  const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  return ios || (memory !== undefined && memory < 4) ? 1 : 2;
+}
+
 interface Stage {
   frame: HTMLIFrameElement;
   doc: Document;
@@ -569,21 +648,28 @@ export async function createSlideRasterizer(
   look: DeckLook,
   slides: RasterSlide[] = [],
   signal?: AbortSignal,
-  { concurrency = 2 }: { concurrency?: number } = {},
+  { concurrency }: { concurrency?: number } = {},
 ): Promise<SlideRasterizer> {
   ensureMetricsFix();
   // A folha das fontes dos slides entra no <head> quando o SlideRenderer é
   // importado — no painel, só agora. Sem esperar por ela, document.fonts.load
   // resolve vazio e o canvas desenha com a fonte reserva.
-  await waitStylesheets(document, 6000);
-  const count = Math.max(1, Math.min(3, concurrency, slides.length || 1));
-  const [stages] = await Promise.all([
-    Promise.all(Array.from({ length: count }, async (): Promise<Stage> => {
-      const st = await createStage();
-      return { ...st, root: createRoot(st.mount), key: 0 };
-    })),
-    preloadDeckImages(slides),
-  ]);
+  await slideFontsReady(6000);
+  const count = Math.max(1, Math.min(3, concurrency ?? defaultConcurrency(), slides.length || 1));
+  const stages: Stage[] = [];
+  try {
+    await Promise.all([
+      Promise.all(Array.from({ length: count }, async () => {
+        const st = await createStage();
+        stages.push({ ...st, root: createRoot(st.mount), key: 0 });
+      })),
+      preloadDeckImages(slides),
+    ]);
+  } catch (e) {
+    // Palco que chegou a ser criado não fica pendurado na página.
+    for (const s of stages) { try { s.root.unmount(); } catch { /* ignore */ } s.frame.remove(); }
+    throw e;
+  }
   const free: Stage[] = [...stages];
   const waiting: ((s: Stage) => void)[] = [];
   const acquire = () => new Promise<Stage>((resolve) => {
@@ -619,7 +705,9 @@ export async function createSlideRasterizer(
         createElement(SceneRenderProvider, { value: renderOpts },
           createElement(SlideRenderer, {
             key: stage.key,
-            slide: { slide_type: slide.slide_type, layout_template: slide.layout_template ?? "", content: slide.content ?? {} },
+            // layout_template nulo segue nulo: o renderer tem fallbacks próprios
+            // (?? / ||) e trocar por "" mudaria o layout de alguns slides.
+            slide: { slide_type: slide.slide_type, layout_template: slide.layout_template as string, content: slide.content ?? {} },
             themeId: look.themeId,
             fontId: look.fontId,
             dynamicTheme: look.dynamicTheme ?? null,
@@ -702,13 +790,20 @@ export async function captureEach<T>(
   const results: T[] = new Array(slides.length);
   let next = 0;
   let done = 0;
+  let failed = false;
   const worker = async () => {
-    while (next < slides.length) {
-      const i = next++;
-      throwIfAborted(signal);
-      const cap = await raster.capture(slides[i], i, typeof opts === "function" ? opts(i) : opts);
-      results[i] = handle(cap, i);
-      onProgress?.(++done, slides.length);
+    try {
+      while (next < slides.length && !failed) {
+        const i = next++;
+        throwIfAborted(signal);
+        const cap = await raster.capture(slides[i], i, typeof opts === "function" ? opts(i) : opts);
+        results[i] = handle(cap, i);
+        onProgress?.(++done, slides.length);
+      }
+    } catch (e) {
+      // O outro palco para no próximo slide em vez de capturar o deck inteiro à toa.
+      failed = true;
+      throw e;
     }
   };
   await Promise.all(Array.from({ length: Math.max(1, raster.concurrency) }, worker));
@@ -724,6 +819,18 @@ export async function canvasToBytes(canvas: HTMLCanvasElement, type: "image/jpeg
   canvas.width = 0;
   canvas.height = 0;
   return bytes;
+}
+
+/**
+ * Igual a canvasToBytes, para quando a imagem só é lida no fim do export:
+ * marca a promessa como tratada, para uma falha num slide não aparecer como
+ * rejeição solta enquanto os anteriores são montados (o erro continua
+ * chegando a quem fizer await).
+ */
+export function encodeLater(canvas: HTMLCanvasElement, type: "image/jpeg" | "image/png", quality = 0.92): Promise<Uint8Array> {
+  const p = canvasToBytes(canvas, type, quality);
+  p.catch(() => undefined);
+  return p;
 }
 
 /** Converte bytes em data URL (pptxgenjs recebe imagens assim). */

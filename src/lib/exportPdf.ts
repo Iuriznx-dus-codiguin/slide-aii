@@ -9,7 +9,7 @@
 // navegador pintou cada linha: o PDF fica pesquisável e o texto pode ser
 // selecionado e copiado. Cada slide vira também um marcador (sumário lateral).
 import { jsPDF } from "jspdf";
-import { canvasToBytes, captureEach, createSlideRasterizer, SLIDE_W, type RasterSlide, type TextBlock } from "@/lib/exportRaster";
+import { captureEach, encodeLater, createSlideRasterizer, SLIDE_W, type RasterSlide, type TextBlock } from "@/lib/exportRaster";
 import { downloadBlob, exportFileName, throwIfAborted, toPdfText, type ExportProgress } from "@/lib/exportFiles";
 import type { ThemeColors } from "@/lib/slugify";
 import type { CreativeBrief } from "@/lib/creativeBrief";
@@ -89,7 +89,7 @@ export async function exportPresentationToPdf({
       slides,
       { scale: q.scale, background: "#000000", collectText: searchable },
       // A codificação do JPEG roda em paralelo com os próximos slides.
-      ({ canvas, text }) => ({ jpeg: canvasToBytes(canvas, "image/jpeg", q.jpeg), text }),
+      ({ canvas, text }) => ({ jpeg: encodeLater(canvas, "image/jpeg", q.jpeg), text }),
       { signal, onProgress },
     );
   } finally {

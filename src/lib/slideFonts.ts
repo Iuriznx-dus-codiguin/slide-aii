@@ -18,5 +18,23 @@ export function ensureSlideFonts(): void {
   link.id = SLIDE_FONTS_ID;
   link.rel = "stylesheet";
   link.href = SLIDE_FONTS_URL;
+  // Estado da carga: uma folha que falhou (rede bloqueando o Google Fonts)
+  // não dispara mais eventos, e quem espera por ela ficaria parado à toa.
+  link.addEventListener("load", () => { link.dataset.state = "loaded"; }, { once: true });
+  link.addEventListener("error", () => { link.dataset.state = "error"; }, { once: true });
   document.head.appendChild(link);
+}
+
+/** Resolve quando a folha das fontes dos slides terminou de carregar (ou falhou). */
+export function slideFontsReady(timeoutMs = 6000): Promise<void> {
+  if (typeof document === "undefined") return Promise.resolve();
+  ensureSlideFonts();
+  const link = document.getElementById(SLIDE_FONTS_ID) as HTMLLinkElement | null;
+  if (!link || link.sheet || link.dataset.state) return Promise.resolve();
+  return new Promise((resolve) => {
+    const done = () => resolve();
+    link.addEventListener("load", done, { once: true });
+    link.addEventListener("error", done, { once: true });
+    setTimeout(done, timeoutMs);
+  });
 }

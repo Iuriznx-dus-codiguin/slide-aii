@@ -14,7 +14,7 @@
 // Nos dois modos as notas de cada slide trazem as falas dos apresentadores
 // (com a passagem de vez) e as notas do orador.
 import pptxgen from "pptxgenjs";
-import { canvasToBytes, bytesToDataUrl, captureEach, createSlideRasterizer, type RasterSlide, type TextBlock } from "@/lib/exportRaster";
+import { bytesToDataUrl, captureEach, encodeLater, createSlideRasterizer, type RasterSlide, type TextBlock } from "@/lib/exportRaster";
 import { downloadBlob, exportFileName, throwIfAborted, type ExportProgress } from "@/lib/exportFiles";
 import { textBoxFor } from "@/lib/pptxTextBox";
 import { buildSpeechScript, slideNotesText, type SpeechSlideInput } from "@/lib/speechScript";
@@ -82,7 +82,7 @@ export async function exportPresentationToPptx({
       slides,
       // 1,5× (2880×1620): nítido em tela cheia sem pesar o arquivo.
       { scale: 1.5, background: "#000000", collectText: editable, hideText: editable },
-      ({ canvas, text }) => ({ image: canvasToBytes(canvas, "image/jpeg", 0.9), text }),
+      ({ canvas, text }) => ({ image: encodeLater(canvas, "image/jpeg", 0.9), text }),
       { signal, onProgress },
     );
   } finally {
@@ -101,7 +101,8 @@ export async function exportPresentationToPptx({
     slide.background = { data: bytesToDataUrl(bytes, "image/jpeg") };
     if (editable) {
       for (const block of captured[i].text) {
-        if (!block.runs.length) continue;
+        // Texto totalmente transparente já era invisível na tela.
+        if (!block.runs.some((r) => r.alpha >= 0.03)) continue;
         const { runs, options } = textBoxFor(block);
         slide.addText(runs as pptxgen.TextProps[], options as pptxgen.TextPropsOptions);
       }

@@ -257,13 +257,13 @@ export async function scriptToPdfWithSlides(
   deck: { slides: RasterSlide[]; look: DeckLook },
   { onProgress, signal }: { onProgress?: ExportProgress; signal?: AbortSignal } = {},
 ): Promise<jsPDF> {
-  const { createSlideRasterizer, captureEach, canvasToBytes } = await import("@/lib/exportRaster");
+  const { createSlideRasterizer, captureEach, encodeLater } = await import("@/lib/exportRaster");
   const wanted = script.slides.map((s) => s.number - 1).filter((i) => deck.slides[i]);
   const slides = wanted.map((i) => deck.slides[i]);
   const raster = await createSlideRasterizer(deck.look, slides, signal);
   let images: Promise<Uint8Array>[];
   try {
-    images = await captureEach(raster, slides, { scale: 0.75, background: "#000000" }, ({ canvas }) => canvasToBytes(canvas, "image/jpeg", 0.85), { signal, onProgress });
+    images = await captureEach(raster, slides, { scale: 0.75, background: "#000000" }, ({ canvas }) => encodeLater(canvas, "image/jpeg", 0.85), { signal, onProgress });
   } finally {
     raster.dispose();
   }
@@ -445,13 +445,47 @@ ${summary}${slides}
 </body></html>`;
 }
 
-export function printScript(script: SpeechScript): boolean {
-  const w = window.open("", "_blank", "width=900,height=700");
-  if (!w) return false;
-  w.document.write(scriptToHtml(script));
-  w.document.close();
-  setTimeout(() => { try { w.focus(); w.print(); } catch { /* janela fechada */ } }, 400);
-  return true;
+/**
+ * Imprime num iframe escondido da própria página. Antes abria uma janela
+ * (window.open) depois de carregar o roteiro — fora do clique, o Safari e
+ * bloqueadores de pop-up barravam a janela e a impressão não acontecia.
+ */
+export function printScript(script: SpeechScript): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const frame = document.createElement("iframe");
+    frame.setAttribute("aria-hidden", "true");
+    frame.setAttribute("tabindex", "-1");
+    frame.title = "roteiro";
+    // Tamanho zero (não display:none: o Firefox não imprime iframe escondido assim).
+    frame.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0;";
+    document.body.appendChild(frame);
+    const win = frame.contentWindow;
+    const doc = frame.contentDocument;
+    if (!win || !doc) {
+      frame.remove();
+      reject(new Error("Não foi possível abrir a impressão neste navegador."));
+      return;
+    }
+    doc.open();
+    doc.write(scriptToHtml(script));
+    doc.close();
+    let removed = false;
+    const remove = () => { if (!removed) { removed = true; frame.remove(); } };
+    win.addEventListener("afterprint", () => setTimeout(remove, 500), { once: true });
+    setTimeout(() => {
+      try {
+        win.focus();
+        win.print();
+        resolve();
+      } catch (e) {
+        remove();
+        reject(e);
+        return;
+      }
+      // Navegadores sem afterprint: some depois de um tempo folgado.
+      setTimeout(remove, 5 * 60_000);
+    }, 250);
+  });
 }
 
 // ────────────────────────────────────────────────────────────────
@@ -483,7 +517,7 @@ export async function exportSpeechScript(
       downloadBlob(new Blob([scriptToText(script)], { type: "text/plain;charset=utf-8" }), scriptFileName(script, "txt"));
       return;
     case "print":
-      if (!printScript(script)) throw new Error("O navegador bloqueou a janela de impressão. Permita pop-ups para este site.");
+      await printScript(script);
       return;
   }
 }

@@ -19,7 +19,7 @@ const SUCCESS: Record<ScriptFormat, string> = {
   docx: "Roteiro em Word gerado!",
   md: "Roteiro em Markdown gerado!",
   txt: "Roteiro em texto gerado!",
-  print: "Roteiro aberto para impressão",
+  print: "Roteiro enviado para impressão",
 };
 
 export function useSpeechExport(getSource: () => SpeechExportSource | Promise<SpeechExportSource>) {
