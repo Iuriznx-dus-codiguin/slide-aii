@@ -4,10 +4,10 @@ import { Navbar } from "@/components/landing/Navbar";
 import { Hero } from "@/components/landing/Hero";
 import { Facts } from "@/components/landing/Facts";
 import { HowItWorks } from "@/components/landing/HowItWorks";
+import { Audience } from "@/components/landing/Audience";
 import { Features } from "@/components/landing/Features";
 import { UseCases } from "@/components/landing/UseCases";
 import { Pricing } from "@/components/landing/Pricing";
-import { PlanComparison } from "@/components/landing/PlanComparison";
 import { FAQ } from "@/components/landing/FAQ";
 import { CTA } from "@/components/landing/CTA";
 import { Footer } from "@/components/landing/Footer";
@@ -40,15 +40,16 @@ const Index = () => {
     <MotionConfig reducedMotion="user" transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}>
     <div className="landing-page min-h-screen bg-background">
       <Seo title={HOME_TITLE} description={HOME_DESCRIPTION} path="/" jsonLd={HOME_JSON_LD} />
+      <div aria-hidden className="scroll-progress" />
       <Navbar />
       <main>
         <Hero />
         <Facts />
         <HowItWorks />
+        <Audience />
         <UseCases />
         <Features />
         <Pricing />
-        <PlanComparison />
         <FAQ />
         <CTA />
       </main>

@@ -67,6 +67,52 @@
   transition-delay: calc(var(--reveal-index, 0) * 90ms);
 }
 
+/* Dentro do cartão revelado: a tela sobe, os slides entram um a um, o passo se liga ao próximo. */
+.landing-page [data-reveal="hidden"] .rise { transform: translateY(56px); }
+.landing-page [data-reveal="shown"] .rise { transition: transform 0.9s cubic-bezier(0.22, 1, 0.36, 1) 0.15s; }
+
+.landing-page [data-reveal="hidden"] .pop { opacity: 0; transform: translateY(18px) scale(0.94); }
+.landing-page [data-reveal="shown"] .pop {
+  transition: opacity 0.5s ease-out, transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+  transition-delay: calc(250ms + var(--pop-index, 1) * 110ms);
+}
+
+.landing-page .step-line { position: relative; overflow: hidden; }
+.landing-page .step-line::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: hsl(var(--primary));
+  transform-origin: left;
+}
+.landing-page [data-reveal="hidden"] .step-line::after { transform: scaleX(0); }
+.landing-page [data-reveal="shown"] .step-line::after {
+  transition: transform 0.7s ease-in-out;
+  transition-delay: calc(350ms + var(--reveal-index, 0) * 600ms);
+}
+.landing-page [data-reveal="hidden"] .step-badge { transform: scale(0.5); }
+.landing-page [data-reveal="shown"] .step-badge {
+  transition: transform 0.6s cubic-bezier(0.34, 1.4, 0.64, 1);
+  transition-delay: calc(150ms + var(--reveal-index, 0) * 600ms);
+}
+
+/* Leque de slides (Audience.tsx). */
+.landing-page .fan > * {
+  transform-origin: 50% 120%;
+  transition: transform 0.9s cubic-bezier(0.22, 1, 0.36, 1) 0.2s;
+}
+.landing-page .fan > :nth-child(1) { transform: translate(-27%, 4%) rotate(-7deg); }
+.landing-page .fan > :nth-child(2) { transform: translate(27%, 4%) rotate(7deg); }
+.landing-page [data-reveal="hidden"] .fan > * { transform: none; }
+
+@media (hover: hover) {
+  .landing-page .fan-card:hover .fan > * { transition-delay: 0s; transition-duration: 0.5s; }
+  .landing-page .fan-card:hover .fan > :nth-child(1) { transform: translate(-30%, 2%) rotate(-10deg); }
+  .landing-page .fan-card:hover .fan > :nth-child(2) { transform: translate(30%, 2%) rotate(10deg); }
+  .landing-page .fan-card:hover .fan > :nth-child(3) { transform: translateY(-4%); }
+}
+
 /* Quem chega por teclado ou imprime nunca encontra conteúdo escondido. */
 .landing-page [data-reveal="hidden"]:focus-within {
   opacity: 1;
@@ -106,6 +152,118 @@
   100% { transform: translateX(110%); }
 }
 
+/* Topo: selo com brilho, caixa do tema com halo e o fim do título que troca. */
+.landing-page .badge-shine {
+  background-image: linear-gradient(105deg, transparent 40%, hsl(var(--primary) / 0.18) 50%, transparent 60%);
+  background-size: 250% 100%;
+  background-position: 130% 0;
+  animation: landing-badge 7s ease-in-out 1.5s infinite;
+}
+
+@keyframes landing-badge {
+  0%, 70% { background-position: 130% 0; }
+  100% { background-position: -30% 0; }
+}
+
+.landing-page .theme-box {
+  box-shadow: 0 24px 60px -24px hsl(var(--primary) / 0.45);
+  transition: border-color 0.25s;
+}
+
+.landing-page .theme-box::before {
+  content: "";
+  position: absolute;
+  inset: -2px;
+  z-index: -1;
+  border-radius: inherit;
+  box-shadow: 0 0 0 7px hsl(var(--primary) / 0.16);
+  animation: landing-halo 3.2s ease-in-out infinite;
+  pointer-events: none;
+}
+
+.landing-page .theme-box:focus-within {
+  border-color: hsl(var(--primary));
+}
+
+.landing-page .theme-box:focus-within::before {
+  animation: none;
+}
+
+@keyframes landing-halo {
+  0%, 100% { opacity: 0.35; transform: scale(0.994); }
+  50% { opacity: 1; transform: scale(1); }
+}
+
+.landing-page .phrase {
+  opacity: 0;
+  transform: translateY(0.35em);
+  transition: opacity 0.6s ease, transform 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.landing-page .phrase[data-on="true"] {
+  opacity: 1;
+  transform: none;
+  transition-delay: 0.15s;
+}
+
+/* Grifo de marca-texto sob as palavras-chave. */
+.landing-page .mark,
+.landing-page .phrase-mark {
+  background: linear-gradient(hsl(42 100% 62% / 0.75), hsl(42 100% 62% / 0.75)) no-repeat 0 92% / 100% 0.22em;
+}
+
+.landing-page .mark {
+  white-space: nowrap;
+}
+
+.landing-page .phrase-mark {
+  transition: background-size 0.7s cubic-bezier(0.22, 1, 0.36, 1) 0.35s;
+}
+
+.landing-page .phrase[data-on="false"] .phrase-mark {
+  background-size: 0% 0.22em;
+}
+
+.landing-page [data-reveal="hidden"] .mark {
+  background-size: 0% 0.22em;
+}
+
+.landing-page [data-reveal="shown"] .mark {
+  transition: background-size 0.8s cubic-bezier(0.22, 1, 0.36, 1) 0.45s;
+}
+
+/* Contornos do fundo violeta: quase parados. */
+.landing-page .float-a { rotate: -14deg; animation: landing-float 14s ease-in-out infinite alternate; }
+.landing-page .float-b { rotate: -8deg; animation: landing-float 18s ease-in-out infinite alternate-reverse; }
+.landing-page .float-c { rotate: 10deg; animation: landing-float 16s ease-in-out infinite alternate; }
+
+@keyframes landing-float {
+  to { transform: translate(-22px, 18px); }
+}
+
+/* Quanto da página já foi lido, sem JavaScript (navegadores sem suporte não mostram). */
+.landing-page .scroll-progress {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 60;
+  height: 3px;
+  background: hsl(var(--primary));
+  transform: scaleX(0);
+  transform-origin: left;
+  pointer-events: none;
+}
+
+@supports (animation-timeline: scroll()) {
+  .landing-page .scroll-progress {
+    animation: landing-scroll linear both;
+    animation-timeline: scroll(root);
+  }
+}
+
+@keyframes landing-scroll {
+  to { transform: scaleX(1); }
+}
+
 /* Demonstração do topo. */
 .landing-page .demo-caret {
   display: inline-block;
@@ -129,13 +287,45 @@
   from { opacity: 0; transform: translateY(35%); }
 }
 
-/* Troca de aba e de preço: a animação roda de novo quando o elemento aparece. */
-.landing-page .tab-panel[data-state="active"] {
-  animation: landing-tab 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+/* Troca de aba: os painéis ocupam a mesma célula e um passa por cima do outro. */
+.landing-page .tab-panel {
+  transition: opacity 0.6s ease, transform 0.6s cubic-bezier(0.22, 1, 0.36, 1), visibility 0s;
 }
 
-@keyframes landing-tab {
-  from { opacity: 0.2; transform: translateY(12px); }
+.landing-page .tab-panel[data-state="inactive"] {
+  opacity: 0;
+  pointer-events: none;
+  visibility: hidden;
+  transform: translateY(14px);
+  transition-delay: 0s, 0s, 0.6s;
+}
+
+/* A aba fechada guarda o espaço da imagem, mas só a próxima da fila baixa o arquivo. */
+.landing-page .tab-panel[data-state="inactive"]:not([data-next]) img {
+  display: none;
+}
+
+/* Tempo da aba ativa na troca automática (AutoRotateControls.tsx): é o próprio relógio. */
+.landing-page .auto-progress {
+  position: absolute;
+  height: 3px;
+  border-radius: 999px;
+  opacity: 0.9;
+  transform-origin: left;
+  animation: landing-progress var(--auto-ms) linear both;
+}
+
+@keyframes landing-progress {
+  from { transform: scaleX(0); }
+}
+
+/* Preço e desconto: a animação roda de novo quando o elemento aparece. */
+.landing-page .deal-pop {
+  animation: landing-deal 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes landing-deal {
+  from { opacity: 0; transform: scale(0.94) translateY(8px); }
 }
 
 .landing-page .price-swap {

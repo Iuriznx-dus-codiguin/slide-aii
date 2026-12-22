@@ -3,10 +3,15 @@ import { motion } from "framer-motion";
 import { ArrowRight, BookOpen, Briefcase, Check, FlaskConical, GraduationCap, Megaphone, Palette, Rocket } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { AutoProgress, AutoToggle } from "@/components/landing/AutoRotateControls";
 import { Reveal } from "@/components/landing/Reveal";
 import { Screen } from "@/components/landing/Screen";
 import { EXAMPLE_SLIDES } from "@/components/landing/screens";
+import { useAutoRotate } from "@/components/landing/useAutoRotate";
 import { cn } from "@/lib/utils";
+
+/** Tempo de cada tipo na troca automática: dá para ler o título e os três pontos. */
+const ROTATE_MS = 5500;
 
 const cases = [
   {
@@ -70,11 +75,16 @@ const cases = [
 export const UseCases = () => {
   const [active, setActive] = useState(cases[0].id);
   const list = useRef<HTMLDivElement>(null);
-  const touched = useRef(false);
+  const panels = useRef<HTMLDivElement>(null);
+  const moved = useRef(false);
+  // Só troca com a seção no meio da tela.
+  const auto = useAutoRotate(panels, { margin: "-35% 0px" });
+  const next = cases[(cases.findIndex((c) => c.id === active) + 1) % cases.length].id;
+  const go = (id: string) => { moved.current = true; setActive(id); };
 
-  // No celular as abas rolam na horizontal: a escolhida vem para o centro.
+  // No celular as abas rolam na horizontal: a ativa vem para o centro (só a lista rola, nunca a página).
   useEffect(() => {
-    if (!touched.current || !list.current) return;
+    if (!moved.current || !list.current) return;
     const tab = list.current.querySelector<HTMLElement>('[data-state="active"]');
     if (!tab) return;
     list.current.scrollTo({ left: tab.offsetLeft - (list.current.clientWidth - tab.offsetWidth) / 2, behavior: "smooth" });
@@ -83,14 +93,17 @@ export const UseCases = () => {
   return (
     <section id="usos" className="bg-secondary py-16 sm:py-20 lg:py-28">
       <div className="container mx-auto px-5 sm:px-6">
-        <Reveal className="max-w-3xl">
-          <h2 className="font-display text-3xl font-extrabold leading-tight sm:text-4xl lg:text-5xl">Um tipo de apresentação para cada situação</h2>
-          <p className="mt-4 max-w-2xl text-lg leading-relaxed text-muted-foreground">
-            Escolha o tipo na hora de criar e a estrutura acompanha. Os slides abaixo são exemplos montados pelo SlideAI.
-          </p>
-        </Reveal>
+        <div className="flex items-end justify-between gap-4">
+          <Reveal className="max-w-3xl">
+            <h2 className="font-display text-3xl font-extrabold leading-tight sm:text-4xl lg:text-5xl">Um tipo de apresentação para <span className="mark">cada situação</span></h2>
+            <p className="mt-4 max-w-2xl text-lg leading-relaxed text-muted-foreground">
+              Escolha o tipo na hora de criar e a estrutura acompanha. Os slides abaixo são exemplos montados pelo SlideAI.
+            </p>
+          </Reveal>
+          <AutoToggle auto={auto} what="dos tipos de apresentação" className="hidden sm:inline-flex" />
+        </div>
 
-        <Tabs value={active} onValueChange={(v) => { touched.current = true; setActive(v); }} className="mt-8 lg:mt-10">
+        <Tabs value={active} onValueChange={(v) => { auto.stop(); go(v); }} className="mt-8 lg:mt-10" {...auto.guard}>
           <TabsList
             ref={list}
             aria-label="Tipos de apresentação"
@@ -107,14 +120,17 @@ export const UseCases = () => {
                 )}
                 <c.icon className="relative h-4 w-4" aria-hidden />
                 <span className="relative">{c.label}</span>
+                {active === c.id && <AutoProgress auto={auto} ms={ROTATE_MS} onDone={() => go(next)} className="inset-x-3 bottom-1.5 bg-white" />}
               </TabsTrigger>
             ))}
           </TabsList>
 
-          {/* forceMount: textos e links de todos os tipos ficam no HTML; as imagens das abas fechadas não baixam. */}
+          {/* forceMount: textos e links de todos os tipos ficam no HTML. Os painéis dividem a mesma célula, então a
+              altura não muda na troca; as imagens das abas fechadas só baixam quando são a próxima (landing.css). */}
+          <div ref={panels} className="mt-6 grid grid-cols-[minmax(0,1fr)] lg:mt-8">
           {cases.map((c) => (
-            <TabsContent key={c.id} value={c.id} forceMount className="tab-panel mt-6 rounded-3xl bg-card p-5 data-[state=inactive]:hidden sm:p-8 lg:mt-8 lg:p-12">
-              <div className="grid items-center gap-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-14">
+            <TabsContent key={c.id} value={c.id} forceMount data-next={(auto.enabled && next === c.id) || undefined} className="tab-panel col-start-1 row-start-1 mt-0 rounded-3xl bg-card p-5 sm:p-8 lg:p-12">
+              <div className="grid grid-cols-[minmax(0,1fr)] items-center gap-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-14">
                 <div className="order-2 lg:order-1">
                   <h3 className="font-display text-2xl font-bold sm:text-3xl">{c.title}</h3>
                   <p className="mt-3 text-base leading-relaxed text-muted-foreground sm:text-lg">{c.desc}</p>
@@ -140,11 +156,15 @@ export const UseCases = () => {
               </div>
             </TabsContent>
           ))}
+          </div>
         </Tabs>
 
-        <Link to="/templates" className="mt-8 inline-flex min-h-11 items-center gap-1.5 text-base font-semibold text-[hsl(var(--primary-deep))] underline-offset-4 hover:underline">
-          Ver todos os modelos <ArrowRight className="h-4 w-4" aria-hidden />
-        </Link>
+        <div className="mt-6 flex items-center justify-between gap-4">
+          <Link to="/templates" className="inline-flex min-h-11 items-center gap-1.5 text-base font-semibold text-[hsl(var(--primary-deep))] underline-offset-4 hover:underline">
+            Ver todos os modelos <ArrowRight className="h-4 w-4" aria-hidden />
+          </Link>
+          <AutoToggle auto={auto} what="dos tipos de apresentação" className="sm:hidden" />
+        </div>
       </div>
     </section>
   );

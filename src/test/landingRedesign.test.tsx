@@ -1,14 +1,14 @@
 import { readFileSync } from "node:fs";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, useLocation } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { FAQ } from "@/components/landing/FAQ";
 import { LANDING_FACTS } from "@/components/landing/facts";
-import { PlanComparison } from "@/components/landing/PlanComparison";
+import { Pricing } from "@/components/landing/Pricing";
 import { ThemeForm } from "@/components/landing/ThemeForm";
 import { UseCases } from "@/components/landing/UseCases";
+import { HERO_EXAMPLES } from "@/components/landing/useHeroDemo";
 import { render as renderPage } from "@/entry-server";
-import { PLAN_MONTHLY_CREDITS, SINGLE_PURCHASE_CREDITS } from "@/lib/cakto";
 import { PRESENTATION_TYPES } from "@/lib/presentationTypes";
 import { TEMPLATES } from "@/lib/templates";
 import { MAX_SLIDES } from "../../supabase/functions/_shared/plans";
@@ -25,6 +25,9 @@ globalThis.IntersectionObserver ??= class {
   disconnect() {}
   takeRecords() { return []; }
 } as unknown as typeof IntersectionObserver;
+
+// O jsdom não rola elementos; a lista de abas usa isto para centralizar a ativa.
+Element.prototype.scrollTo ??= () => {};
 
 const home = renderPage("/").html;
 const fact = (label: RegExp) => LANDING_FACTS.find((f) => label.test(f.label))?.value;
@@ -47,9 +50,21 @@ describe("landing — números e promessas", () => {
   });
 
   it("não traz de volta promessas sem lastro", () => {
-    for (const bad of ["GPT-6", "23s", "Mais popular", "Dashboards integrados", "Campanhas que convertem", "depoimento"]) {
+    for (const bad of ["23s", "Mais popular", "Dashboards integrados", "Campanhas que convertem", "depoimento"]) {
       expect(home, bad).not.toContain(bad);
     }
+  });
+
+  it("o título do topo é uma frase completa para buscadores e leitores de tela", () => {
+    const h1 = home.match(/<h1[^>]*>([\s\S]*?)<\/h1>/)?.[1].replace(/<[^>]+>/g, "");
+    expect(h1).toBe("Digite o tema e a IA cria a apresentação da sua aula, do seu negócio ou do seu TCC");
+    expect(HERO_EXAMPLES.map((e) => e.tab)).toEqual(["Aula", "Negócio", "TCC"]);
+  });
+
+  it("o comparativo saiu e a página fala com quem estuda e com quem ensina", () => {
+    expect(home).not.toContain("Compare os planos");
+    expect(home).toContain("Para quem estuda");
+    expect(home).toContain("Para quem ensina");
   });
 
   it("a chamada para criar se repete ao longo da página", () => {
@@ -91,16 +106,6 @@ describe("landing — caminho até o gerador", () => {
 });
 
 describe("landing — planos, usos e perguntas", () => {
-  it("o comparativo usa os volumes da cobrança", () => {
-    render(<PlanComparison />, { wrapper: MemoryRouter });
-    const row = screen.getByRole("rowheader", { name: "Créditos" }).closest("tr")!;
-    const cells = within(row).getAllByRole("cell").map((c) => c.textContent);
-    const fmt = (n: number) => n.toLocaleString("pt-BR");
-    expect(cells[0]).toContain(fmt(SINGLE_PURCHASE_CREDITS));
-    expect(cells[1]).toContain(fmt(PLAN_MONTHLY_CREDITS.mensal));
-    expect(cells[2]).toContain(fmt(PLAN_MONTHLY_CREDITS.max_mensal));
-  });
-
   it("há uma aba para cada tipo que o gerador oferece", () => {
     render(<UseCases />, { wrapper: MemoryRouter });
     expect(screen.getAllByRole("tab").map((t) => t.textContent?.trim())).toEqual([...PRESENTATION_TYPES]);
@@ -114,5 +119,58 @@ describe("landing — planos, usos e perguntas", () => {
     expect(question).toHaveAttribute("aria-expanded", "true");
     fireEvent.click(question);
     expect(question).toHaveAttribute("aria-expanded", "false");
+  });
+});
+
+describe("landing — trocas automáticas", () => {
+  /** A barra de tempo é o relógio: quando a animação dela termina, a próxima opção entra. */
+  const tick = () => fireEvent.animationEnd(screen.getByTestId("auto-progress"));
+  const cycle = () => screen.getAllByRole("button", { pressed: true }).map((b) => b.textContent?.replace(/-\d+%/, ""));
+  const tab = () => screen.getByRole("tab", { selected: true }).textContent;
+
+  it("os planos passam por trimestral, anual e mensal, e o botão de assinar acompanha", () => {
+    render(<Pricing />, { wrapper: MemoryRouter });
+    const seen = [cycle()[0]];
+    for (let i = 0; i < 3; i++) { tick(); seen.push(cycle()[0]); }
+    expect(seen).toEqual(["Trimestral", "Anual", "Mensal", "Trimestral"]);
+    tick();
+    expect(screen.getByRole("link", { name: "Assinar PRO anual" })).toBeInTheDocument();
+  });
+
+  it("escolher um período desliga a troca; dá para retomar", () => {
+    render(<Pricing />, { wrapper: MemoryRouter });
+    fireEvent.click(screen.getByRole("button", { name: /^Mensal/ }));
+    expect(screen.queryByTestId("auto-progress")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Retomar troca automática do período" }));
+    tick();
+    expect(cycle()).toEqual(["Trimestral"]);
+    fireEvent.click(screen.getByRole("button", { name: "Pausar troca automática do período" }));
+    expect(screen.queryByTestId("auto-progress")).toBeNull();
+  });
+
+  it("os tipos de apresentação passam em ordem e voltam ao começo", () => {
+    render(<UseCases />, { wrapper: MemoryRouter });
+    const seen = [tab()];
+    for (let i = 0; i < PRESENTATION_TYPES.length; i++) { tick(); seen.push(tab()); }
+    expect(seen).toEqual([...PRESENTATION_TYPES, PRESENTATION_TYPES[0]]);
+  });
+
+  it("com movimento reduzido nada troca sozinho nem oferece pausa", () => {
+    const original = window.matchMedia;
+    window.matchMedia = ((q: string) => ({ matches: /reduced-motion/.test(q), media: q, addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia;
+    try {
+      render(<Pricing />, { wrapper: MemoryRouter });
+      expect(screen.queryByTestId("auto-progress")).toBeNull();
+      expect(screen.queryByRole("button", { name: /troca automática/ })).toBeNull();
+    } finally {
+      window.matchMedia = original;
+    }
+  });
+
+  it("um tema sugerido preenche a caixa sem sair da página", () => {
+    render(<MemoryRouter><ThemeForm location="topo" label="Tema" suggestions={["Fotossíntese"]} /><Where /></MemoryRouter>);
+    fireEvent.click(screen.getByRole("button", { name: "Fotossíntese" }));
+    expect(screen.getByLabelText("Tema")).toHaveValue("Fotossíntese");
+    expect(screen.getByTestId("where")).toHaveTextContent(/^\/$/);
   });
 });

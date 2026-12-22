@@ -1,3 +1,4 @@
+import { CircleCheck } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { CreateCta } from "@/components/landing/CreateCta";
@@ -30,28 +31,28 @@ export const HowItWorks = () => (
   <section id="how" className="py-16 sm:py-20 lg:py-28">
     <div className="container mx-auto px-5 sm:px-6">
       <Reveal className="max-w-2xl">
-        <h2 className="font-display text-3xl font-extrabold leading-tight sm:text-4xl lg:text-5xl">Do tema ao slide pronto em três passos</h2>
+        <h2 className="font-display text-3xl font-extrabold leading-tight sm:text-4xl lg:text-5xl">Do tema ao slide pronto em <span className="mark">três passos</span></h2>
       </Reveal>
 
       <ol className="mt-10 grid gap-12 md:grid-cols-3 md:gap-6 lg:mt-14 lg:gap-10">
         {steps.map((step, i) => (
           <li key={step.title}>
             <Reveal index={i}>
-              <div className="rounded-3xl bg-secondary px-6 pt-6 sm:px-16 md:px-5 md:pt-5 lg:px-8 lg:pt-8">
+              <div aria-hidden className="mb-5 flex items-center gap-4">
+                <span className="step-badge flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-primary font-display text-xl font-extrabold text-primary-foreground">{i + 1}</span>
+                <span className="step-line h-1 flex-1 rounded-full bg-primary/15" />
+                {i === steps.length - 1 && <CircleCheck className="step-badge h-8 w-8 shrink-0 text-primary" strokeWidth={2.25} />}
+              </div>
+              <div className="group overflow-hidden rounded-3xl bg-secondary px-6 pt-6 sm:px-16 md:px-5 md:pt-5 lg:px-8 lg:pt-8">
                 <Screen
                   screen={step.screen}
                   alt={step.alt}
                   sizes="(min-width: 1280px) 330px, (min-width: 768px) 28vw, 80vw"
-                  className="aspect-[390/360] rounded-t-2xl bg-card shadow-md md:aspect-[390/440]"
+                  className="rise aspect-[390/360] rounded-t-2xl bg-card shadow-md md:aspect-[390/440]"
                 />
               </div>
-              <div className="mt-6 flex gap-4">
-                <span aria-hidden className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary font-display text-base font-extrabold text-primary-foreground">{i + 1}</span>
-                <div>
-                  <h3 className="font-display text-xl font-bold leading-9">{step.title}</h3>
-                  <p className="mt-1 text-base leading-relaxed text-muted-foreground">{step.desc}</p>
-                </div>
-              </div>
+              <h3 className="mt-6 font-display text-xl font-bold sm:text-2xl">{step.title}</h3>
+              <p className="mt-2 text-base leading-relaxed text-muted-foreground">{step.desc}</p>
             </Reveal>
           </li>
         ))}
