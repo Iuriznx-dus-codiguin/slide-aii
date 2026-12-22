@@ -16,18 +16,18 @@ export const Footer = () => {
   const supplier = supplierLines();
   return (
     <footer className="border-t border-border bg-card/50">
-      <div className="container mx-auto px-4 sm:px-6 py-10 sm:py-12">
+      <div className="container mx-auto px-5 sm:px-6 py-10 sm:py-12">
         <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-8">
           <div className="col-span-2 sm:col-span-4 lg:col-span-2">
             <div className="mb-4">
               <BrandLogo size={36} />
             </div>
             <p className="text-muted-foreground max-w-sm leading-relaxed">
-              A forma mais rápida e elegante de criar apresentações profissionais, com a ajuda da inteligência artificial.
+              Apresentações criadas com inteligência artificial, prontas para editar, apresentar e baixar.
             </p>
             <a
               href={`mailto:${LEGAL.supportEmail}`}
-              className="mt-4 inline-block text-sm text-muted-foreground hover:text-foreground transition-colors"
+              className="mt-4 inline-block text-sm text-muted-foreground hover:text-foreground transition-colors [@media(pointer:coarse)]:mt-1 [@media(pointer:coarse)]:inline-flex [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:items-center"
             >
               {LEGAL.supportEmail}
             </a>

@@ -16,6 +16,9 @@ export default defineConfig(({ mode }) => ({
   },
   // prerenderPlugin: HTML estático das páginas públicas no build (SEO); veja scripts/prerender.ts.
   plugins: [react(), mode === "development" && componentTagger(), mcpPlugin(), prerenderPlugin()].filter(Boolean),
+  // As telas da home ficam fora do JavaScript, mesmo as menores que 4 KB: assim
+  // só baixam quando chegam perto da tela.
+  build: { assetsInlineLimit: (file) => (file.includes("/assets/landing/") ? false : undefined) },
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "./src"),
