@@ -1,14 +1,34 @@
 import { Link } from "react-router-dom";
-import { motion, useScroll, useTransform } from "framer-motion";
 import { Menu, X } from "lucide-react";
 import { BrandLogo } from "@/components/BrandLogo";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 
+/** A partir daqui o cabeçalho fica sólido e mais baixo. */
+const SCROLLED_AT = 24;
+/** No celular, a chamada para criar entra no cabeçalho quando a do topo já saiu da tela. */
+const CTA_AT = 520;
+
+/**
+ * Cabeçalho adaptável: transparente e alto no topo, sólido e compacto ao
+ * rolar. É compartilhado com /templates, /sobre, /contato e as páginas
+ * legais, então os estilos ficam aqui, e não em landing.css.
+ */
 export const Navbar = () => {
-  const { scrollY } = useScroll();
-  const bg = useTransform(scrollY, [0, 80], ["hsl(var(--background) / 0)", "hsl(var(--background) / 0.85)"]);
   const [open, setOpen] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
+  const [showCta, setShowCta] = useState(false);
+
+  useEffect(() => {
+    const update = () => {
+      setScrolled(window.scrollY > SCROLLED_AT);
+      setShowCta(window.scrollY > CTA_AT);
+    };
+    update();
+    window.addEventListener("scroll", update, { passive: true });
+    return () => window.removeEventListener("scroll", update);
+  }, []);
 
   // Esc fecha o menu do celular.
   useEffect(() => {
@@ -27,55 +47,65 @@ export const Navbar = () => {
     { href: "/#pricing", label: "Preços", to: null },
     { href: "/ajuda", label: "Ajuda", to: "/ajuda" },
   ];
+  const desktopLink = "inline-flex h-11 items-center rounded-lg px-3 text-[15px] font-medium text-foreground/75 transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+  const mobileLink = "-mx-2 flex min-h-12 items-center rounded-lg px-2 text-base font-medium text-foreground/80 hover:bg-secondary hover:text-foreground";
+  // Escondido também para o teclado e leitores de tela (visibility), não só para o olho.
+  const swap = (shown: boolean) => cn(
+    "col-start-1 row-start-1 transition-[opacity,transform,visibility] duration-200 motion-reduce:transition-none",
+    shown ? "visible translate-y-0 opacity-100" : "invisible translate-y-1 opacity-0",
+  );
 
   return (
-    <motion.header
-      style={{ backgroundColor: bg }}
-      className="fixed top-0 left-0 right-0 z-50 backdrop-blur-md border-b border-border/40"
+    <header
+      className={cn(
+        "fixed left-0 right-0 top-0 z-50 border-b transition-[background-color,border-color,box-shadow] duration-300",
+        scrolled || open ? "border-border bg-background/95 shadow-sm backdrop-blur-md" : "border-transparent bg-transparent",
+      )}
     >
-      <nav className="container mx-auto flex h-16 items-center justify-between px-4 sm:px-6">
-        <Link to="/" className="group transition-transform group-hover:scale-105" aria-label="SlideAI, página inicial">
+      <nav className={cn("container mx-auto flex items-center justify-between px-5 transition-[height] duration-300 motion-reduce:transition-none sm:px-6", scrolled ? "h-14 lg:h-16" : "h-16 lg:h-20")}>
+        <Link to="/" className="flex min-h-11 items-center rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-label="SlideAI, página inicial">
           <BrandLogo size={36} />
         </Link>
 
-        <div className="hidden lg:flex items-center gap-8">
+        <div className="hidden items-center gap-2 lg:flex">
           {links.map((l) => (
-            l.to ? (
-              <Link key={l.href} to={l.to} className="text-sm font-medium text-muted-foreground hover:text-foreground transition-colors">{l.label}</Link>
-            ) : (
-              <a key={l.href} href={l.href} className="text-sm font-medium text-muted-foreground hover:text-foreground transition-colors">{l.label}</a>
-            )
+            l.to
+              ? <Link key={l.href} to={l.to} className={desktopLink}>{l.label}</Link>
+              : <a key={l.href} href={l.href} className={desktopLink}>{l.label}</a>
           ))}
         </div>
 
-        <div className="hidden lg:flex items-center gap-3">
-          <Button asChild variant="ghost" size="sm"><Link to="/auth">Entrar</Link></Button>
-          <Button asChild variant="hero" size="sm"><Link to="/gerar">Criar apresentação</Link></Button>
+        <div className="hidden items-center gap-2 lg:flex">
+          <Button asChild variant="ghost" className="h-11 px-4 text-[15px]"><Link to="/auth">Entrar</Link></Button>
+          <Button asChild className="h-11 px-5 text-[15px]"><Link to="/gerar">Criar apresentação</Link></Button>
         </div>
 
-        <Button variant="ghost" size="icon" className="lg:hidden" onClick={() => setOpen(!open)} aria-label={open ? "Fechar menu" : "Abrir menu"} aria-expanded={open} aria-controls="landing-mobile-menu">
-          {open ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
-        </Button>
+        <div className="flex items-center gap-1 lg:hidden">
+          <div className="grid justify-items-end">
+            <Button asChild variant="ghost" className={cn("h-11 px-4 text-[15px]", swap(!showCta))}><Link to="/auth">Entrar</Link></Button>
+            <Button asChild className={cn("h-11 px-4 text-[15px]", swap(showCta))}><Link to="/gerar">Criar</Link></Button>
+          </div>
+          <Button variant="ghost" size="icon" className="h-11 w-11" onClick={() => setOpen(!open)} aria-label={open ? "Fechar menu" : "Abrir menu"} aria-expanded={open} aria-controls="landing-mobile-menu">
+            {open ? <X className="!size-6" /> : <Menu className="!size-6" />}
+          </Button>
+        </div>
       </nav>
 
       {open && (
-        <div id="landing-mobile-menu" className="lg:hidden max-h-[calc(100dvh-4rem)] overflow-y-auto border-t border-border/40 bg-background/95 backdrop-blur-md">
-          {/* Itens com 44px de altura (antes 20px: difíceis de tocar). */}
-          <div className="container mx-auto px-4 sm:px-6 py-3 flex flex-col gap-1">
+        <div id="landing-mobile-menu" className="max-h-[calc(100dvh-4rem)] overflow-y-auto border-t border-border bg-background lg:hidden">
+          <div className="container mx-auto flex flex-col gap-1 px-5 py-4 sm:px-6">
             {links.map((l) => (
-              l.to ? (
-                <Link key={l.href} to={l.to} onClick={() => setOpen(false)} className="-mx-2 flex min-h-11 items-center rounded-lg px-2 text-sm font-medium text-muted-foreground hover:bg-secondary hover:text-foreground">{l.label}</Link>
-              ) : (
-                <a key={l.href} href={l.href} onClick={() => setOpen(false)} className="-mx-2 flex min-h-11 items-center rounded-lg px-2 text-sm font-medium text-muted-foreground hover:bg-secondary hover:text-foreground">{l.label}</a>
-              )
+              l.to
+                ? <Link key={l.href} to={l.to} onClick={() => setOpen(false)} className={mobileLink}>{l.label}</Link>
+                : <a key={l.href} href={l.href} onClick={() => setOpen(false)} className={mobileLink}>{l.label}</a>
             ))}
             <div className="flex flex-col gap-2 pt-3">
-              <Button asChild variant="ghost" className="w-full"><Link to="/auth" onClick={() => setOpen(false)}>Entrar</Link></Button>
-              <Button asChild variant="hero" className="w-full"><Link to="/gerar" onClick={() => setOpen(false)}>Criar apresentação</Link></Button>
+              <Button asChild size="lg" className="w-full"><Link to="/gerar" onClick={() => setOpen(false)}>Criar apresentação</Link></Button>
+              <Button asChild variant="outline" size="lg" className="w-full"><Link to="/auth" onClick={() => setOpen(false)}>Entrar</Link></Button>
             </div>
           </div>
         </div>
       )}
-    </motion.header>
+    </header>
   );
 };

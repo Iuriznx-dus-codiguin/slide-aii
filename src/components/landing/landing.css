@@ -1,17 +1,27 @@
-/* Keep landing layout and accessibility adjustments isolated from the editor. */
+/* Layout e movimento da home, isolados do editor e dos slides (AGENTS.md):
+   todas as regras ficam sob .landing-page. */
 .landing-page {
   overflow-x: clip;
 }
 
+.landing-page .container {
+  max-width: 80rem;
+}
+
 .landing-page section[id] {
-  scroll-margin-top: 5rem;
+  scroll-margin-top: 3.5rem;
 }
 
 .landing-page h1,
 .landing-page h2,
 .landing-page h3 {
-  letter-spacing: 0;
+  letter-spacing: -0.02em;
   text-wrap: balance;
+}
+
+.landing-page p,
+.landing-page li {
+  text-wrap: pretty;
 }
 
 .landing-page button,
@@ -20,10 +30,143 @@
   -webkit-tap-highlight-color: transparent;
 }
 
-@media (hover: none) {
-  .landing-page button:hover,
-  .landing-page a:hover,
-  .landing-page .group:hover {
+/* Clique com feedback: o botão cede ao toque. */
+.landing-page .press,
+.landing-page main a.group,
+.landing-page main form button {
+  transition-property: color, background-color, border-color, outline-color, box-shadow, transform;
+  transition-duration: 0.18s;
+}
+
+.landing-page .press:active,
+.landing-page main a.group:active,
+.landing-page main form button:active {
+  transform: scale(0.97);
+}
+
+/* Hover com elevação, só onde existe hover de verdade. */
+.landing-page .lift {
+  transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (hover: hover) {
+  .landing-page .lift:hover {
+    transform: translateY(-4px);
+    box-shadow: var(--shadow-lg);
+  }
+}
+
+/* Revelação suave e entrada em cascata (Reveal.tsx liga o atributo). */
+.landing-page [data-reveal="hidden"] {
+  opacity: 0;
+  transform: translateY(20px);
+}
+
+.landing-page [data-reveal="shown"] {
+  transition: opacity 0.55s ease-out, transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+  transition-delay: calc(var(--reveal-index, 0) * 90ms);
+}
+
+/* Quem chega por teclado ou imprime nunca encontra conteúdo escondido. */
+.landing-page [data-reveal="hidden"]:focus-within {
+  opacity: 1;
+  transform: none;
+}
+
+/* Skeleton enquanto a imagem baixa ou a demonstração monta o slide. */
+.landing-page .screen-skeleton {
+  background-image: linear-gradient(100deg, transparent 30%, hsl(0 0% 100% / 0.75) 50%, transparent 70%);
+  background-size: 220% 100%;
+  animation: landing-shimmer 1.3s linear infinite;
+}
+
+@keyframes landing-shimmer {
+  from { background-position: 160% 0; }
+  to { background-position: -60% 0; }
+}
+
+/* Brilho que atravessa a chamada principal de tempos em tempos. */
+.landing-page .cta-shine {
+  position: relative;
+  overflow: hidden;
+}
+
+.landing-page .cta-shine::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(105deg, transparent 35%, hsl(0 0% 100% / 0.45) 50%, transparent 65%);
+  transform: translateX(-110%);
+  animation: landing-shine 6s ease-in-out 2s infinite;
+  pointer-events: none;
+}
+
+@keyframes landing-shine {
+  0%, 78% { transform: translateX(-110%); }
+  100% { transform: translateX(110%); }
+}
+
+/* Demonstração do topo. */
+.landing-page .demo-caret {
+  display: inline-block;
+  width: 2px;
+  height: 1.1em;
+  margin-left: 2px;
+  vertical-align: text-bottom;
+  background: hsl(var(--primary));
+  animation: landing-caret 0.9s steps(2) infinite;
+}
+
+@keyframes landing-caret {
+  50% { opacity: 0; }
+}
+
+.landing-page .demo-pop {
+  animation: landing-pop 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes landing-pop {
+  from { opacity: 0; transform: translateY(35%); }
+}
+
+/* Troca de aba e de preço: a animação roda de novo quando o elemento aparece. */
+.landing-page .tab-panel[data-state="active"] {
+  animation: landing-tab 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes landing-tab {
+  from { opacity: 0.2; transform: translateY(12px); }
+}
+
+.landing-page .price-swap {
+  display: inline-block;
+  animation: landing-price 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes landing-price {
+  from { opacity: 0.2; transform: translateY(-0.35em); }
+}
+
+/* FAQ: as respostas ficam sempre no HTML (forceMount), então fechar é papel do
+   CSS. Sem isto, elas voltavam a abrir quando a animação terminava. */
+.landing-page .faq [role="region"][data-state="closed"] {
+  height: 0;
+  visibility: hidden;
+  transition: visibility 0s 0.2s;
+}
+
+/* Abas que rolam na horizontal no celular, sem barra visível. */
+.landing-page .tabs-scroll {
+  scrollbar-width: none;
+}
+
+.landing-page .tabs-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+@media print {
+  .landing-page [data-reveal="hidden"] {
+    opacity: 1;
     transform: none;
   }
 }
@@ -38,5 +181,6 @@
   .landing-page *::after {
     animation: none !important;
     transition-duration: 0.01ms !important;
+    transition-delay: 0s !important;
   }
 }

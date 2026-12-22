@@ -1,4 +1,5 @@
-// Logotipo unificado do SlideAI. Usa /logo.png (servido do public/), com
+// Logotipo unificado do SlideAI. Usa /logo-120.webp (servido do public/), o
+// /logo.png reduzido para o tamanho exibido (até 40 px em telas 3x), com
 // wordmark opcional. Substitui o antigo par "quadradinho gradiente + Sparkles".
 interface Props {
   size?: number;
@@ -12,7 +13,7 @@ export const BrandLogo = ({ size = 36, showWordmark = true, className = "", word
   return (
     <span className={`inline-flex items-center gap-2 ${className}`}>
       <img
-        src="/logo.png"
+        src="/logo-120.webp"
         // Com o nome escrito ao lado, a imagem é decorativa (antes o leitor de tela lia "SlideAI SlideAI").
         alt={showWordmark ? "" : "SlideAI"}
         width={size}

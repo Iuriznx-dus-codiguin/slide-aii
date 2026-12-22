@@ -2,10 +2,12 @@ import { MotionConfig } from "framer-motion";
 import "@/components/landing/landing.css";
 import { Navbar } from "@/components/landing/Navbar";
 import { Hero } from "@/components/landing/Hero";
+import { Facts } from "@/components/landing/Facts";
 import { HowItWorks } from "@/components/landing/HowItWorks";
 import { Features } from "@/components/landing/Features";
 import { UseCases } from "@/components/landing/UseCases";
 import { Pricing } from "@/components/landing/Pricing";
+import { PlanComparison } from "@/components/landing/PlanComparison";
 import { FAQ } from "@/components/landing/FAQ";
 import { CTA } from "@/components/landing/CTA";
 import { Footer } from "@/components/landing/Footer";
@@ -41,12 +43,14 @@ const Index = () => {
       <Navbar />
       <main>
         <Hero />
+        <Facts />
         <HowItWorks />
-        <Features />
         <UseCases />
+        <Features />
         <Pricing />
-        <CTA />
+        <PlanComparison />
         <FAQ />
+        <CTA />
       </main>
       <Footer />
     </div>
