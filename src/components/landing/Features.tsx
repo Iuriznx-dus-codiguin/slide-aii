@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { CreateCta } from "@/components/landing/CreateCta";
 import { Reveal } from "@/components/landing/Reveal";
 import { Screen } from "@/components/landing/Screen";
@@ -47,8 +47,8 @@ export const Features = () => (
               <p className="mt-3 text-base leading-relaxed text-white/80 sm:text-[17px]">No celular, as mesmas ferramentas ficam ao alcance do polegar.</p>
             </div>
             <div className="px-6 sm:px-8 lg:pl-0 lg:pr-12 lg:pt-12">
-              <Screen screen={APP_SCREENS.editorCelular} alt="Editor do SlideAI no celular com o painel de texto do slide aberto" sizes="86vw" className="aspect-[390/560] rounded-t-2xl sm:hidden" />
-              <Screen screen={APP_SCREENS.editor} alt="Editor do SlideAI no computador: miniaturas à esquerda, slide no centro e painel de texto à direita" sizes="(min-width: 1280px) 780px, (min-width: 1024px) 60vw, 90vw" className="hidden aspect-[16/8.6] rounded-t-2xl sm:block" />
+              <Screen screen={APP_SCREENS.editorCelular} alt="Editor do SlideAI no celular com o painel de texto do slide aberto" sizes="86vw" className="rise aspect-[390/560] rounded-t-2xl sm:hidden" />
+              <Screen screen={APP_SCREENS.editor} alt="Editor do SlideAI no computador: miniaturas à esquerda, slide no centro e painel de texto à direita" sizes="(min-width: 1280px) 780px, (min-width: 1024px) 60vw, 90vw" className="rise hidden aspect-[16/8.6] rounded-t-2xl sm:block" />
             </div>
           </article>
         </Reveal>
@@ -57,13 +57,13 @@ export const Features = () => (
           text="Escreva o que quer mudar e o assistente de IA altera o slide. São até 10 pedidos por apresentação, sem gastar créditos.">
           <div className="relative pb-8 sm:pb-10">
             <Screen screen={EXAMPLE_SLIDES.sistemaSolar[3]} alt={EXAMPLE_SLIDES.sistemaSolar[3].alt} sizes={HALF} className="aspect-video rounded-2xl shadow-md" />
-            <Screen screen={APP_SCREENS.assistente} alt="Conversa com o assistente: o pedido para transformar os tópicos em linha do tempo e a resposta" sizes="(min-width: 768px) 320px, 78vw" className="relative -mt-10 ml-auto aspect-[640/350] w-[88%] rounded-2xl bg-card shadow-lg sm:w-[74%] md:w-[88%] lg:w-[72%]" />
+            <Screen screen={APP_SCREENS.assistente} alt="Conversa com o assistente: o pedido para transformar os tópicos em linha do tempo e a resposta" sizes="(min-width: 768px) 320px, 78vw" className="pop relative -mt-10 ml-auto aspect-[640/350] w-[88%] rounded-2xl bg-card shadow-lg sm:w-[74%] md:w-[88%] lg:w-[72%]" />
           </div>
         </Feature>
 
         <Feature index={1} tint="bg-[hsl(38_100%_94%)]" title="Cada apresentador com a sua fala"
           text={<>Ative as falas (+{SPEECHES_CREDITS} créditos) e a IA escreve o texto de cada pessoa, slide a slide. Vale para até 8 apresentadores, com roteiro para baixar.</>}>
-          <Screen screen={APP_SCREENS.falas} alt="Painel de falas com o texto da apresentadora Ana para o slide do diâmetro dos planetas" sizes="(min-width: 768px) 384px, 86vw" className="mx-auto aspect-[768/860] max-w-[25rem] rounded-t-2xl bg-card shadow-lg" />
+          <Screen screen={APP_SCREENS.falas} alt="Painel de falas com o texto da apresentadora Ana para o slide do diâmetro dos planetas" sizes="(min-width: 768px) 384px, 86vw" className="rise mx-auto aspect-[768/860] max-w-[25rem] rounded-t-2xl bg-card shadow-lg" />
         </Feature>
 
         <Reveal className="md:col-span-2">
@@ -73,8 +73,10 @@ export const Features = () => (
               tempo. Valores e rótulos continuam editáveis.
             </Copy>
             <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:order-1">
-              {[EXAMPLE_SLIDES.luz[1], EXAMPLE_SLIDES.cafeDoBairro[1], EXAMPLE_SLIDES.defesaTcc[1], EXAMPLE_SLIDES.resultados[1]].map((s) => (
-                <Screen key={s.src} screen={s} alt={s.alt} sizes="(min-width: 1280px) 340px, (min-width: 1024px) 28vw, 44vw" className="aspect-video rounded-xl shadow-md sm:rounded-2xl" />
+              {[EXAMPLE_SLIDES.luz[1], EXAMPLE_SLIDES.cafeDoBairro[1], EXAMPLE_SLIDES.defesaTcc[1], EXAMPLE_SLIDES.resultados[1]].map((s, i) => (
+                <div key={s.src} className="pop" style={{ "--pop-index": i } as CSSProperties}>
+                  <Screen screen={s} alt={s.alt} sizes="(min-width: 1280px) 340px, (min-width: 1024px) 28vw, 44vw" className="aspect-video rounded-xl shadow-md sm:rounded-2xl" />
+                </div>
               ))}
             </div>
           </article>
@@ -82,12 +84,12 @@ export const Features = () => (
 
         <Feature index={0} tint="bg-[hsl(38_100%_94%)]" title="Leve para o PowerPoint"
           text="Baixe em PowerPoint com texto editável, em PDF ou em imagens. Exportar não gasta créditos.">
-          <Screen screen={APP_SCREENS.exportar} alt="Menu Exportar com PDF, PowerPoint editável, PowerPoint em imagens, PNG e roteiro de falas" sizes={HALF} className="aspect-[1040/780] rounded-t-2xl shadow-lg" />
+          <Screen screen={APP_SCREENS.exportar} alt="Menu Exportar com PDF, PowerPoint editável, PowerPoint em imagens, PNG e roteiro de falas" sizes={HALF} className="rise aspect-[1040/780] rounded-t-2xl shadow-lg" />
         </Feature>
 
         <Feature index={1} tint="bg-secondary" title="Um link e ela abre em qualquer tela"
           text="Publique quando quiser e envie por WhatsApp ou QR Code. Você acompanha as visualizações e, até publicar, só você vê.">
-          <Screen screen={APP_SCREENS.compartilhar} alt="Menu Compartilhar com copiar link, WhatsApp e QR Code" sizes={HALF} className="aspect-[1040/780] rounded-t-2xl shadow-lg" />
+          <Screen screen={APP_SCREENS.compartilhar} alt="Menu Compartilhar com copiar link, WhatsApp e QR Code" sizes={HALF} className="rise aspect-[1040/780] rounded-t-2xl shadow-lg" />
         </Feature>
       </div>
 

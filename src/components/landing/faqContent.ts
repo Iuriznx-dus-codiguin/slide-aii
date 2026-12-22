@@ -26,6 +26,14 @@ export const FAQ_GROUPS: { title: string; items: Faq[] }[] = [
         a: "Você descreve o tema e algumas preferências (número de slides, tipo, idioma, profundidade do texto). A IA estrutura a narrativa, escreve cada slide, escolhe imagens e cria gráficos quando o conteúdo tem dados. Revise sempre o resultado: textos gerados por IA podem conter imprecisões.",
       },
       {
+        q: "Serve para TCC, seminário e trabalho escolar?",
+        a: "Sim. Escolha o tipo Acadêmico ou Escolar e descreva o que o professor ou a banca pediu. Em grupo, as falas dividem o texto entre até 8 apresentadores. A IA ajuda a montar e organizar: confira dados e referências, use o seu próprio trabalho como base e siga as regras da sua instituição sobre uso de IA.",
+      },
+      {
+        q: "Consigo apresentar em sala sem internet?",
+        a: "Sim, baixando antes. O arquivo em PowerPoint (.pptx) ou PDF abre no computador da sala sem conexão. O link público e a apresentação pelo navegador precisam de internet.",
+      },
+      {
         q: "Posso editar as apresentações depois?",
         a: "Sim. O editor permite mudar textos, imagens, layout, elementos visuais, animações e a ordem dos slides, além de adicionar ou remover slides. Você também pode pedir ajustes em linguagem natural ao assistente de edição.",
       },
@@ -63,8 +71,8 @@ export const FAQ_GROUPS: { title: string; items: Faq[] }[] = [
         a: "Você tem 7 dias corridos, contados da compra, para desistir e receber o reembolso integral, como prevê o Código de Defesa do Consumidor. Basta falar com o suporte; os créditos daquela compra são cancelados.",
       },
       {
-        q: "O plano MAX é mesmo ilimitado?",
-        a: `É de uso ilimitado para uma pessoa, dentro da Política de Uso Justo: até ${fmt(MAX_CREDITS)} créditos por ciclo mensal (${MAX_USAGE_MULTIPLIER}x o PRO, cerca de ${estimatedDecks(MAX_CREDITS)} apresentações de 10 slides com falas) e ${FAIR_USE_HOURLY_GENERATIONS} gerações por hora. Os detalhes estão nos Termos de Uso.`,
+        q: "Quanto posso usar no plano MAX?",
+        a: `Até ${MAX_USAGE_MULTIPLIER}x mais que no PRO, para uma pessoa. Pela Política de Uso Justo, o teto é de ${fmt(MAX_CREDITS)} créditos por ciclo mensal (cerca de ${estimatedDecks(MAX_CREDITS)} apresentações de 10 slides com falas) e ${FAIR_USE_HOURLY_GENERATIONS} gerações por hora. Os detalhes estão nos Termos de Uso.`,
       },
     ],
   },

@@ -1,15 +1,18 @@
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { motion } from "framer-motion";
 import { Check, CreditCard, Eye, RotateCcw, ShieldCheck } from "lucide-react";
 import { Link } from "react-router-dom";
+import { AutoProgress, AutoToggle } from "@/components/landing/AutoRotateControls";
 import { CreateCta } from "@/components/landing/CreateCta";
 import { Reveal } from "@/components/landing/Reveal";
+import { useAutoRotate } from "@/components/landing/useAutoRotate";
 import { cn } from "@/lib/utils";
 import {
   MAX_USAGE_MULTIPLIER, PLAN_MONTHLY_CREDITS, PLAN_PREVIOUS_PRICE_CENTS, PLAN_PRICE_CENTS, SINGLE_PURCHASE_CREDITS,
-  cycleDiscountPct, estimatedDecks, formatBRL, maxPlanFor, monthlyEquivalent, previousPriceDiscountPct, proPlanFor,
+  cycleDiscountPct, cycleSavings, estimatedDecks, formatBRL, maxPlanFor, monthlyEquivalent, previousPriceDiscountPct, proPlanFor,
   type BillingCycle, type PaidPlan,
 } from "@/lib/cakto";
+import { SINGLE_HOSTING_MONTHS } from "@/lib/hosting";
 
 // Benefícios IGUAIS em todos os planos — a única diferença entre eles é o
 // volume de gerações por período. Só o que a plataforma entrega hoje: a
@@ -38,6 +41,9 @@ const CYCLES: { id: BillingCycle; label: string; period: string }[] = [
   { id: "anual", label: "Anual", period: "por ano" },
 ];
 
+/** Tempo de cada período na troca automática. */
+const ROTATE_MS = 4500;
+
 /**
  * Redução do preço anterior para o atual abaixo deste valor fica só no preço
  * riscado: um selo de "-1%" (MAX) mais confunde do que informa.
@@ -61,37 +67,67 @@ const PreviousPrice = ({ plan, strong }: { plan: PaidPlan; strong?: boolean }) =
     <p className={cn("flex h-6 items-center gap-2 text-[15px]", strong ? "text-white" : "text-muted-foreground")}>
       <span>de <s aria-label={`Preço anterior: R$ ${formatBRL(before)}`}>R$ {formatBRL(before)}</s> por</span>
       {cut >= MIN_PREVIOUS_DISCOUNT_BADGE && (
-        <span className={cn("rounded-md px-1.5 py-0.5 text-xs font-bold", strong ? "bg-white text-[hsl(var(--primary-deep))]" : "bg-primary/10 text-[hsl(var(--primary-deep))]")}>-{cut}%</span>
+        <span className={cn("rounded-md px-1.5 py-0.5 text-[13px] font-bold", strong ? "bg-white text-[hsl(var(--primary-deep))]" : "bg-primary/10 text-[hsl(var(--primary-deep))]")}>-{cut}%</span>
       )}
     </p>
   );
 };
 
+/** Faixa logo abaixo do preço: neutra por padrão, amarela quando há desconto do período. */
+const Strip = ({ children, className }: { children: ReactNode; className: string }) => (
+  <div className={cn("flex min-h-[4.5rem] items-center gap-3 rounded-2xl px-4 py-2.5 text-[15px] leading-snug", className)}>{children}</div>
+);
+
+/** Desconto do trimestral e do anual em relação a pagar o mensal pelo mesmo tempo. */
+const CycleDeal = ({ plan, cycle, strong }: { plan: PaidPlan; cycle: BillingCycle; strong?: boolean }) => {
+  if (cycle === "mensal") {
+    return (
+      <Strip className={strong ? "border border-white/35 text-white" : "border border-border text-muted-foreground"}>
+        No anual, o mesmo plano sai {cycleDiscountPct("anual", "anual")}% mais barato.
+      </Strip>
+    );
+  }
+  return (
+    // key: a faixa entra de novo a cada troca de período.
+    <Strip key={cycle} className="deal-pop bg-[hsl(42_100%_62%)] text-foreground">
+      <span className="font-display text-[2rem] font-extrabold leading-none tracking-tight sm:text-4xl">-{cycleDiscountPct(plan, cycle)}%</span>
+      <span>
+        <strong className="block whitespace-nowrap text-[15px] font-bold sm:text-base">Economize R${"\u00a0"}{cycleSavings(plan, cycle)}</strong>
+        em relação ao mensal
+      </span>
+    </Strip>
+  );
+};
+
 interface PlanCardProps {
   name: string;
-  description: string;
+  description: ReactNode;
   price: ReactNode;
+  /** Faixa de desconto ou condição, logo abaixo do preço. */
+  deal: ReactNode;
   /** Quanto rende: a única diferença entre os planos. */
   volume: ReactNode;
   cta: ReactNode;
   strong?: boolean;
   badge?: string;
   index: number;
+  className?: string;
 }
 
-const PlanCard = ({ name, description, price, volume, cta, strong, badge, index }: PlanCardProps) => (
-  <Reveal index={index} className={cn("h-full", strong && "lg:-my-4 lg:h-[calc(100%+2rem)]")}>
+const PlanCard = ({ name, description, price, deal, volume, cta, strong, badge, index, className }: PlanCardProps) => (
+  <Reveal index={index} className={cn("h-full", strong && "lg:-my-4 lg:h-[calc(100%+2rem)]", className)}>
     <article className={cn(
       "lift flex h-full flex-col rounded-3xl p-6 sm:p-8",
       strong ? "bg-primary text-primary-foreground shadow-elegant lg:py-12" : "border border-border bg-card",
     )}>
       <div className="flex min-h-8 items-center justify-between gap-3">
         <h3 className="font-display text-2xl font-bold">{name}</h3>
-        {badge && <span className="rounded-lg bg-[hsl(42_100%_62%)] px-2.5 py-1 text-[13px] font-bold text-foreground">{badge}</span>}
+        {badge && <span className="rounded-lg bg-white px-2.5 py-1 text-[13px] font-bold text-[hsl(var(--primary-deep))]">{badge}</span>}
       </div>
       <p className={cn("mt-2 text-[15px] leading-relaxed lg:min-h-[4.5rem] xl:min-h-[3.25rem]", strong ? "text-white" : "text-muted-foreground")}>{description}</p>
       <div className="mt-5 lg:min-h-[7rem]">{price}</div>
-      <div className={cn("mt-5 rounded-2xl p-4 lg:min-h-[7.75rem]", strong ? "bg-[hsl(250_80%_20%/0.28)]" : "bg-secondary")}>{volume}</div>
+      <div className="mt-4">{deal}</div>
+      <div className={cn("mt-4 flex flex-col justify-center rounded-2xl p-4 lg:min-h-[7.75rem]", strong ? "bg-[hsl(250_80%_20%/0.28)]" : "bg-secondary")}>{volume}</div>
       <div className="mt-6">{cta}</div>
       <ul className={cn("mt-6 space-y-3 border-t pt-6 text-[15px]", strong ? "border-white/25" : "border-border")}>
         {SHARED_BENEFITS.map((f) => (
@@ -108,6 +144,10 @@ const PlanCard = ({ name, description, price, volume, cta, strong, badge, index 
 export const Pricing = () => {
   // Trimestral é o predefinido — melhor equilíbrio de compromisso/desconto.
   const [cycle, setCycle] = useState<BillingCycle>("trimestral");
+  const toggle = useRef<HTMLDivElement>(null);
+  // Só troca com o seletor de período na tela: o preço nunca muda sem a pessoa ver por quê.
+  const auto = useAutoRotate(toggle, { margin: "-64px 0px 0px 0px", threshold: 0.9 });
+  const next = CYCLES[(CYCLES.findIndex((c) => c.id === cycle) + 1) % CYCLES.length].id;
   const { period } = CYCLES.find((c) => c.id === cycle)!;
   const proId = proPlanFor(cycle);
   const maxId = maxPlanFor(cycle);
@@ -121,7 +161,7 @@ export const Pricing = () => {
   };
 
   return (
-    <section id="pricing" className="bg-secondary pt-16 sm:pt-20 lg:pt-28">
+    <section id="pricing" className="bg-secondary py-16 sm:py-20 lg:py-28">
       <div className="container mx-auto px-5 sm:px-6">
         <Reveal className="mx-auto max-w-2xl text-center">
           <h2 className="font-display text-3xl font-extrabold leading-tight sm:text-4xl lg:text-5xl">Pague uma vez ou assine</h2>
@@ -130,16 +170,17 @@ export const Pricing = () => {
           </p>
         </Reveal>
 
-        <div className="mt-8 flex justify-center">
-          <div role="group" aria-label="Período da assinatura" className="grid w-full max-w-[26rem] grid-cols-3 rounded-2xl bg-card p-1.5 shadow-sm">
+        <div {...auto.guard}>
+        <div ref={toggle} className="mt-8 flex items-center justify-center gap-2">
+          <div role="group" aria-label="Período da assinatura" className="grid min-w-0 flex-1 grid-cols-3 rounded-2xl bg-card p-1.5 shadow-sm sm:max-w-[30rem]">
             {CYCLES.map((c) => (
               <button
                 key={c.id}
                 type="button"
                 aria-pressed={cycle === c.id}
-                onClick={() => setCycle(c.id)}
+                onClick={() => { auto.stop(); setCycle(c.id); }}
                 className={cn(
-                  "press relative flex h-14 flex-col items-center justify-center rounded-xl text-[15px] font-semibold leading-tight transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 sm:h-12 sm:flex-row sm:gap-1.5",
+                  "press relative flex h-[4.25rem] flex-col items-center justify-center gap-1 rounded-xl text-[15px] font-semibold leading-tight transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 sm:h-14 sm:flex-row sm:gap-2 sm:text-base",
                   cycle === c.id ? "text-primary-foreground" : "text-foreground/75 hover:text-foreground",
                 )}
               >
@@ -147,13 +188,15 @@ export const Pricing = () => {
                   <motion.span layoutId="billing-cycle" aria-hidden className="absolute inset-0 rounded-xl bg-primary" transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }} />
                 )}
                 <span className="relative">{c.label}</span>
-                {off[c.id] && <span className={cn("relative text-[13px] font-bold", cycle === c.id ? "text-white" : "text-[hsl(var(--primary-deep))]")}>-{off[c.id]}%</span>}
+                {off[c.id] && <span className="relative rounded-md bg-[hsl(42_100%_62%)] px-1.5 py-0.5 text-[13px] font-bold leading-none text-foreground sm:py-1">-{off[c.id]}%</span>}
+                {cycle === c.id && <AutoProgress auto={auto} ms={ROTATE_MS} onDone={() => setCycle(next)} className="inset-x-3 bottom-1 bg-white" />}
               </button>
             ))}
           </div>
+          <AutoToggle auto={auto} what="do período" />
         </div>
 
-        <div className="mx-auto mt-8 grid max-w-xl gap-5 lg:mt-14 lg:max-w-none lg:grid-cols-3 lg:items-stretch lg:gap-6">
+        <div className="mx-auto mt-6 grid max-w-xl grid-cols-[minmax(0,1fr)] gap-5 lg:mt-14 lg:max-w-none lg:grid-cols-3 lg:items-stretch lg:gap-6">
           <PlanCard
             index={0}
             name="Pagamento único"
@@ -161,7 +204,9 @@ export const Pricing = () => {
             price={<>
               <p className="h-6 text-[15px] text-muted-foreground">uma vez só</p>
               <div className="mt-1"><Price value={formatBRL(PLAN_PRICE_CENTS.single)} /></div>
+              <p className="mt-2 h-6 text-[15px] font-medium text-muted-foreground">Sem renovação</p>
             </>}
+            deal={<Strip className="border border-border text-muted-foreground">Cada apresentação fica {SINGLE_HOSTING_MONTHS} meses no ar.</Strip>}
             volume={<>
               <p className="font-display text-lg font-bold">≈ {SINGLE_PURCHASE_DECKS} apresentações</p>
               <p className="mt-1 text-[15px] text-foreground/75">400 créditos + 100 Bônus</p>
@@ -173,6 +218,8 @@ export const Pricing = () => {
           <PlanCard
             index={1}
             strong
+            // No celular o recomendado vem primeiro, junto do seletor de período que muda o preço dele.
+            className="max-lg:order-first"
             badge="Recomendado"
             name="Plano PRO"
             description="Para quem cria todo mês: cada apresentação sai mais barata que no pagamento único."
@@ -183,10 +230,11 @@ export const Pricing = () => {
                 {cycle === "mensal" ? "Cancele quando quiser" : <>Equivalente a R$ {monthlyEquivalent(proId, cycle)}/mês</>}
               </p>
             </>}
+            deal={<CycleDeal plan={proId} cycle={cycle} strong />}
             volume={<>
               <p className="font-display text-lg font-bold">≈ {monthlyDecks} apresentações por mês</p>
               <p className="mt-1 text-[15px] text-white">{PLAN_MONTHLY_CREDITS[proId].toLocaleString("pt-BR")} créditos por mês</p>
-              <p className="mt-1 text-[15px] text-white">Renovam a cada mês</p>
+              <p className="mt-1 text-[15px] text-white">Renovam todo mês, sem acumular</p>
             </>}
             cta={<CreateCta to="/gerar?planos=1" location="plano_pro" size="xl" arrow={false} className="w-full bg-white px-4 text-[hsl(var(--primary-deep))] hover:bg-white/90">Assinar PRO {cycle}</CreateCta>}
           />
@@ -194,7 +242,7 @@ export const Pricing = () => {
           <PlanCard
             index={2}
             name="Plano MAX"
-            description="Para agências e quem produz em volume. Crie sem contar créditos, dentro do uso justo."
+            description={<>Para quem cria muito, toda semana. Vale a <Link to="/termos#uso-justo" className="underline underline-offset-2 hover:text-foreground">política de uso justo</Link>.</>}
             price={<>
               <PreviousPrice plan={maxId} />
               <div className="mt-1"><Price value={formatBRL(PLAN_PRICE_CENTS[maxId])} period={period} /></div>
@@ -202,17 +250,12 @@ export const Pricing = () => {
                 {cycle === "mensal" ? "Cancele quando quiser" : <>Equivalente a R$ {monthlyEquivalent(maxId, cycle)}/mês</>}
               </p>
             </>}
-            volume={<>
-              <p className="font-display text-lg font-bold">Gerações ilimitadas*</p>
-              {/* A ressalva do asterisco precisa estar na própria oferta (CDC, art. 31). */}
-              <p className="mt-1 text-sm leading-relaxed text-foreground/75">
-                *Dentro do{" "}
-                <Link to="/termos#uso-justo" className="font-medium underline underline-offset-2 hover:text-foreground">uso justo</Link>: até{" "}
-                {MAX_USAGE_MULTIPLIER}x mais uso que o Plano PRO ({PLAN_MONTHLY_CREDITS[maxId].toLocaleString("pt-BR")} créditos por mês).
-              </p>
-            </>}
+            deal={<CycleDeal plan={maxId} cycle={cycle} />}
+            volume={<p className="font-display text-xl font-bold leading-snug">Até {MAX_USAGE_MULTIPLIER}x mais uso que o plano PRO</p>}
             cta={<CreateCta to="/gerar?planos=1" location="plano_max" variant="outline" size="xl" arrow={false} className="w-full border-2 border-primary/40 px-4 text-[hsl(var(--primary-deep))]">Assinar MAX {cycle}</CreateCta>}
           />
+        </div>
+
         </div>
 
         <ul className="mt-12 grid gap-x-8 gap-y-6 sm:grid-cols-2 lg:mt-16 lg:grid-cols-4">

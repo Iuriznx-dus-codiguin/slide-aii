@@ -1,0 +1,74 @@
+import { BookOpenCheck, Mic, PencilRuler, Presentation, ScrollText, Sparkles } from "lucide-react";
+import { CreateCta } from "@/components/landing/CreateCta";
+import { Reveal } from "@/components/landing/Reveal";
+import { EXAMPLE_SLIDES, type SlideScreen } from "@/components/landing/screens";
+import { SlideFan } from "@/components/landing/SlideFan";
+import { cn } from "@/lib/utils";
+
+const AUDIENCES = [
+  {
+    id: "estudantes",
+    tint: "bg-[hsl(252_100%_96%)]",
+    title: "Para quem estuda",
+    lead: "Trabalho, seminário ou TCC: saia da página em branco e chegue no dia com os slides e o que falar.",
+    points: [
+      { icon: Sparkles, title: "Comece só com o tema", text: "A IA organiza as ideias e escreve cada slide." },
+      { icon: Mic, title: "Divida com o grupo", text: "Cada pessoa recebe a própria fala, em até 8 apresentadores." },
+      { icon: ScrollText, title: "Ensaie antes", text: "Baixe o roteiro das falas em PDF ou Word." },
+    ],
+    cta: "Criar meu trabalho",
+    slides: [EXAMPLE_SLIDES.luz[1], EXAMPLE_SLIDES.defesaTcc[3], EXAMPLE_SLIDES.defesaTcc[0]] as [SlideScreen, SlideScreen, SlideScreen],
+  },
+  {
+    id: "professores",
+    tint: "bg-[hsl(42_100%_93%)]",
+    title: "Para quem ensina",
+    lead: "Aula nova ou revisão: diga o assunto e a turma, e gaste o seu tempo ajustando em vez de diagramando.",
+    points: [
+      { icon: BookOpenCheck, title: "Do jeito da turma", text: "Informe a série e escolha quanto texto vai em cada slide." },
+      { icon: PencilRuler, title: "Mude pedindo", text: "Diga ao assistente de IA: “transforme em linha do tempo”." },
+      { icon: Presentation, title: "Leve para a sala", text: "Abra no navegador, baixe em PowerPoint ou envie o QR Code." },
+    ],
+    cta: "Criar minha aula",
+    slides: [EXAMPLE_SLIDES.sistemaSolar[2], EXAMPLE_SLIDES.sistemaSolar[3], EXAMPLE_SLIDES.sistemaSolar[0]] as [SlideScreen, SlideScreen, SlideScreen],
+  },
+];
+
+/** Reconhecimento rápido: a pessoa se acha em um dos lados e já vê o que ganha. */
+export const Audience = () => (
+  <section id="para-quem" className="pb-16 sm:pb-20 lg:pb-28">
+    <div className="container mx-auto px-5 sm:px-6">
+      <Reveal className="max-w-3xl">
+        <h2 className="font-display text-3xl font-extrabold leading-tight sm:text-4xl lg:text-5xl">
+          Feito para a <span className="mark">sala de aula</span>, dos dois lados
+        </h2>
+      </Reveal>
+
+      <div className="mt-8 grid grid-cols-[minmax(0,1fr)] gap-5 lg:mt-12 lg:grid-cols-2 lg:gap-6">
+        {AUDIENCES.map((a, i) => (
+          <Reveal key={a.id} index={i} className="h-full">
+            <article className={cn("lift fan-card flex h-full flex-col overflow-hidden rounded-3xl p-6 sm:p-8 lg:p-10", a.tint)}>
+              <SlideFan slides={a.slides} />
+              <h3 className="mt-6 font-display text-2xl font-bold sm:text-3xl">{a.title}</h3>
+              <p className="mt-2 text-base leading-relaxed text-foreground/75 sm:text-[17px]">{a.lead}</p>
+              <ul className="mb-7 mt-6 space-y-5">
+                {a.points.map((p) => (
+                  <li key={p.title} className="flex gap-4">
+                    <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-card text-primary shadow-sm">
+                      <p.icon className="h-5 w-5" aria-hidden />
+                    </span>
+                    <div>
+                      <p className="font-display text-[17px] font-bold leading-snug">{p.title}</p>
+                      <p className="mt-0.5 text-[15px] leading-relaxed text-foreground/75">{p.text}</p>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+              <CreateCta location={a.id} size="xl" className="mt-auto w-full px-7 sm:w-auto sm:self-start">{a.cta}</CreateCta>
+            </article>
+          </Reveal>
+        ))}
+      </div>
+    </div>
+  </section>
+);

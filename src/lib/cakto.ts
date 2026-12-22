@@ -130,6 +130,12 @@ export const cycleDiscountPct = (plan: PaidPlan, cycle: BillingCycle): number =>
   return Math.round((1 - PLAN_PRICE_CENTS[plan] / (monthly * CYCLE_MONTHS[cycle])) * 100);
 };
 
+/** Quanto o ciclo economiza em relação a pagar o mensal pelo mesmo tempo ("15,80"). */
+export const cycleSavings = (plan: PaidPlan, cycle: BillingCycle): string => {
+  const monthly = PLAN_PRICE_CENTS[isMaxPlan(plan) ? "max_mensal" : "mensal"];
+  return formatBRL(monthly * CYCLE_MONTHS[cycle] - PLAN_PRICE_CENTS[plan]);
+};
+
 /** Preço por mês de um ciclo ("29,63"). */
 export const monthlyEquivalent = (plan: PaidPlan, cycle: BillingCycle): string =>
   formatBRL(Math.round(PLAN_PRICE_CENTS[plan] / CYCLE_MONTHS[cycle]));
