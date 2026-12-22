@@ -197,7 +197,7 @@
 .landing-page .phrase {
   opacity: 0;
   transform: translateY(0.35em);
-  transition: opacity 0.6s ease, transform 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: opacity 0.75s ease, transform 0.85s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .landing-page .phrase[data-on="true"] {
@@ -289,15 +289,15 @@
 
 /* Troca de aba: os painéis ocupam a mesma célula e um passa por cima do outro. */
 .landing-page .tab-panel {
-  transition: opacity 0.6s ease, transform 0.6s cubic-bezier(0.22, 1, 0.36, 1), visibility 0s;
+  transition: opacity 0.8s ease, transform 0.85s cubic-bezier(0.22, 1, 0.36, 1), visibility 0s;
 }
 
 .landing-page .tab-panel[data-state="inactive"] {
   opacity: 0;
   pointer-events: none;
   visibility: hidden;
-  transform: translateY(14px);
-  transition-delay: 0s, 0s, 0.6s;
+  transform: translateY(12px);
+  transition-delay: 0s, 0s, 0.85s;
 }
 
 /* A aba fechada guarda o espaço da imagem, mas só a próxima da fila baixa o arquivo. */
@@ -305,7 +305,7 @@
   display: none;
 }
 
-/* Tempo da aba ativa na troca automática (AutoRotateControls.tsx): é o próprio relógio. */
+/* Barra sincronizada com o relógio da troca automática (AutoRotateControls.tsx). */
 .landing-page .auto-progress {
   position: absolute;
   height: 3px;
@@ -330,11 +330,11 @@
 
 .landing-page .price-swap {
   display: inline-block;
-  animation: landing-price 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+  animation: landing-price 0.65s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 @keyframes landing-price {
-  from { opacity: 0.2; transform: translateY(-0.35em); }
+  from { opacity: 0; transform: translateY(0.2em); }
 }
 
 /* FAQ: as respostas ficam sempre no HTML (forceMount), então fechar é papel do

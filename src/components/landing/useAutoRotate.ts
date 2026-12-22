@@ -11,8 +11,8 @@ interface Options {
 }
 
 /**
- * Troca automática de abas (usos e período dos planos). Quem marca o tempo é a
- * barra de AutoProgress: este hook só diz quando ela anda. Ela espera fora da
+ * Troca automática de abas (usos e período dos planos). Quem marca o tempo é o
+ * relógio de AutoProgress: este hook só diz quando ele anda. Ele espera fora da
  * tela, enquanto a pessoa mexe ou navega pelo teclado, e desliga de vez quando
  * alguém escolhe uma opção ou aperta pausar. Com "reduzir movimento" nunca liga.
  */
@@ -21,6 +21,7 @@ export const useAutoRotate = (watched: RefObject<HTMLElement>, { margin = "0px",
   const [on, setOn] = useState(false);
   const [visible, setVisible] = useState(false);
   const [held, setHeld] = useState(false);
+  const [pageVisible, setPageVisible] = useState(true);
   const release = useRef<ReturnType<typeof setTimeout>>();
 
   useEffect(() => {
@@ -30,8 +31,15 @@ export const useAutoRotate = (watched: RefObject<HTMLElement>, { margin = "0px",
   }, []);
 
   useEffect(() => {
+    const update = () => setPageVisible(!document.hidden);
+    update();
+    document.addEventListener("visibilitychange", update);
+    return () => document.removeEventListener("visibilitychange", update);
+  }, []);
+
+  useEffect(() => {
     if (!watched.current || typeof IntersectionObserver === "undefined") return;
-    const observer = new IntersectionObserver(([e]) => setVisible(e.isIntersecting), { rootMargin: margin, threshold });
+    const observer = new IntersectionObserver(([e]) => setVisible(e.isIntersecting && e.intersectionRatio >= threshold), { rootMargin: margin, threshold });
     observer.observe(watched.current);
     return () => observer.disconnect();
   }, [watched, margin, threshold]);
@@ -53,7 +61,7 @@ export const useAutoRotate = (watched: RefObject<HTMLElement>, { margin = "0px",
     /** Pode ser oferecida (mostra o botão de pausa). */
     available: !reduced,
     enabled,
-    running: enabled && visible && !held,
+    running: enabled && visible && pageVisible && !held,
     stop: () => setOn(false),
     toggle: () => { letGo(); setOn((v) => !v); },
     /** Eventos do bloco inteiro que, com atividade, seguram a troca. */

@@ -11,7 +11,7 @@ import { useAutoRotate } from "@/components/landing/useAutoRotate";
 import { cn } from "@/lib/utils";
 
 /** Tempo de cada tipo na troca automática: dá para ler o título e os três pontos. */
-const ROTATE_MS = 5500;
+const ROTATE_MS = 6500;
 
 const cases = [
   {
@@ -77,8 +77,8 @@ export const UseCases = () => {
   const list = useRef<HTMLDivElement>(null);
   const panels = useRef<HTMLDivElement>(null);
   const moved = useRef(false);
-  // Só troca com a seção no meio da tela.
-  const auto = useAutoRotate(panels, { margin: "-35% 0px" });
+  // Continua também em telas menores, desde que parte do exemplo esteja visível.
+  const auto = useAutoRotate(panels, { margin: "-64px 0px 0px 0px", threshold: 0.15 });
   const next = cases[(cases.findIndex((c) => c.id === active) + 1) % cases.length].id;
   const go = (id: string) => { moved.current = true; setActive(id); };
 
@@ -87,8 +87,8 @@ export const UseCases = () => {
     if (!moved.current || !list.current) return;
     const tab = list.current.querySelector<HTMLElement>('[data-state="active"]');
     if (!tab) return;
-    list.current.scrollTo({ left: tab.offsetLeft - (list.current.clientWidth - tab.offsetWidth) / 2, behavior: "smooth" });
-  }, [active]);
+    list.current.scrollTo({ left: tab.offsetLeft - (list.current.clientWidth - tab.offsetWidth) / 2, behavior: auto.available ? "smooth" : "instant" });
+  }, [active, auto.available]);
 
   return (
     <section id="usos" className="bg-secondary py-16 sm:py-20 lg:py-28">
@@ -116,11 +116,11 @@ export const UseCases = () => {
                 className="press relative h-11 shrink-0 gap-2 rounded-xl px-4 text-[15px] font-semibold text-foreground/75 hover:text-foreground data-[state=active]:bg-transparent data-[state=active]:text-primary-foreground data-[state=active]:shadow-none"
               >
                 {active === c.id && (
-                  <motion.span layoutId="use-case-tab" aria-hidden className="absolute inset-0 rounded-xl bg-primary" transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }} />
+                  <motion.span layoutId="use-case-tab" aria-hidden className="absolute inset-0 rounded-xl bg-primary" transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }} />
                 )}
                 <c.icon className="relative h-4 w-4" aria-hidden />
                 <span className="relative">{c.label}</span>
-                {active === c.id && <AutoProgress auto={auto} ms={ROTATE_MS} onDone={() => go(next)} className="inset-x-3 bottom-1.5 bg-white" />}
+                {active === c.id && <AutoProgress key={c.id} auto={auto} ms={ROTATE_MS} onDone={() => go(next)} className="inset-x-3 bottom-1.5 bg-primary-foreground" />}
               </TabsTrigger>
             ))}
           </TabsList>

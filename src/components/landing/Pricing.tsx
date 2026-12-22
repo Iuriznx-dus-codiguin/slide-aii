@@ -42,7 +42,7 @@ const CYCLES: { id: BillingCycle; label: string; period: string }[] = [
 ];
 
 /** Tempo de cada período na troca automática. */
-const ROTATE_MS = 4500;
+const ROTATE_MS = 7000;
 
 /**
  * Redução do preço anterior para o atual abaixo deste valor fica só no preço
@@ -185,11 +185,11 @@ export const Pricing = () => {
                 )}
               >
                 {cycle === c.id && (
-                  <motion.span layoutId="billing-cycle" aria-hidden className="absolute inset-0 rounded-xl bg-primary" transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }} />
+                  <motion.span layoutId="billing-cycle" aria-hidden className="absolute inset-0 rounded-xl bg-primary" transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }} />
                 )}
                 <span className="relative">{c.label}</span>
                 {off[c.id] && <span className="relative rounded-md bg-[hsl(42_100%_62%)] px-1.5 py-0.5 text-[13px] font-bold leading-none text-foreground sm:py-1">-{off[c.id]}%</span>}
-                {cycle === c.id && <AutoProgress auto={auto} ms={ROTATE_MS} onDone={() => setCycle(next)} className="inset-x-3 bottom-1 bg-white" />}
+                {cycle === c.id && <AutoProgress key={c.id} auto={auto} ms={ROTATE_MS} onDone={() => setCycle(next)} className="inset-x-3 bottom-1 bg-primary-foreground" />}
               </button>
             ))}
           </div>

@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, useLocation } from "react-router-dom";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FAQ } from "@/components/landing/FAQ";
 import { LANDING_FACTS } from "@/components/landing/facts";
 import { Pricing } from "@/components/landing/Pricing";
@@ -123,8 +123,19 @@ describe("landing — planos, usos e perguntas", () => {
 });
 
 describe("landing — trocas automáticas", () => {
-  /** A barra de tempo é o relógio: quando a animação dela termina, a próxima opção entra. */
-  const tick = () => fireEvent.animationEnd(screen.getByTestId("auto-progress"));
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.stubGlobal("IntersectionObserver", class {
+      constructor(private callback: IntersectionObserverCallback) {}
+      observe(target: Element) {
+        this.callback([{ isIntersecting: true, intersectionRatio: 1, target } as IntersectionObserverEntry], this as unknown as IntersectionObserver);
+      }
+      disconnect() {}
+    });
+  });
+  afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
+  /** O tempo real controla a troca, mesmo sem eventos de animação CSS. */
+  const tick = () => act(() => { vi.advanceTimersByTime(7000); });
   const cycle = () => screen.getAllByRole("button", { pressed: true }).map((b) => b.textContent?.replace(/-\d+%/, ""));
   const tab = () => screen.getByRole("tab", { selected: true }).textContent;
 

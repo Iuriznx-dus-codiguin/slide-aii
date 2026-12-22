@@ -34,6 +34,7 @@ export const useHeroDemo = () => {
   const [stage, setStage] = useState({ example: 0, slide: 0 });
   const [auto, setAuto] = useState(false);
   const [visible, setVisible] = useState(true);
+  const [pageVisible, setPageVisible] = useState(true);
   /** Os outros slides só baixam depois que a página carregou. */
   const [warm, setWarm] = useState(false);
 
@@ -63,16 +64,18 @@ export const useHeroDemo = () => {
   }, []);
 
   useEffect(() => {
-    let timer: ReturnType<typeof setTimeout>;
-    const start = () => {
-      timer = setTimeout(() => {
-        setWarm(true);
-        if (!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) setAuto(true);
-      }, START_MS);
-    };
-    if (document.readyState === "complete") start();
-    else window.addEventListener("load", start, { once: true });
-    return () => { clearTimeout(timer); window.removeEventListener("load", start); };
+    const timer = setTimeout(() => {
+      setWarm(true);
+      if (!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) setAuto(true);
+    }, START_MS);
+    return () => clearTimeout(timer);
+  }, []);
+
+  useEffect(() => {
+    const update = () => setPageVisible(!document.hidden);
+    update();
+    document.addEventListener("visibilitychange", update);
+    return () => document.removeEventListener("visibilitychange", update);
   }, []);
 
   // Com o topo fora da tela, a demonstração espera.
@@ -83,7 +86,7 @@ export const useHeroDemo = () => {
     return () => observer.disconnect();
   }, []);
 
-  const running = auto && visible && !reduced;
+  const running = auto && visible && pageVisible && !reduced;
   useEffect(() => {
     if (!running || !ready) return;
     const timer = setTimeout(() => {
