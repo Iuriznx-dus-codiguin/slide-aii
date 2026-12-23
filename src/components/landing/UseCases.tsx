@@ -91,19 +91,19 @@ export const UseCases = () => {
   }, [active, auto.available]);
 
   return (
-    <section id="usos" className="bg-secondary py-16 sm:py-20 lg:py-28">
+    <section id="usos" className="bg-secondary py-12 sm:py-20 lg:py-28">
       <div className="container mx-auto px-5 sm:px-6">
         <div className="flex items-end justify-between gap-4">
           <Reveal className="max-w-3xl">
-            <h2 className="font-display text-3xl font-extrabold leading-tight sm:text-4xl lg:text-5xl">Um tipo de apresentação para <span className="mark">cada situação</span></h2>
-            <p className="mt-4 max-w-2xl text-lg leading-relaxed text-muted-foreground">
-              Escolha o tipo na hora de criar e a estrutura acompanha. Os slides abaixo são exemplos montados pelo SlideAI.
+            <h2 className="font-display text-[1.75rem] font-extrabold leading-tight sm:text-4xl lg:text-5xl">Um tipo de apresentação para <span className="mark">cada situação</span></h2>
+            <p className="mt-3 max-w-2xl text-base leading-relaxed text-muted-foreground sm:mt-4 sm:text-lg">
+              Escolha o tipo e a estrutura acompanha.<span className="max-sm:hidden"> Os slides abaixo são exemplos montados pelo SlideAI.</span>
             </p>
           </Reveal>
           <AutoToggle auto={auto} what="dos tipos de apresentação" className="hidden sm:inline-flex" />
         </div>
 
-        <Tabs value={active} onValueChange={(v) => { auto.stop(); go(v); }} className="mt-8 lg:mt-10" {...auto.guard}>
+        <Tabs value={active} onValueChange={(v) => { auto.stop(); go(v); }} className="mt-5 sm:mt-8 lg:mt-10" {...auto.guard}>
           <TabsList
             ref={list}
             aria-label="Tipos de apresentação"
@@ -127,21 +127,21 @@ export const UseCases = () => {
 
           {/* forceMount: textos e links de todos os tipos ficam no HTML. Os painéis dividem a mesma célula, então a
               altura não muda na troca; as imagens das abas fechadas só baixam quando são a próxima (landing.css). */}
-          <div ref={panels} className="mt-6 grid grid-cols-[minmax(0,1fr)] lg:mt-8">
+          <div ref={panels} className="mt-4 grid grid-cols-[minmax(0,1fr)] sm:mt-6 lg:mt-8">
           {cases.map((c) => (
             <TabsContent key={c.id} value={c.id} forceMount data-next={(auto.enabled && next === c.id) || undefined} className="tab-panel col-start-1 row-start-1 mt-0 rounded-3xl bg-card p-5 sm:p-8 lg:p-12">
-              <div className="grid grid-cols-[minmax(0,1fr)] items-center gap-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-14">
+              <div className="grid grid-cols-[minmax(0,1fr)] items-center gap-5 sm:gap-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-14">
                 <div className="order-2 lg:order-1">
-                  <h3 className="font-display text-2xl font-bold sm:text-3xl">{c.title}</h3>
-                  <p className="mt-3 text-base leading-relaxed text-muted-foreground sm:text-lg">{c.desc}</p>
-                  <ul className="mt-5 space-y-3">
+                  <h3 className="font-display text-[1.375rem] font-bold leading-snug sm:text-3xl">{c.title}</h3>
+                  <p className="mt-3 text-lg leading-relaxed text-muted-foreground max-sm:hidden">{c.desc}</p>
+                  <ul className="mt-3 space-y-2.5 sm:mt-5 sm:space-y-3">
                     {c.bullets.map((b) => (
                       <li key={b} className="flex items-start gap-3 text-base font-medium">
                         <Check className="mt-1 h-4 w-4 shrink-0 text-primary" strokeWidth={3} aria-hidden /> {b}
                       </li>
                     ))}
                   </ul>
-                  <Link to={c.link.to} className="mt-5 inline-flex min-h-11 items-center gap-1.5 text-[15px] font-semibold text-[hsl(var(--primary-deep))] underline-offset-4 hover:underline">
+                  <Link to={c.link.to} className="mt-3 inline-flex min-h-11 sm:mt-5 items-center gap-1.5 text-[15px] font-semibold text-[hsl(var(--primary-deep))] underline-offset-4 hover:underline">
                     {c.link.label} <ArrowRight className="h-4 w-4" aria-hidden />
                   </Link>
                 </div>
@@ -159,7 +159,7 @@ export const UseCases = () => {
           </div>
         </Tabs>
 
-        <div className="mt-6 flex items-center justify-between gap-4">
+        <div className="mt-3 flex items-center justify-between sm:mt-6 gap-4">
           <Link to="/templates" className="inline-flex min-h-11 items-center gap-1.5 text-base font-semibold text-[hsl(var(--primary-deep))] underline-offset-4 hover:underline">
             Ver todos os modelos <ArrowRight className="h-4 w-4" aria-hidden />
           </Link>

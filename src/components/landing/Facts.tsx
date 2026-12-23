@@ -38,14 +38,16 @@ const Counter = ({ value }: { value: number }) => {
 
 export const Facts = () => (
   <section aria-label="O SlideAI em números" className="border-b border-border">
-    <ul className="container mx-auto grid grid-cols-2 px-5 sm:px-6 lg:grid-cols-4">
-      {LANDING_FACTS.map((fact, i) => (
-        <li key={fact.label} className={`flex flex-col gap-1 py-6 pr-4 sm:py-8 lg:flex-row lg:items-center lg:gap-4 ${i > 1 ? "border-t border-border lg:border-t-0" : ""} ${i % 2 ? "border-l border-border pl-5" : ""} ${i === 2 ? "lg:border-l lg:pl-5" : ""} ${i === 0 ? "" : "lg:pl-8"}`}>
-          <span className="flex items-baseline gap-1.5 font-display text-4xl font-extrabold text-[hsl(var(--primary-deep))] sm:text-5xl">
-            {"prefix" in fact && <span className="text-base font-bold text-muted-foreground">{fact.prefix}</span>}
+    {/* No celular, uma linha só: número e uma palavra. */}
+    <ul className="container mx-auto grid grid-cols-4 divide-x divide-border px-2 sm:px-6">
+      {LANDING_FACTS.map((fact) => (
+        <li key={fact.label} className="flex flex-col items-center gap-0.5 px-1 py-4 sm:py-6 lg:flex-row lg:gap-4 lg:px-6 lg:py-8">
+          <span className="flex items-baseline gap-1 font-display text-[1.75rem] font-extrabold leading-tight text-[hsl(var(--primary-deep))] sm:text-4xl lg:gap-1.5 lg:text-5xl">
+            {"prefix" in fact && <span className="text-[13px] font-bold text-muted-foreground lg:text-base">{fact.prefix}</span>}
             <Counter value={fact.value} />
           </span>
-          <span className="text-[15px] leading-snug text-muted-foreground lg:max-w-[11rem]">{fact.label}</span>
+          <span className="text-sm text-muted-foreground lg:hidden">{fact.short}</span>
+          <span className="hidden text-[15px] leading-snug text-muted-foreground lg:block lg:max-w-[11rem]">{fact.label}</span>
         </li>
       ))}
     </ul>

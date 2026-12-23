@@ -13,9 +13,10 @@ const MAX_CREDITS = PLAN_MONTHLY_CREDITS.max_mensal;
 
 export interface Faq { q: string; a: string }
 
-export const FAQ_GROUPS: { title: string; items: Faq[] }[] = [
+export const FAQ_GROUPS: { title: string; /** Nome curto, no seletor do celular. */ short: string; items: Faq[] }[] = [
   {
     title: "Como funciona",
+    short: "Uso",
     items: [
       {
         q: "O que é o SlideAI?",
@@ -45,6 +46,7 @@ export const FAQ_GROUPS: { title: string; items: Faq[] }[] = [
   },
   {
     title: "Planos e pagamento",
+    short: "Pagamento",
     items: [
       {
         q: "Existe plano gratuito?",
@@ -78,6 +80,7 @@ export const FAQ_GROUPS: { title: string; items: Faq[] }[] = [
   },
   {
     title: "Conteúdo e privacidade",
+    short: "Privacidade",
     items: [
       {
         q: "De quem é o conteúdo das apresentações?",

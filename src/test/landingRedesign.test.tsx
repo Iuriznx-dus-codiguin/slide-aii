@@ -2,7 +2,9 @@ import { readFileSync } from "node:fs";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, useLocation } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { Audience } from "@/components/landing/Audience";
 import { FAQ } from "@/components/landing/FAQ";
+import { FeatureList } from "@/components/landing/FeatureList";
 import { LANDING_FACTS } from "@/components/landing/facts";
 import { Pricing } from "@/components/landing/Pricing";
 import { ThemeForm } from "@/components/landing/ThemeForm";
@@ -119,6 +121,36 @@ describe("landing — planos, usos e perguntas", () => {
     expect(question).toHaveAttribute("aria-expanded", "true");
     fireEvent.click(question);
     expect(question).toHaveAttribute("aria-expanded", "false");
+  });
+});
+
+describe("landing — versão resumida do celular", () => {
+  const hidden = (el: Element | null) => !!el?.closest('[class*="max-lg:hidden"]');
+
+  it("mostra um público por vez, sem tirar o outro do HTML", () => {
+    render(<Audience />, { wrapper: MemoryRouter });
+    const study = screen.getByRole("heading", { name: "Para quem estuda" });
+    const teach = screen.getByRole("heading", { name: "Para quem ensina" });
+    expect([hidden(study), hidden(teach)]).toEqual([false, true]);
+    fireEvent.click(screen.getByRole("button", { name: "Eu ensino" }));
+    expect([hidden(study), hidden(teach)]).toEqual([true, false]);
+  });
+
+  it("separa as perguntas por assunto", () => {
+    render(<FAQ />, { wrapper: MemoryRouter });
+    const paid = screen.getByRole("button", { name: "Existe plano gratuito?" });
+    expect(hidden(paid)).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "Pagamento" }));
+    expect(hidden(paid)).toBe(false);
+    expect(hidden(screen.getByRole("button", { name: "O que é o SlideAI?" }))).toBe(true);
+  });
+
+  it("lista os seis recursos e abre um de cada vez", () => {
+    render(<FeatureList />);
+    const items = screen.getAllByRole("button");
+    expect(items).toHaveLength(6);
+    fireEvent.click(items[1]);
+    expect(items.map((b) => b.getAttribute("aria-expanded"))).toEqual(["false", "true", "false", "false", "false", "false"]);
   });
 });
 

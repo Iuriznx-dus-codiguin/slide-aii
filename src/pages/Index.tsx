@@ -45,8 +45,8 @@ const Index = () => {
       <main>
         <Hero />
         <Facts />
-        <HowItWorks />
         <Audience />
+        <HowItWorks />
         <UseCases />
         <Features />
         <Pricing />

@@ -1,5 +1,6 @@
 import type { CSSProperties, ReactNode } from "react";
 import { CreateCta } from "@/components/landing/CreateCta";
+import { FeatureList } from "@/components/landing/FeatureList";
 import { Reveal } from "@/components/landing/Reveal";
 import { Screen } from "@/components/landing/Screen";
 import { APP_SCREENS, EXAMPLE_SLIDES } from "@/components/landing/screens";
@@ -26,16 +27,18 @@ const Feature = ({ title, text, tint, index, children }: { title: string; text: 
 );
 
 export const Features = () => (
-  <section id="features" className="py-16 sm:py-20 lg:py-28">
+  <section id="features" className="py-12 sm:py-20 lg:py-28">
     <div className="container mx-auto px-5 sm:px-6">
       <Reveal className="max-w-3xl">
-        <h2 className="font-display text-3xl font-extrabold leading-tight sm:text-4xl lg:text-5xl">Da primeira versão ao dia de apresentar</h2>
-        <p className="mt-4 max-w-2xl text-lg leading-relaxed text-muted-foreground">
+        <h2 className="font-display text-[1.75rem] font-extrabold leading-tight sm:text-4xl lg:text-5xl">Da primeira versão ao dia de apresentar</h2>
+        <p className="mt-3 max-w-2xl text-base sm:mt-4 sm:text-lg leading-relaxed text-muted-foreground">
           Tudo abaixo vem em qualquer opção de compra, inclusive no pagamento único.
         </p>
       </Reveal>
 
-      <div className="mt-10 grid gap-5 md:grid-cols-2 lg:mt-14 lg:gap-6">
+      <FeatureList className="mt-6 md:hidden" />
+
+      <div className="mt-10 hidden gap-5 md:grid md:grid-cols-2 lg:mt-14 lg:gap-6">
         <Reveal className="md:col-span-2">
           <article className="lift grid overflow-hidden rounded-3xl bg-[hsl(250_45%_15%)] text-white lg:grid-cols-[minmax(0,4fr)_minmax(0,7fr)] lg:items-center">
             <div className="p-6 sm:p-8 lg:py-12 lg:pl-12 lg:pr-6">
@@ -93,8 +96,8 @@ export const Features = () => (
         </Feature>
       </div>
 
-      <div className="mt-12 flex flex-col items-start gap-5 sm:flex-row sm:items-center sm:justify-between">
-        <p className="max-w-xl font-display text-xl font-bold sm:text-2xl">Teste com um tema seu: você configura tudo e vê o custo antes de pagar.</p>
+      <div className="mt-6 flex flex-col items-start gap-5 sm:mt-12 sm:flex-row sm:items-center sm:justify-between">
+        <p className="max-w-xl font-display text-xl max-sm:hidden font-bold sm:text-2xl">Teste com um tema seu: você configura tudo e vê o custo antes de pagar.</p>
         <CreateCta location="recursos" size="xl" className="w-full px-7 sm:w-auto">Criar minha apresentação</CreateCta>
       </div>
     </div>

@@ -75,7 +75,7 @@ const PreviousPrice = ({ plan, strong }: { plan: PaidPlan; strong?: boolean }) =
 
 /** Faixa logo abaixo do preço: neutra por padrão, amarela quando há desconto do período. */
 const Strip = ({ children, className }: { children: ReactNode; className: string }) => (
-  <div className={cn("flex min-h-[4.5rem] items-center gap-3 rounded-2xl px-4 py-2.5 text-[15px] leading-snug", className)}>{children}</div>
+  <div className={cn("flex items-center gap-3 rounded-2xl px-4 py-2.5 lg:min-h-[4.5rem] text-[15px] leading-snug", className)}>{children}</div>
 );
 
 /** Desconto do trimestral e do anual em relação a pagar o mensal pelo mesmo tempo. */
@@ -117,19 +117,20 @@ interface PlanCardProps {
 const PlanCard = ({ name, description, price, deal, volume, cta, strong, badge, index, className }: PlanCardProps) => (
   <Reveal index={index} className={cn("h-full", strong && "lg:-my-4 lg:h-[calc(100%+2rem)]", className)}>
     <article className={cn(
-      "lift flex h-full flex-col rounded-3xl p-6 sm:p-8",
+      "lift flex h-full flex-col rounded-3xl p-5 sm:p-8",
       strong ? "bg-primary text-primary-foreground shadow-elegant lg:py-12" : "border border-border bg-card",
     )}>
       <div className="flex min-h-8 items-center justify-between gap-3">
         <h3 className="font-display text-2xl font-bold">{name}</h3>
         {badge && <span className="rounded-lg bg-white px-2.5 py-1 text-[13px] font-bold text-[hsl(var(--primary-deep))]">{badge}</span>}
       </div>
-      <p className={cn("mt-2 text-[15px] leading-relaxed lg:min-h-[4.5rem] xl:min-h-[3.25rem]", strong ? "text-white" : "text-muted-foreground")}>{description}</p>
-      <div className="mt-5 lg:min-h-[7rem]">{price}</div>
-      <div className="mt-4">{deal}</div>
-      <div className={cn("mt-4 flex flex-col justify-center rounded-2xl p-4 lg:min-h-[7.75rem]", strong ? "bg-[hsl(250_80%_20%/0.28)]" : "bg-secondary")}>{volume}</div>
-      <div className="mt-6">{cta}</div>
-      <ul className={cn("mt-6 space-y-3 border-t pt-6 text-[15px]", strong ? "border-white/25" : "border-border")}>
+      <p className={cn("mt-1 text-[15px] leading-relaxed sm:mt-2 lg:min-h-[4.5rem] xl:min-h-[3.25rem]", strong ? "text-white" : "text-muted-foreground")}>{description}</p>
+      <div className="mt-3 sm:mt-5 lg:min-h-[7rem]">{price}</div>
+      <div className="mt-3 lg:mt-4">{deal}</div>
+      <div className={cn("mt-3 flex flex-col justify-center rounded-2xl px-4 py-3 lg:mt-4 lg:min-h-[7.75rem]", strong ? "bg-[hsl(250_80%_20%/0.28)]" : "bg-secondary")}>{volume}</div>
+      <div className="mt-4 lg:mt-6">{cta}</div>
+      {/* Iguais em todos: em telas menores aparecem uma vez só, depois dos cartões. */}
+      <ul className={cn("mt-6 hidden space-y-3 border-t pt-6 text-[15px] lg:block", strong ? "border-white/25" : "border-border")}>
         {SHARED_BENEFITS.map((f) => (
           <li key={f} className="flex items-start gap-3">
             <Check className={cn("mt-0.5 h-[18px] w-[18px] shrink-0", strong ? "text-white" : "text-primary")} strokeWidth={3} aria-hidden />
@@ -161,17 +162,17 @@ export const Pricing = () => {
   };
 
   return (
-    <section id="pricing" className="bg-secondary py-16 sm:py-20 lg:py-28">
+    <section id="pricing" className="bg-secondary py-12 sm:py-20 lg:py-28">
       <div className="container mx-auto px-5 sm:px-6">
         <Reveal className="mx-auto max-w-2xl text-center">
-          <h2 className="font-display text-3xl font-extrabold leading-tight sm:text-4xl lg:text-5xl">Pague uma vez ou assine</h2>
-          <p className="mt-4 text-lg leading-relaxed text-muted-foreground">
+          <h2 className="font-display text-[1.75rem] font-extrabold leading-tight sm:text-4xl lg:text-5xl">Pague uma vez ou assine</h2>
+          <p className="mt-3 text-base leading-relaxed text-muted-foreground sm:mt-4 sm:text-lg">
             Todos os planos têm os mesmos recursos. Muda só quanto você cria.
           </p>
         </Reveal>
 
         <div {...auto.guard}>
-        <div ref={toggle} className="mt-8 flex items-center justify-center gap-2">
+        <div ref={toggle} className="mt-5 sm:mt-8 flex items-center justify-center gap-2">
           <div role="group" aria-label="Período da assinatura" className="grid min-w-0 flex-1 grid-cols-3 rounded-2xl bg-card p-1.5 shadow-sm sm:max-w-[30rem]">
             {CYCLES.map((c) => (
               <button
@@ -196,15 +197,15 @@ export const Pricing = () => {
           <AutoToggle auto={auto} what="do período" />
         </div>
 
-        <div className="mx-auto mt-6 grid max-w-xl grid-cols-[minmax(0,1fr)] gap-5 lg:mt-14 lg:max-w-none lg:grid-cols-3 lg:items-stretch lg:gap-6">
+        <div className="mx-auto mt-4 grid max-w-xl grid-cols-[minmax(0,1fr)] gap-4 lg:mt-14 lg:max-w-none lg:grid-cols-3 lg:items-stretch lg:gap-6">
           <PlanCard
             index={0}
             name="Pagamento único"
-            description="Para uma entrega pontual. Pague uma vez e use quando precisar, sem assinatura."
+            description="Para uma entrega pontual, sem assinatura."
             price={<>
-              <p className="h-6 text-[15px] text-muted-foreground">uma vez só</p>
+              <p className="h-6 text-[15px] text-muted-foreground max-lg:hidden">uma vez só</p>
               <div className="mt-1"><Price value={formatBRL(PLAN_PRICE_CENTS.single)} /></div>
-              <p className="mt-2 h-6 text-[15px] font-medium text-muted-foreground">Sem renovação</p>
+              <p className="mt-1.5 h-6 text-[15px] font-medium text-muted-foreground lg:mt-2">Sem renovação</p>
             </>}
             deal={<Strip className="border border-border text-muted-foreground">Cada apresentação fica {SINGLE_HOSTING_MONTHS} meses no ar.</Strip>}
             volume={<>
@@ -222,7 +223,7 @@ export const Pricing = () => {
             className="max-lg:order-first"
             badge="Recomendado"
             name="Plano PRO"
-            description="Para quem cria todo mês: cada apresentação sai mais barata que no pagamento único."
+            description="Para quem cria todo mês e quer pagar menos por apresentação."
             price={<>
               <PreviousPrice plan={proId} strong />
               <div className="mt-1"><Price value={formatBRL(PLAN_PRICE_CENTS[proId])} period={period} strong /></div>
@@ -258,9 +259,20 @@ export const Pricing = () => {
 
         </div>
 
-        <ul className="mt-12 grid gap-x-8 gap-y-6 sm:grid-cols-2 lg:mt-16 lg:grid-cols-4">
+        <div className="mx-auto mt-4 max-w-xl rounded-3xl border border-border p-5 lg:hidden">
+          <h3 className="font-display text-lg font-bold">Incluso em todos os planos</h3>
+          <ul className="mt-3 space-y-2.5 text-[15px]">
+            {SHARED_BENEFITS.map((f) => (
+              <li key={f} className="flex items-center gap-3">
+                <Check className="h-[18px] w-[18px] shrink-0 text-primary" strokeWidth={3} aria-hidden /> {f}
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        <ul className="mt-8 grid grid-cols-2 gap-x-5 gap-y-6 sm:gap-x-8 lg:mt-16 lg:grid-cols-4">
           {GUARANTEES.map((g) => (
-            <li key={g.title} className="flex gap-3.5">
+            <li key={g.title} className="flex flex-col gap-2 sm:flex-row sm:gap-3.5">
               <g.icon className="mt-0.5 h-6 w-6 shrink-0 text-primary" aria-hidden />
               <div>
                 <p className="font-display text-base font-bold">{g.title}</p>
@@ -271,7 +283,7 @@ export const Pricing = () => {
         </ul>
 
         {/* Decreto 7.962/2013, art. 5º: o arrependimento é informado na oferta. */}
-        <p className="mt-10 max-w-4xl text-sm leading-relaxed text-muted-foreground">
+        <p className="mt-8 max-w-4xl text-[13px] leading-relaxed sm:mt-10 sm:text-sm text-muted-foreground">
           Assinaturas renovam automaticamente; cancele quando quiser e use até o fim do período pago. Sem plano ativo, as
           apresentações saem do ar e podem ser restauradas por 30 dias; com créditos avulsos, cada uma fica no ar por 3 meses.
           7 dias para desistir com reembolso integral.{" "}

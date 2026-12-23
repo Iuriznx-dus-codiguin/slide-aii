@@ -91,6 +91,10 @@
   transition: transform 0.7s ease-in-out;
   transition-delay: calc(350ms + var(--reveal-index, 0) * 600ms);
 }
+@media (max-width: 767px) {
+  .landing-page .step-line::after { transform-origin: top; }
+  .landing-page [data-reveal="hidden"] .step-line::after { transform: scaleY(0); }
+}
 .landing-page [data-reveal="hidden"] .step-badge { transform: scale(0.5); }
 .landing-page [data-reveal="shown"] .step-badge {
   transition: transform 0.6s cubic-bezier(0.34, 1.4, 0.64, 1);
@@ -317,6 +321,15 @@
 
 @keyframes landing-progress {
   from { transform: scaleX(0); }
+}
+
+/* Grupo escolhido no seletor das telas menores (Segmented.tsx). */
+@media (max-width: 1023px) {
+  .landing-page .side-in { animation: landing-side 0.45s cubic-bezier(0.22, 1, 0.36, 1); }
+}
+
+@keyframes landing-side {
+  from { opacity: 0; transform: translateY(10px); }
 }
 
 /* Preço e desconto: a animação roda de novo quando o elemento aparece. */
