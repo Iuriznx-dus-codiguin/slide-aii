@@ -49,13 +49,22 @@ export const CHECKOUT_URLS: Record<PaidPlan, string> = {
 };
 
 /**
- * Checkouts ocultos do Enterprise (produtos "MAX" na Cakto). Só o webhook e os
- * e-mails de renovação usam estes links: não os importe em telas do site.
+ * Checkouts ocultos do Enterprise (produtos "MAX" na Cakto). Servem só para o
+ * webhook reconhecer o pagamento: nenhuma tela ou e-mail leva a eles. Quem
+ * envia o link é a equipe, e o plano também pode ser ativado sem ele, pelo
+ * contrato (enterprise_contracts).
  */
 export const ENTERPRISE_CHECKOUT_URLS: Record<EnterpriseCheckoutPlan, string> = {
   max_mensal:     "https://pay.cakto.com.br/8hk6vba_996784",
   max_trimestral: "https://pay.cakto.com.br/aubz6ai",
   max_anual:      "https://pay.cakto.com.br/57bwznr_996791",
+};
+
+/** O link é de um checkout oculto? (com ou sem o id do produto e parâmetros) */
+export const isEnterpriseCheckoutUrl = (url: string): boolean => {
+  const offer = (u: string) => u.match(/pay\.cakto\.com\.br\/([^/?#_]+)/i)?.[1];
+  const id = offer(url);
+  return !!id && Object.values(ENTERPRISE_CHECKOUT_URLS).some((u) => offer(u) === id);
 };
 
 /** Link de checkout do plano, ou null enquanto a oferta não existir. */

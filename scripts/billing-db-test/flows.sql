@@ -293,6 +293,17 @@ BEGIN
   PERFORM t.eq((t.p(u)).credits_monthly, 1000, 'com a cota do EDU');
   PERFORM t.eq((t.p(u)).subscription_renews_at::date, (now() + interval '1 month')::date, 'mês inteiro');
 END $$;
+DO $$ -- 10c. Imagens que sobraram na cota da apresentação param junto com ela
+DECLARE u uuid := t.user('reembolso-imagem'); d uuid := gen_random_uuid();
+BEGIN
+  PERFORM t.pay(u, 'mensal', 'o1', 's1');
+  INSERT INTO public.presentations(id, user_id, title, slug) VALUES (d, u, 'Deck', 'img-' || d);
+  INSERT INTO public.presentation_asset_quotas(presentation_id, user_id, ai_planned, photo_planned) VALUES (d, u, 5, 5);
+  PERFORM t.eq((public.consume_presentation_asset(d, u, 'ai')->>'remaining')::int, 4, 'no ar, usa a cota');
+  PERFORM public.apply_order_refund(u, 'o1' || u);
+  PERFORM t.eq(public.consume_presentation_asset(d, u, 'ai')->>'reason', 'presentation_offline', 'fora do ar, não usa');
+  PERFORM t.eq(public.consume_presentation_asset(d, u, 'photo')->>'reason', 'presentation_offline', 'nem as fotos');
+END $$;
 \echo ok 10 reembolso
 
 DO $$ -- 11. Avulso
@@ -307,6 +318,29 @@ BEGIN
   PERFORM t.eq((public.can_user_generate(u, 2000)->>'allowed')::boolean, true, 'cota + bônus');
   PERFORM public.consume_credits(u, 1200);
   PERFORM t.eq((t.p(u)).credits_bonus, 800, 'usa a cota primeiro, bônus depois');
+END $$;
+DO $$ -- 11b. Avulso sem saldo: a edição com IA segue enquanto houver apresentação no ar
+DECLARE u uuid := t.user('avulso-fim');
+BEGIN
+  PERFORM public.apply_single_purchase(u, 'a1' || u);
+  INSERT INTO public.presentations(user_id, title, slug) VALUES (u, 'Deck', 'avulso-' || u);
+  PERFORM public.consume_credits(u, 500);
+  PERFORM t.eq((public.can_user_generate(u, 0)->>'allowed')::boolean, true, 'saldo zero, deck no ar: edita');
+  PERFORM t.eq((public.can_user_generate(u, 1)->>'allowed')::boolean, false, 'mas não gera');
+  PERFORM t.pass(u, interval '95 days');
+  PERFORM t.eq((public.can_user_generate(u, 0)->>'allowed')::boolean, false, '3 meses depois: ferramentas desligadas');
+END $$;
+DO $$ -- 11c. Avulso reembolsado: sem plano e sem ferramentas; com outra compra, continua
+DECLARE u uuid := t.user('avulso-ref');
+BEGIN
+  PERFORM public.apply_single_purchase(u, 'a1' || u);
+  PERFORM public.apply_single_purchase(u, 'a2' || u);
+  PERFORM public.apply_order_refund(u, 'a1' || u);
+  PERFORM t.eq((t.p(u)).plan, 'single', 'ainda tem a outra compra');
+  PERFORM t.eq((t.p(u)).credits_bonus, 500, 'com os créditos dela');
+  PERFORM public.apply_order_refund(u, 'a2' || u);
+  PERFORM t.eq((t.p(u)).plan, 'free', 'sem compra nenhuma');
+  PERFORM t.eq(public.can_user_generate(u, 0)->>'reason', 'no_plan', 'ferramentas desligadas');
 END $$;
 \echo ok 11 avulso
 

@@ -73,7 +73,7 @@ O webhook identifica a conta, o plano e o pedido. O efeito é decidido no banco,
 | Plano menor, ou período menor que o já pago | → `scheduled` | Fica em `profiles.scheduled_plan` e começa quando o período pago terminar. Nenhum crédito entra antes |
 | Cancelamento | `apply_subscription_cancel` | Acesso e cota até `subscription_renews_at` |
 | Pausa / retomada | `apply_subscription_pause` | Suspende ou devolve a vigência |
-| Reembolso / chargeback | `apply_order_refund` | Desfaz só o que aquele pedido concedeu. Caso ambíguo: revisão manual (`refund_needs_review`) |
+| Reembolso / chargeback | `apply_order_refund` | Desfaz só o que aquele pedido concedeu; sem outro plano ou compra, as ferramentas de IA e as apresentações param na hora. Caso ambíguo: revisão manual (`refund_needs_review`) |
 | Recusa, atraso, Pix/boleto gerado, abandono | — | Nenhum crédito. Recusa e atraso ligam o alerta de cobrança, que tira as apresentações do ar |
 
 Cada plano é uma assinatura separada na Cakto. Na troca, a anterior precisa ser cancelada lá: a equipe recebe o alerta `subscription_overlap`, e o cliente, a orientação por e-mail.
@@ -107,7 +107,7 @@ A cota renova um mês depois de `credits_cycle_anchor` (data da ativação ou da
 | Trimestral | `pay.cakto.com.br/aubz6ai` | `max_trimestral` |
 | Anual | `pay.cakto.com.br/57bwznr_996791` | `max_anual` |
 
-Os links não aparecem no site. O pagamento ativa a conta sozinho, com 8.500 créditos por mês, e o cliente vê o plano como **Enterprise**. Renovação, cancelamento, recusa e reembolso funcionam como no EDU e no PRO.
+Nenhuma tela ou e-mail leva a estes links: no site e nos avisos, o Enterprise sempre abre o Fale conosco, e quem envia o link é a equipe. Também não são obrigatórios: o plano pode ser pago por outro meio e ativado pelo contrato. O pagamento pelo link ativa a conta sozinho, com 8.500 créditos por mês, e o cliente vê o plano como **Enterprise**. Renovação, cancelamento, recusa e reembolso funcionam como no EDU e no PRO.
 
 - **A instituição precisa pagar com o mesmo e-mail da conta.**
 - O valor pode ser alterado na própria oferta: o alerta de preço diferente não vale para estes planos. Uma oferta **nova** precisa ter o link colado no código.

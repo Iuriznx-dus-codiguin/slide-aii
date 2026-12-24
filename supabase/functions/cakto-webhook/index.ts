@@ -443,7 +443,8 @@ async function notifyLifecycle(o: {
     const eve = exp ? new Date(new Date(`${spDate(new Date(exp.getTime() - 86_400_000))}T09:00:00-03:00`)) : null;
     const at = eve && eve.getTime() > Date.now() + 3_600_000 ? eve : inMinutes(60);
     await schedule("boleto_pending", at, `boleto_pending:${ref}`, { order_id: o.orderId });
-  } else if (ev === "checkout_abandonment") {
+  } else if (ev === "checkout_abandonment" && !isEnterprisePlan(o.plan)) {
+    // No Enterprise quem retoma a conversa é a equipe, não um e-mail de venda.
     const data = { checkoutUrl };
     await schedule("checkout_abandoned", inMinutes(60), `checkout_abandoned_1h:${ref}`, data);
     await schedule("checkout_abandoned", inMinutes(24 * 60), `checkout_abandoned_24h:${ref}`, data);

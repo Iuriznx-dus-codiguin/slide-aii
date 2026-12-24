@@ -346,7 +346,12 @@ BEGIN
   IF _profile.plan = 'single' THEN
     _monthly := GREATEST(COALESCE(_profile.credits_monthly, 0), 0);
     _available := _bonus + _monthly;
-    IF _available >= _cost THEN
+    -- Sem saldo, as ferramentas sem custo (edição com IA) acompanham as
+    -- apresentações que a compra ainda mantém no ar.
+    IF _available >= _cost AND (_available > 0 OR EXISTS (
+      SELECT 1 FROM public.presentations pr
+       WHERE pr.user_id = _uid AND pr.deleted_at IS NULL AND pr.hosting_expires_at > now()
+    )) THEN
       RETURN jsonb_build_object('allowed', true, 'reason', 'single', 'plan', 'single',
         'credits', _available, 'credits_bonus', _bonus, 'credits_monthly', _monthly);
     END IF;
@@ -774,6 +779,13 @@ BEGIN
   END IF;
 
   UPDATE public.plan_payments SET refunded_at = now() WHERE id = _pay.id;
+  -- Avulso reembolsado sem outra compra avulsa: a conta volta a ficar sem plano.
+  IF _scope = 'single' THEN
+    UPDATE public.profiles SET plan = 'free'
+     WHERE id = _uid AND plan = 'single' AND NOT EXISTS (
+       SELECT 1 FROM public.plan_payments o
+        WHERE o.user_id = _uid AND o.plan = 'single' AND o.refunded_at IS NULL AND o.order_key <> _order_key);
+  END IF;
   -- Sai do ar o que dependia deste pedido. Outra compra avulsa recente mantém
   -- a hospedagem que ela pagou.
   IF _scope = 'single' AND NOT EXISTS (
@@ -1195,6 +1207,35 @@ AS $$
         AND (p.subscription_period_start IS NULL OR b.billing_alert_at > p.subscription_period_start)
       )
   );
+$$;
+
+-- Cota de imagens da apresentação: só enquanto ela está no ar. Antes, as imagens
+-- que sobravam podiam ser geradas por 30 dias mesmo depois de um reembolso.
+CREATE OR REPLACE FUNCTION public.consume_presentation_asset(_presentation_id uuid, _uid uuid, _kind text)
+RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public
+AS $$
+DECLARE
+  _remaining integer;
+BEGIN
+  IF _kind NOT IN ('ai', 'photo') THEN
+    RETURN jsonb_build_object('ok', false, 'reason', 'invalid_kind');
+  END IF;
+  IF NOT public.presentation_is_hosted(_presentation_id) THEN
+    RETURN jsonb_build_object('ok', false, 'reason', 'presentation_offline');
+  END IF;
+  IF _kind = 'ai' THEN
+    UPDATE public.presentation_asset_quotas SET ai_consumed = ai_consumed + 1
+     WHERE presentation_id = _presentation_id AND user_id = _uid AND ai_consumed < ai_planned AND expires_at > now()
+    RETURNING ai_planned - ai_consumed INTO _remaining;
+  ELSE
+    UPDATE public.presentation_asset_quotas SET photo_consumed = photo_consumed + 1
+     WHERE presentation_id = _presentation_id AND user_id = _uid AND photo_consumed < photo_planned AND expires_at > now()
+    RETURNING photo_planned - photo_consumed INTO _remaining;
+  END IF;
+  IF NOT FOUND THEN RETURN jsonb_build_object('ok', false, 'reason', 'no_quota'); END IF;
+  RETURN jsonb_build_object('ok', true, 'remaining', _remaining);
+END;
 $$;
 
 CREATE OR REPLACE FUNCTION public.run_presentation_hosting_if_due()

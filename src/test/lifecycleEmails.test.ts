@@ -79,16 +79,26 @@ describe("renovação automática × manual", () => {
     expect(e.cta?.url).toBe("https://pay.cakto.com.br/pix-pendente");
     expect(e.cta?.label).toBe("Renovar com Pix");
   });
-  it("reativar leva ao checkout do próprio plano: EDU e Enterprise por link; o contrato vai para o atendimento", () => {
-    const cta = (plan: string) => {
-      const e = buildLifecycleEmail("renewal_reminder", ctx({ plan, subscriptionStatus: "canceled" }), { days: 3 });
-      expect(JSON.stringify(e), plan).not.toMatch(/\bMAX\b|R\$ 147/);
-      return e.cta!.url;
-    };
+  it("reativar leva ao checkout do próprio plano; no Enterprise, sempre ao atendimento corporativo", () => {
+    const cta = (plan: string) => buildLifecycleEmail("renewal_reminder", ctx({ plan, subscriptionStatus: "canceled" }), { days: 3 }).cta!.url;
     expect(cta("edu_mensal")).toMatch(/pay\.cakto\.com\.br\/ws2s6v5\?sck=email&utm_source=email/);
-    expect(cta("max_mensal")).toContain("pay.cakto.com.br/8hk6vba_996784");
-    expect(cta("enterprise")).toContain("/suporte/corporativo");
+    for (const plan of ["max_mensal", "max_trimestral", "max_anual", "enterprise"]) expect(cta(plan), plan).toContain("/suporte/corporativo");
   });
+
+  it("nenhum e-mail divulga o checkout oculto do Enterprise, nem quando a Cakto manda o link no evento", () => {
+    const hidden = "https://pay.cakto.com.br/8hk6vba?sck=x";
+    for (const template of LIFECYCLE_TEMPLATES) {
+      for (const subscriptionStatus of ["active", "canceled"]) {
+        const e = buildLifecycleEmail(template, ctx({
+          plan: "max_mensal", subscriptionStatus, pending: { kind: "pix", url: hidden, code: "0002", expiresAt: null, amount: 147 },
+        }), { checkoutUrl: hidden, days: 3, plan: "max_mensal" });
+        expect(JSON.stringify(e), template).not.toMatch(/8hk6vba|aubz6ai|57bwznr|\bMAX\b|R\$ 147/);
+      }
+    }
+    const refused = buildLifecycleEmail("purchase_refused", ctx({ plan: "free" }), { checkoutUrl: hidden });
+    expect(refused.cta).toMatchObject({ label: "Falar com o atendimento corporativo", url: expect.stringContaining("/suporte/corporativo") });
+  });
+
 
   it("cancelada no período: aviso de fim do acesso com reativação", () => {
     const e = buildLifecycleEmail("renewal_reminder", ctx({ subscriptionStatus: "canceled" }), { days: 3 });
