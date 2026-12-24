@@ -79,6 +79,17 @@ describe("renovação automática × manual", () => {
     expect(e.cta?.url).toBe("https://pay.cakto.com.br/pix-pendente");
     expect(e.cta?.label).toBe("Renovar com Pix");
   });
+  it("reativar leva ao checkout do próprio plano: EDU e Enterprise por link; o contrato vai para o atendimento", () => {
+    const cta = (plan: string) => {
+      const e = buildLifecycleEmail("renewal_reminder", ctx({ plan, subscriptionStatus: "canceled" }), { days: 3 });
+      expect(JSON.stringify(e), plan).not.toMatch(/\bMAX\b|R\$ 147/);
+      return e.cta!.url;
+    };
+    expect(cta("edu_mensal")).toMatch(/pay\.cakto\.com\.br\/ws2s6v5\?sck=email&utm_source=email/);
+    expect(cta("max_mensal")).toContain("pay.cakto.com.br/8hk6vba_996784");
+    expect(cta("enterprise")).toContain("/suporte/corporativo");
+  });
+
   it("cancelada no período: aviso de fim do acesso com reativação", () => {
     const e = buildLifecycleEmail("renewal_reminder", ctx({ subscriptionStatus: "canceled" }), { days: 3 });
     expect(e.subject).toContain("termina em 3 dias");

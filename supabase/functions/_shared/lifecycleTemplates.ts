@@ -7,8 +7,8 @@
 // scripts/email-preview.ts. O envio e a reavaliação ficam em lifecycle.ts.
 import { type Block, type EmailContent, type EmailKind, SITE_URL } from "./emailTemplates.ts";
 import {
-  CHECKOUT_URLS, checkoutUrlFor, cycleDiscountLabel, cycleOf, ENTERPRISE_CONTACT_PATH, ENTERPRISE_PRICE_LABEL,
-  estimatedDecks, isEduPlan, isEnterprisePlan, isSubscriptionPlan, type PaidPlan, PLAN_LABELS, PLAN_MONTHLY_CREDITS,
+  CHECKOUT_URLS, type CheckoutPlan, checkoutUrlFor, cycleDiscountLabel, cycleOf, ENTERPRISE_CHECKOUT_URLS, ENTERPRISE_CONTACT_PATH, ENTERPRISE_PRICE_LABEL,
+  estimatedDecks, isContractPlan, isEduPlan, isEnterprisePlan, isSubscriptionPlan, type PaidPlan, PLAN_LABELS, PLAN_MONTHLY_CREDITS,
   PLAN_PRICES, planFor, REFERENCE_DECK_CREDITS, SINGLE_PURCHASE_CREDITS, TYPICAL_DECK_CREDITS,
 } from "./plans.ts";
 import { HOSTING_GRACE_DAYS, SINGLE_HOSTING_MONTHS } from "./hosting.ts";
@@ -243,14 +243,19 @@ const withUtm = (url: string, campaign: string): string => {
   u.searchParams.set("utm_source", "email");
   u.searchParams.set("utm_medium", "lifecycle");
   u.searchParams.set("utm_campaign", campaign);
+  // Origem da venda na Cakto: o link do site diz "pagina-de-vendas".
+  if (u.searchParams.has("sck")) u.searchParams.set("sck", "email");
   return u.toString();
 };
+
+const checkoutUrlOf = (plan: CheckoutPlan): string | null =>
+  plan in ENTERPRISE_CHECKOUT_URLS ? ENTERPRISE_CHECKOUT_URLS[plan as keyof typeof ENTERPRISE_CHECKOUT_URLS] : checkoutUrlFor(plan as PaidPlan);
 
 const links = (campaign: string) => ({
   generate: (tema?: string) => withUtm(`${SITE_URL}/gerar${tema ? `?tema=${encodeURIComponent(tema)}` : ""}`, campaign),
   plans: () => withUtm(`${SITE_URL}/gerar?planos=1`, campaign),
   /** Checkout do plano; enquanto a oferta não existir na Cakto, a página de planos. */
-  checkout: (plan: PaidPlan) => withUtm(checkoutUrlFor(plan) ?? `${SITE_URL}/gerar?planos=1`, campaign),
+  checkout: (plan: CheckoutPlan) => withUtm(checkoutUrlOf(plan) ?? `${SITE_URL}/gerar?planos=1`, campaign),
   enterprise: () => withUtm(`${SITE_URL}${ENTERPRISE_CONTACT_PATH}`, campaign),
   subscription: () => withUtm(`${SITE_URL}/perfil?tab=assinatura`, campaign),
   credits: () => withUtm(`${SITE_URL}/perfil?tab=creditos`, campaign),
@@ -259,13 +264,14 @@ const links = (campaign: string) => ({
   help: (slug: string) => `${SITE_URL}/ajuda/${slug}`,
 });
 
-/** Reativar o mesmo plano. O Enterprise se resolve com o atendimento corporativo. */
+/** Reativar o mesmo plano. O contrato Enterprise se resolve com o atendimento corporativo. */
 const reactivateUrl = (p: string | null | undefined, l: ReturnType<typeof links>): string =>
-  isEnterprisePlan(p) ? l.enterprise() : l.checkout(paidPlan(p));
+  isContractPlan(p) ? l.enterprise() : l.checkout(paidPlan(p));
 
-const paidPlan = (p?: string | null): PaidPlan =>
-  (p && p in CHECKOUT_URLS ? p : "mensal") as PaidPlan;
+const paidPlan = (p?: string | null): CheckoutPlan =>
+  (p && (p in CHECKOUT_URLS || p in ENTERPRISE_CHECKOUT_URLS) ? p : "mensal") as CheckoutPlan;
 const planLabel = (p?: string | null) => PLAN_LABELS[p ?? ""] ?? "seu plano";
+// O valor do Enterprise é negociado: não aparece nos e-mails.
 const planPrice = (p?: string | null) => (p && p in PLAN_PRICES ? PLAN_PRICES[p as PaidPlan] : "");
 
 /** A Cakto identifica a compra pelo e-mail digitado no checkout. */
@@ -295,7 +301,7 @@ const planCard = (ctx: LifecycleContext, extra: [string, string][] = []): Block 
   const due = ctx.autoRenew && ctx.nextPaymentDate ? ctx.nextPaymentDate : ctx.renewsAt;
   const rows: [string, string][] = [["Plano", planLabel(ctx.plan)]];
   if (planPrice(ctx.plan)) rows.push(["Valor", planPrice(ctx.plan)]);
-  // A cota do Enterprise é a do contrato, não a de uma tabela.
+  // No contrato Enterprise a cota é a negociada, não a de uma tabela.
   const quota = PLAN_MONTHLY_CREDITS[ctx.plan ?? ""];
   if (quota) rows.push(["Créditos", `${fmtInt(quota)} por mês`]);
   if (due) rows.push([ctx.subscriptionStatus === "canceled" ? "Acesso até" : "Próxima renovação", fmtDateLong(due)]);
@@ -985,7 +991,7 @@ const B: Record<LifecycleTemplate, Builder> = {
     if (isEnterprisePlan(ctx.plan)) {
       return {
         ...base,
-        blocks: [meter, { p: "A cota do seu contrato renova no próximo ciclo mensal. Se a equipe precisa de mais volume, fale com o atendimento corporativo para ajustar o contrato." }],
+        blocks: [meter, { p: "Sua cota renova no próximo ciclo mensal. Se a equipe precisa de mais volume, fale com o atendimento corporativo para ajustar o plano." }],
         cta: { label: "Falar com o atendimento corporativo", url: l.enterprise() },
       };
     }

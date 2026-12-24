@@ -63,6 +63,12 @@ describe("decideEntitlement — espelho de can_user_generate", () => {
     expect(decideEntitlement({ ...p, credits_bonus: 500 }, { cost: 120, now })).toMatchObject({ allowed: true, reason: "subscription", credits_available: 500 });
   });
 
+  it("Enterprise pago por link: 8.500 por mês, renovando dentro do período pago", () => {
+    const p = { plan: "max_trimestral", subscription_status: "active", subscription_renews_at: "2026-11-20T00:00:00Z", credits_monthly: 300, credits_cycle_anchor: "2026-08-20" };
+    expect(decideEntitlement(p, { cost: 8500, now: new Date("2026-09-21T12:00:00Z") })).toMatchObject({ allowed: true, credits_monthly: 8500, monthly_allowance: 8500 });
+    expect(decideEntitlement(p, { cost: 1, now: new Date("2026-11-21T12:00:00Z") })).toMatchObject({ allowed: false, subscription_current: false });
+  });
+
   it("Enterprise: a cota é a do contrato e renova todo mês até o fim da vigência", () => {
     const p = { plan: "enterprise", credits_monthly_quota: 12000, subscription_status: "active", subscription_renews_at: "2027-09-01T00:00:00Z", credits_monthly: 300, credits_cycle_anchor: "2026-08-20" };
     expect(decideEntitlement(p, { cost: 500, now })).toMatchObject({ allowed: true, credits_monthly: 12000, monthly_allowance: 12000 });

@@ -47,6 +47,8 @@ describe("planos: app × edge functions", () => {
     const pro = latest!.match(/'mensal','trimestral','anual'\) THEN (\d+)/)?.[1];
     expect(Number(edu)).toBe(app.PLAN_MONTHLY_CREDITS.edu_mensal);
     expect(Number(pro)).toBe(app.PLAN_MONTHLY_CREDITS.mensal);
+    const link = latest!.match(/'max_mensal','max_trimestral','max_anual'\) THEN (\d+)\s+ELSE/)?.[1];
+    expect(Number(link)).toBe(app.PLAN_MONTHLY_CREDITS.max_mensal);
     const single = latest!.match(/FUNCTION public\.single_purchase_credits\(\)[\s\S]*?SELECT (\d+)/)?.[1];
     expect(Number(single)).toBe(app.SINGLE_PURCHASE_CREDITS);
   });
@@ -85,8 +87,26 @@ describe("tabela de planos", () => {
     expect(app.cycleDiscountPct("mensal")).toBe(0);
   });
 
-  it("não existe mais MAX, e o Enterprise não tem preço nem checkout", () => {
-    for (const p of [...PAID, ...Object.keys(app.PLAN_LABELS), ...Object.keys(app.PLAN_MONTHLY_CREDITS)]) expect(p).not.toMatch(/max/i);
+  it("os checkouts do antigo MAX seguem ativos e ocultos: 8.500 créditos, com o nome Enterprise", () => {
+    expect(app.ENTERPRISE_CHECKOUT_PLANS.map((p) => app.PLAN_LABELS[p])).toEqual(["Enterprise Mensal", "Enterprise Trimestral", "Enterprise Anual"]);
+    for (const p of app.ENTERPRISE_CHECKOUT_PLANS) {
+      expect(app.PLAN_MONTHLY_CREDITS[p], p).toBe(8500);
+      expect(app.isEnterprisePlan(p) && app.isCheckoutSubscription(p) && !app.isContractPlan(p), p).toBe(true);
+      expect(app.planRank(p), p).toBe(app.planRank("enterprise"));
+      // Nada que o site lista ou vende.
+      expect(PAID, p).not.toContain(p);
+      expect(app.SUBSCRIPTION_PLANS, p).not.toContain(p);
+      expect(app.CHECKOUT_URLS, p).not.toHaveProperty(p);
+    }
+    expect(app.isCheckoutSubscription("enterprise")).toBe(false);
+  });
+
+  it("nenhuma tela usa os links ocultos", () => {
+    const files = (readdirSync("src", { recursive: true }) as string[]).filter((f) => /\.tsx?$/.test(f) && !f.startsWith("test"));
+    for (const f of files) expect(readFileSync(`src/${f}`, "utf8"), f).not.toMatch(/ENTERPRISE_CHECKOUT_|8hk6vba|aubz6ai|57bwznr/);
+  });
+
+  it("o site não fala em MAX, e o Enterprise não tem preço nem checkout público", () => {
     expect(Object.values(app.PLAN_LABELS).join(" ")).not.toMatch(/\bMAX\b/);
     expect(app.PLAN_PRICES).not.toHaveProperty("enterprise");
     expect(app.CHECKOUT_URLS).not.toHaveProperty("enterprise");
@@ -94,6 +114,7 @@ describe("tabela de planos", () => {
   });
 
   it("plano sem link de checkout fica indisponível em vez de abrir outro", () => {
+    expect(PAID.every((p) => app.checkoutUrlFor(p))).toBe(true); // todas as vendas abertas
     for (const plan of PAID) {
       const url = app.CHECKOUT_URLS[plan];
       if (url) expect(app.checkoutUrlFor(plan), plan).toMatch(/^https:\/\/pay\.cakto\.com\.br\//);

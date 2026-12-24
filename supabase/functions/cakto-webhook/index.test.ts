@@ -131,6 +131,13 @@ Deno.test("todos os checkouts mapeiam para o plano correto", () => {
     yw7ej87_856334: "mensal",
     dvbmjwr: "trimestral",
     m6z7n3k_856339: "anual",
+    "ws2s6v5?sck=pagina-de-vendas": "edu_mensal",
+    "gyxqkhy?sck=pagina-de-vendas": "edu_trimestral",
+    "eikbsjz?sck=pagina-de-vendas": "edu_anual",
+    // Enterprise pago por link (antigo MAX): oculto no site, ativo aqui.
+    "8hk6vba_996784": "max_mensal",
+    aubz6ai: "max_trimestral",
+    "57bwznr_996791": "max_anual",
   };
   for (const [slug, plan] of Object.entries(expected)) {
     assertEquals(
@@ -144,8 +151,7 @@ Deno.test("todos os checkouts mapeiam para o plano correto", () => {
     resolvePlan({ event: "purchase_approved", data: { product: { id: "856334" } } }),
     "mensal",
   );
-  // Ofertas do plano antigo (MAX) não creditam nada.
-  assertEquals(resolvePlan(payloadFor("purchase_approved", { checkoutUrl: "https://pay.cakto.com.br/8hk6vba_996784" })), undefined);
+  assertEquals(resolvePlan(payloadFor("purchase_approved", { checkoutUrl: "https://pay.cakto.com.br/desconhecida" })), undefined);
 });
 
 Deno.test("must/mustReturn: erro de escrita ou perfil inexistente lança (vira alerta)", () => {

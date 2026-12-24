@@ -9,19 +9,36 @@ import {
   checkoutMaps, classifyEvent, escapeLike, extractBasePrice, extractCaktoId, extractEventType, orderKeyFor,
   paidTemplateFor, priceMatchesPlan, resolvePlan, shouldReprocess,
 } from "../../supabase/functions/cakto-webhook/lib.ts";
-import { CHECKOUT_URLS, PLAN_PRICE_CENTS, isMonthlyCycleDue, type PaidPlan } from "../lib/cakto";
+import { CHECKOUT_URLS, ENTERPRISE_CHECKOUT_URLS, PLAN_PRICE_CENTS, isMonthlyCycleDue, type PaidPlan } from "../lib/cakto";
 
 const PLANS = Object.keys(PLAN_PRICE_CENTS) as PaidPlan[];
 const order = (data: Record<string, unknown>) => ({ event: "purchase_approved", data });
 
 describe("resolvePlan — cada oferta credita o seu plano", () => {
   it("todo link preenchido em CHECKOUT_URLS é reconhecido", () => {
-    for (const plan of PLANS.filter((p) => CHECKOUT_URLS[p])) {
+    for (const plan of PLANS) {
       expect(resolvePlan(order({ checkoutUrl: CHECKOUT_URLS[plan] })), plan).toBe(plan);
     }
   });
 
-  it("colar o link do EDU basta para o webhook reconhecer o plano", () => {
+  it.each([
+    ["ws2s6v5", "edu_mensal"], ["gyxqkhy", "edu_trimestral"], ["eikbsjz", "edu_anual"],
+    ["8hk6vba", "max_mensal"], ["aubz6ai", "max_trimestral"], ["57bwznr", "max_anual"],
+  ])("oferta %s → %s, pelo link (com ou sem origem da venda) ou pelo id da oferta", (offer, plan) => {
+    expect(resolvePlan(order({ checkoutUrl: `https://pay.cakto.com.br/${offer}?sck=pagina-de-vendas` }))).toBe(plan);
+    expect(resolvePlan(order({ checkoutUrl: `https://pay.cakto.com.br/${offer}` }))).toBe(plan);
+    expect(resolvePlan(order({ offer: { id: offer } }))).toBe(plan);
+    expect(resolvePlan({ event: "subscription_renewed", data: { subscription: { id: "s1", offer } } })).toBe(plan);
+  });
+
+  it("Enterprise por link: valor negociado credita o plano; oferta desconhecida no produto, só pelo preço de tabela", () => {
+    expect(resolvePlan(order({ checkoutUrl: ENTERPRISE_CHECKOUT_URLS.max_mensal, baseAmount: 990 }))).toBe("max_mensal");
+    const product = { id: "996784" };
+    expect(resolvePlan(order({ product, offer: { id: "nova" }, baseAmount: 147 }))).toBe("max_mensal");
+    expect(resolvePlan(order({ product, offer: { id: "nova" }, baseAmount: 990 }))).toBeUndefined();
+  });
+
+  it("colar o link de uma oferta basta para o webhook reconhecer o plano", () => {
     const urls = { ...CHECKOUT_URLS, edu_mensal: "https://pay.cakto.com.br/abc1234_111222", edu_anual: "https://pay.cakto.com.br/xyz9876" };
     expect(checkoutMaps(urls).byOffer.abc1234).toBe("edu_mensal");
     expect(resolvePlan(order({ checkoutUrl: urls.edu_mensal }), urls)).toBe("edu_mensal");

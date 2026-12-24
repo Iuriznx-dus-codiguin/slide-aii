@@ -18,8 +18,15 @@ export type PaidPlan =
   | "edu_mensal" | "edu_trimestral" | "edu_anual"
   | "mensal" | "trimestral" | "anual";
 
-/** Assinaturas de autoatendimento (com checkout). O Enterprise é por contrato. */
+/** Assinaturas à venda no site. */
 export type SubscriptionPlan = Exclude<PaidPlan, "single">;
+/**
+ * Enterprise pago por link: as ofertas do antigo MAX na Cakto. Não aparecem em
+ * nenhuma tela; a equipe envia o link à instituição depois da negociação.
+ */
+export type EnterpriseCheckoutPlan = "max_mensal" | "max_trimestral" | "max_anual";
+/** Tudo o que pode chegar pago pelo webhook. */
+export type CheckoutPlan = PaidPlan | EnterpriseCheckoutPlan;
 export type BillingCycle = "mensal" | "trimestral" | "anual";
 /** Famílias com assinatura de autoatendimento. */
 export type SubscriptionFamily = "edu" | "pro";
@@ -33,14 +40,22 @@ export type PlanFamily = "free" | "single" | SubscriptionFamily | "enterprise";
 // a funcionar juntos (o webhook identifica o plano por este mesmo link).
 export const CHECKOUT_URLS: Record<PaidPlan, string> = {
   single:         "https://pay.cakto.com.br/qw6rzxx_856330",
-  // EDU: crie as três ofertas na Cakto com os preços de PLAN_PRICE_CENTS e
-  // cole os links aqui.
-  edu_mensal:     "",
-  edu_trimestral: "",
-  edu_anual:      "",
+  edu_mensal:     "https://pay.cakto.com.br/ws2s6v5?sck=pagina-de-vendas",
+  edu_trimestral: "https://pay.cakto.com.br/gyxqkhy?sck=pagina-de-vendas",
+  edu_anual:      "https://pay.cakto.com.br/eikbsjz?sck=pagina-de-vendas",
   mensal:         "https://pay.cakto.com.br/yw7ej87_856334",
   trimestral:     "https://pay.cakto.com.br/dvbmjwr",
   anual:          "https://pay.cakto.com.br/m6z7n3k_856339",
+};
+
+/**
+ * Checkouts ocultos do Enterprise (produtos "MAX" na Cakto). Só o webhook e os
+ * e-mails de renovação usam estes links: não os importe em telas do site.
+ */
+export const ENTERPRISE_CHECKOUT_URLS: Record<EnterpriseCheckoutPlan, string> = {
+  max_mensal:     "https://pay.cakto.com.br/8hk6vba_996784",
+  max_trimestral: "https://pay.cakto.com.br/aubz6ai",
+  max_anual:      "https://pay.cakto.com.br/57bwznr_996791",
 };
 
 /** Link de checkout do plano, ou null enquanto a oferta não existir. */
@@ -59,8 +74,21 @@ export const PLAN_PRICE_CENTS: Record<PaidPlan, number> = {
   anual:          27690,
 };
 
+/**
+ * Preço de tabela dos checkouts ocultos. Só identifica uma oferta desconhecida
+ * nos produtos deles: o valor de cada instituição pode ser negociado.
+ */
+export const ENTERPRISE_CHECKOUT_PRICE_CENTS: Record<EnterpriseCheckoutPlan, number> = {
+  max_mensal:     14700,
+  max_trimestral: 37500,
+  max_anual:      116400,
+};
+
 /** Cota mensal por família. Não acumula: é redefinida a cada ciclo mensal. */
 export const FAMILY_MONTHLY_CREDITS: Record<SubscriptionFamily, number> = { edu: 1000, pro: 2000 };
+
+/** Cota mensal do Enterprise pago por link. No contrato, a cota é a negociada. */
+export const ENTERPRISE_CHECKOUT_MONTHLY_CREDITS = 8500;
 
 /** Créditos permanentes de uma compra avulsa. */
 export const SINGLE_PURCHASE_CREDITS = 500;
@@ -69,15 +97,18 @@ export const SUBSCRIPTION_PLANS: readonly SubscriptionPlan[] = [
   "edu_mensal", "edu_trimestral", "edu_anual", "mensal", "trimestral", "anual",
 ];
 
+export const ENTERPRISE_CHECKOUT_PLANS: readonly EnterpriseCheckoutPlan[] = ["max_mensal", "max_trimestral", "max_anual"];
+
 /** Contrato corporativo: preço e cota definidos caso a caso (enterprise_contracts). */
 export const ENTERPRISE_PLAN = "enterprise";
 /** Atendimento corporativo dentro do suporte ("Fale conosco"). */
 export const ENTERPRISE_CONTACT_PATH = "/suporte/corporativo";
 
-/** Cota mensal por plano. O Enterprise não entra: a cota é a do contrato. */
-export const PLAN_MONTHLY_CREDITS: Record<string, number> = Object.fromEntries(
-  SUBSCRIPTION_PLANS.map((p) => [p, FAMILY_MONTHLY_CREDITS[p.startsWith("edu_") ? "edu" : "pro"]]),
-);
+/** Cota mensal por plano. O contrato ("enterprise") não entra: a cota é a dele. */
+export const PLAN_MONTHLY_CREDITS: Record<string, number> = Object.fromEntries([
+  ...SUBSCRIPTION_PLANS.map((p) => [p, FAMILY_MONTHLY_CREDITS[p.startsWith("edu_") ? "edu" : "pro"]]),
+  ...ENTERPRISE_CHECKOUT_PLANS.map((p) => [p, ENTERPRISE_CHECKOUT_MONTHLY_CREDITS]),
+]);
 
 /** Meses cobertos por um pagamento de cada ciclo. */
 export const CYCLE_MONTHS: Record<BillingCycle, number> = { mensal: 1, trimestral: 3, anual: 12 };
@@ -87,7 +118,7 @@ export const BILLING_CYCLES: readonly BillingCycle[] = ["mensal", "trimestral", 
 
 export const familyOf = (plan?: string | null): PlanFamily => {
   if (plan === "single") return "single";
-  if (plan === ENTERPRISE_PLAN) return "enterprise";
+  if (plan === ENTERPRISE_PLAN || (ENTERPRISE_CHECKOUT_PLANS as readonly string[]).includes(plan ?? "")) return "enterprise";
   if (plan === "edu_mensal" || plan === "edu_trimestral" || plan === "edu_anual") return "edu";
   if (plan === "mensal" || plan === "trimestral" || plan === "anual") return "pro";
   return "free";
@@ -95,8 +126,13 @@ export const familyOf = (plan?: string | null): PlanFamily => {
 
 export const isEduPlan = (p?: string | null): boolean => familyOf(p) === "edu";
 export const isProPlan = (p?: string | null): boolean => familyOf(p) === "pro";
-export const isEnterprisePlan = (p?: string | null): boolean => p === ENTERPRISE_PLAN;
-/** Plano com cota mensal: EDU, PRO ou contrato Enterprise. */
+/** Enterprise por contrato ou por link de pagamento. */
+export const isEnterprisePlan = (p?: string | null): boolean => familyOf(p) === "enterprise";
+/** Só o contrato criado pela equipe: cota própria e sem cobrança automática. */
+export const isContractPlan = (p?: string | null): boolean => p === ENTERPRISE_PLAN;
+/** Assinatura cobrada pela Cakto: EDU, PRO ou Enterprise pago por link. */
+export const isCheckoutSubscription = (p?: string | null): boolean => isSubscriptionPlan(p) && !isContractPlan(p);
+/** Plano com cota mensal: EDU, PRO ou Enterprise. */
 export const isSubscriptionPlan = (p?: string | null): boolean => isEduPlan(p) || isProPlan(p) || isEnterprisePlan(p);
 
 /** Ordem de tamanho do plano (igual a plan_rank no banco): diferencia upgrade de downgrade. */
@@ -125,7 +161,7 @@ const CYCLE_NAMES: Record<BillingCycle, string> = { mensal: "Mensal", trimestral
 export const PLAN_LABELS: Record<string, string> = {
   free: FAMILY_NAMES.free,
   single: FAMILY_NAMES.single,
-  ...Object.fromEntries(SUBSCRIPTION_PLANS.map((p) => [p, `${FAMILY_NAMES[familyOf(p)]} ${CYCLE_NAMES[cycleOf(p)]}`])),
+  ...Object.fromEntries([...SUBSCRIPTION_PLANS, ...ENTERPRISE_CHECKOUT_PLANS].map((p) => [p, `${FAMILY_NAMES[familyOf(p)]} ${CYCLE_NAMES[cycleOf(p)]}`])),
   enterprise: FAMILY_NAMES.enterprise,
   dev: "Desenvolvedor",
 };

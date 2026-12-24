@@ -4,7 +4,7 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { useEntitlement } from "@/hooks/useEntitlement";
-import { isEnterprisePlan, isSubscriptionPlan, PLAN_LABELS } from "@/lib/cakto";
+import { isContractPlan, isSubscriptionPlan, PLAN_LABELS } from "@/lib/cakto";
 
 const PAYMENT_SUCCESS_MESSAGE = "🎉 Compra realizada com sucesso! SlideAI agradece a sua contribuição 🎉";
 
@@ -87,7 +87,7 @@ export const PaymentNotifications = () => {
 
   useEffect(() => {
     // Contrato Enterprise e plano com troca agendada não renovam por cobrança automática.
-    if (!user || ent.loading || !isSubscriptionPlan(ent.plan) || isEnterprisePlan(ent.plan) || ent.scheduled_plan) return;
+    if (!user || ent.loading || !isSubscriptionPlan(ent.plan) || isContractPlan(ent.plan) || ent.scheduled_plan) return;
     if (ent.subscription_status !== "active") return;
     if (renewalDays === null || renewalDays < 0 || renewalDays > 5) return;
 

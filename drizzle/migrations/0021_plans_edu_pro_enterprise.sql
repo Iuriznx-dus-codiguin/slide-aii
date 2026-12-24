@@ -3,8 +3,10 @@
 -- Tabela nova (fonte: supabase/functions/_shared/plans.ts):
 --   • EDU  (edu_mensal, edu_trimestral, edu_anual): 1.000 créditos por ciclo mensal;
 --   • PRO  (mensal, trimestral, anual):             2.000 créditos por ciclo mensal;
---   • Enterprise (enterprise): cota e prazo definidos no contrato da conta.
--- O plano MAX deixa de existir.
+--   • Enterprise por contrato (enterprise): cota e prazo definidos na conta;
+--   • Enterprise pago por link (max_mensal, max_trimestral, max_anual): 8.500
+--     créditos por ciclo mensal. São as ofertas do antigo MAX na Cakto, que
+--     saem do site e ficam para a equipe enviar às instituições.
 --
 -- Entrega de créditos: o webhook deixa de escrever em profiles passo a passo e
 -- chama funções transacionais, que decidem tudo no banco com o perfil travado:
@@ -95,7 +97,7 @@ CREATE INDEX IF NOT EXISTS support_conversations_enterprise_idx
 
 -- ─────────────────────────── 2. Regras dos planos ───────────────────────────
 -- Cota mensal de tabela. O teste src/test/plansParity.test.ts confere estes
--- valores com os do código. O Enterprise não tem valor de tabela.
+-- valores com os do código. O contrato Enterprise não tem valor de tabela.
 CREATE OR REPLACE FUNCTION public.plan_monthly_credits(_plan text)
 RETURNS integer
 LANGUAGE sql
@@ -105,6 +107,7 @@ AS $$
   SELECT CASE
     WHEN _plan IN ('edu_mensal','edu_trimestral','edu_anual') THEN 1000
     WHEN _plan IN ('mensal','trimestral','anual') THEN 2000
+    WHEN _plan IN ('max_mensal','max_trimestral','max_anual') THEN 8500
     ELSE 0
   END
 $$;
@@ -124,11 +127,13 @@ AS $$
   SELECT CASE
     WHEN _plan IN ('edu_mensal','edu_trimestral','edu_anual') THEN 1
     WHEN _plan IN ('mensal','trimestral','anual') THEN 2
-    WHEN _plan = 'enterprise' THEN 3
+    WHEN _plan IN ('enterprise','max_mensal','max_trimestral','max_anual') THEN 3
     ELSE 0
   END
 $$;
 
+-- Meses de cada pagamento. NULL = não é assinatura cobrada pela Cakto (o
+-- contrato Enterprise, por exemplo).
 CREATE OR REPLACE FUNCTION public.plan_cycle_months(_plan text)
 RETURNS integer
 LANGUAGE sql
@@ -136,9 +141,9 @@ IMMUTABLE
 SET search_path TO 'public'
 AS $$
   SELECT CASE
-    WHEN _plan IN ('edu_mensal','mensal') THEN 1
-    WHEN _plan IN ('edu_trimestral','trimestral') THEN 3
-    WHEN _plan IN ('edu_anual','anual') THEN 12
+    WHEN _plan IN ('edu_mensal','mensal','max_mensal') THEN 1
+    WHEN _plan IN ('edu_trimestral','trimestral','max_trimestral') THEN 3
+    WHEN _plan IN ('edu_anual','anual','max_anual') THEN 12
   END
 $$;
 
@@ -383,7 +388,7 @@ IMMUTABLE
 SET search_path TO 'public'
 AS $$
   SELECT CASE
-    WHEN public.plan_rank(_p.plan) IN (1, 2) AND (
+    WHEN public.plan_cycle_months(_p.plan) IS NOT NULL AND (
       (_subscription_id IS NOT NULL AND _p.cakto_subscription_id = _subscription_id)
       OR ((_subscription_id IS NULL OR _p.cakto_subscription_id IS NULL) AND (_plan IS NULL OR _plan = _p.plan))
     ) THEN 'current'
@@ -498,7 +503,9 @@ BEGIN
        _role = 'none' AND _current AND _p.subscription_renews_at IS NOT NULL
        AND (public.plan_rank(_plan) < public.plan_rank(_p.plan)
             OR (public.plan_rank(_plan) = public.plan_rank(_p.plan)
-                AND now() + make_interval(months => _months) <= _p.subscription_renews_at))
+                -- O contrato vigente tem cota negociada: um pagamento pelo link
+                -- nunca o substitui antes do fim.
+                AND (_p.plan = 'enterprise' OR now() + make_interval(months => _months) <= _p.subscription_renews_at)))
      ) THEN
     IF _s IS NULL THEN
       _starts := _p.subscription_renews_at;
@@ -564,7 +571,7 @@ BEGIN
   RETURN jsonb_build_object('outcome', _outcome, 'credits', _quota, 'plan', _plan, 'previous_plan', _p.plan,
     'renews_at', _ends,
     -- Assinatura substituída que segue ativa na Cakto: precisa ser cancelada lá.
-    'other_subscription', CASE WHEN _role <> 'current' AND _current AND public.plan_rank(_p.plan) IN (1, 2)
+    'other_subscription', CASE WHEN _role <> 'current' AND _current AND public.plan_cycle_months(_p.plan) IS NOT NULL
                                 AND COALESCE(_p.subscription_status, 'active') <> 'canceled'
                                THEN _p.cakto_subscription_id END);
 END;
@@ -858,7 +865,7 @@ BEGIN
   ELSE
     -- Contrato novo, ou renovação depois de vencido.
     IF public.subscription_is_current(_p.plan, _p.subscription_status, _p.subscription_renews_at)
-       AND public.plan_rank(_p.plan) IN (1, 2) AND COALESCE(_p.subscription_status, 'active') <> 'canceled' THEN
+       AND public.plan_cycle_months(_p.plan) IS NOT NULL AND COALESCE(_p.subscription_status, 'active') <> 'canceled' THEN
       _replaced := COALESCE(_p.cakto_subscription_id, _p.plan);
     END IF;
     UPDATE public.profiles
@@ -1065,7 +1072,7 @@ BEGIN
         LEFT JOIN public.billing_profiles b ON b.user_id = p.id
        WHERE public.subscription_is_current(p.plan, p.subscription_status, p.subscription_renews_at)
          -- O contrato Enterprise não renova por cobrança automática.
-         AND public.plan_rank(p.plan) IN (1, 2)
+         AND public.plan_cycle_months(p.plan) IS NOT NULL
          -- Cancelada com outro plano já pago na fila: o acesso não termina.
          AND NOT (p.subscription_status = 'canceled' AND p.scheduled_plan IS NOT NULL)
     ) s
@@ -1086,7 +1093,8 @@ BEGIN
   ON CONFLICT (dedupe_key) DO NOTHING;
   GET DIAGNOSTICS _n = ROW_COUNT; _total := _total + _n;
 
-  -- 4) Reconquista: 7 e 30 dias depois do fim do acesso, às 10 h.
+  -- 4) Reconquista: 7 e 30 dias depois do fim do acesso, às 10 h. Só EDU e PRO:
+  --    com instituições quem conversa é a equipe.
   INSERT INTO public.email_schedule(user_id, template, send_at, dedupe_key, data)
   SELECT p.id, 'winback', public.sp_local_at(p.subscription_renews_at, d, 10),
          format('winback_d%s:%s:%s', d, p.id, p.subscription_renews_at::date),
@@ -1302,10 +1310,8 @@ REVOKE ALL ON FUNCTION public.can_user_generate(uuid, integer) FROM PUBLIC, anon
 GRANT EXECUTE ON FUNCTION public.can_user_generate(uuid, integer) TO authenticated, service_role;
 
 -- ─────────────────────────── 9. Contas existentes ───────────────────────────
--- Só há contas de teste. As do plano extinto passam ao PRO do mesmo período, e
--- nenhuma cota fica acima da nova tabela. Numa segunda execução nada muda.
-UPDATE public.profiles SET plan = substr(plan, 5) WHERE plan IN ('max_mensal', 'max_trimestral', 'max_anual');
-
+-- Nenhuma cota fica acima da nova tabela (só há contas de teste). As contas MAX
+-- seguem com o mesmo plano e cota. Numa segunda execução nada muda.
 WITH over_quota AS (
   SELECT id, credits_monthly AS monthly_before, public.plan_monthly_credits(plan) AS quota
     FROM public.profiles

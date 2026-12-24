@@ -13,7 +13,7 @@
 // • Uma troca de plano agendada (downgrade já pago) vale a partir da data de
 //   início, mesmo antes de o banco gravar a troca.
 // • A cota do Enterprise é a do contrato (`credits_monthly_quota`).
-import { PLAN_MONTHLY_CREDITS, CYCLE_END_MARGIN_DAYS, isEnterprisePlan, isMonthlyCycleDue, isSubscriptionPlan } from "@/lib/cakto";
+import { PLAN_MONTHLY_CREDITS, CYCLE_END_MARGIN_DAYS, isContractPlan, isMonthlyCycleDue, isSubscriptionPlan } from "@/lib/cakto";
 
 export type EntitlementReason =
   | "dev"
@@ -127,7 +127,7 @@ export const decideEntitlement = (
   const plan = profile?.plan ?? "free";
   const bonus = Math.max(0, profile?.credits_bonus ?? 0);
   const storedMonthly = Math.max(0, profile?.credits_monthly ?? 0);
-  const allowance = isEnterprisePlan(plan)
+  const allowance = isContractPlan(plan)
     ? Math.max(0, profile?.credits_monthly_quota ?? 0)
     : PLAN_MONTHLY_CREDITS[plan] ?? 0;
   const isSub = isSubscriptionPlan(plan);

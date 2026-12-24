@@ -8,13 +8,13 @@ Referência do comportamento atual. Os textos para o cliente estão nos [Termos 
 
 O banco precisa da cota para renovar e cobrar sem depender do app, por isso repete os números em `plan_monthly_credits` e `single_purchase_credits` (migração 0021). O teste `src/test/plansParity.test.ts` falha se os dois lados divergirem; `helpCenterContent.test.ts` e `seoFiles.test.ts` fazem o mesmo com os artigos de ajuda e o `llms.txt`.
 
-### Abrir as vendas do EDU (ou trocar um link)
+### Trocar um link de checkout
 
 1. Crie a oferta na Cakto com o preço da tabela abaixo.
-2. Cole o link em `CHECKOUT_URLS`, em `_shared/plans.ts`. É o único lugar: o botão deixa de mostrar "Assinaturas em breve" e o webhook passa a reconhecer a oferta.
+2. Cole o link em `CHECKOUT_URLS` (ou `ENTERPRISE_CHECKOUT_URLS`), em `_shared/plans.ts`. É o único lugar: o botão e o webhook passam a usar a oferta nova.
 3. Rode `npm run build` e `npm test`, publique o site e as funções `cakto-webhook`, `email-dispatcher` e `support-chat`.
 
-Enquanto o link estiver vazio, o botão fica desativado. Se um pagamento chegar por uma oferta que não está no mapa, ninguém é creditado com o plano errado: a equipe recebe o alerta `payment_plan_not_resolved`.
+Com o link vazio, o botão mostra "Assinaturas em breve" e fica desativado. Se um pagamento chegar por uma oferta que não está no mapa, ninguém é creditado com o plano errado: a equipe recebe o alerta `payment_plan_not_resolved`.
 
 ## Tabela de preços
 
@@ -28,7 +28,8 @@ Enquanto o link estiver vazio, o botão fica desativado. Se um pagamento chegar 
 | PRO mensal | R$ 34,90/mês | — | — | 2.000/mês |
 | PRO trimestral | R$ 88,90/trimestre | R$ 29,63/mês | 15% | 2.000/mês |
 | PRO anual | R$ 276,90/ano | R$ 23,08/mês | 34% | 2.000/mês |
-| Enterprise | Sob consulta | — | — | Definidos em contrato |
+| Enterprise por contrato | Sob consulta | — | — | Definidos em contrato |
+| Enterprise por link (oculto) | O da oferta na Cakto | — | — | 8.500/mês |
 | Créditos avulsos | R$ 14,90 | — | — | 500 permanentes |
 
 Não há plano gratuito. Os recursos são os mesmos em todos os planos: muda o volume.
@@ -95,7 +96,22 @@ A cota renova um mês depois de `credits_cycle_anchor` (data da ativação ou da
 1. O cliente chega por **Fale conosco** (`/suporte/corporativo`), um atendimento com IA própria que reúne os dados da instituição e nunca informa preço (`supabase/functions/support-chat/enterprise.ts`).
 2. Com o pedido completo, a equipe recebe o alerta `enterprise_lead`. Os pedidos ficam em **/admin/suporte → Corporativo**.
 3. Fechada a proposta, a equipe cria o contrato na mesma tela: conta, cota mensal e vigência (`admin_save_enterprise_contract`). A cota entra na hora e renova todo mês até o fim.
-4. Ajuste de cota vale no ciclo atual (só a diferença). Encerrar tira a cota na hora. O contrato não renova por cobrança automática.
+4. Se a proposta for a cota padrão de 8.500 créditos por mês, não precisa de contrato: envie um dos links abaixo.
+5. Ajuste de cota vale no ciclo atual (só a diferença). Encerrar tira a cota na hora. O contrato não renova por cobrança automática.
+
+### Pagamento por link (checkouts do antigo MAX)
+
+| Período | Link | Id do plano |
+| --- | --- | --- |
+| Mensal | `pay.cakto.com.br/8hk6vba_996784` | `max_mensal` |
+| Trimestral | `pay.cakto.com.br/aubz6ai` | `max_trimestral` |
+| Anual | `pay.cakto.com.br/57bwznr_996791` | `max_anual` |
+
+Os links não aparecem no site. O pagamento ativa a conta sozinho, com 8.500 créditos por mês, e o cliente vê o plano como **Enterprise**. Renovação, cancelamento, recusa e reembolso funcionam como no EDU e no PRO.
+
+- **A instituição precisa pagar com o mesmo e-mail da conta.**
+- O valor pode ser alterado na própria oferta: o alerta de preço diferente não vale para estes planos. Uma oferta **nova** precisa ter o link colado no código.
+- Conta com contrato vigente: o pagamento não troca a cota negociada. Fica na fila até o contrato terminar, e a equipe recebe o alerta `contract_payment_queued`.
 
 O contrato vale para **uma conta**. Várias contas da mesma instituição pedem um contrato para cada uma.
 

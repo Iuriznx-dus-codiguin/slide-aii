@@ -142,6 +142,7 @@ var PLAN_PRICE_CENTS = {
   anual: 27690
 };
 var FAMILY_MONTHLY_CREDITS = { edu: 1e3, pro: 2e3 };
+var ENTERPRISE_CHECKOUT_MONTHLY_CREDITS = 8500;
 var SUBSCRIPTION_PLANS = [
   "edu_mensal",
   "edu_trimestral",
@@ -150,21 +151,24 @@ var SUBSCRIPTION_PLANS = [
   "trimestral",
   "anual"
 ];
+var ENTERPRISE_CHECKOUT_PLANS = ["max_mensal", "max_trimestral", "max_anual"];
 var ENTERPRISE_PLAN = "enterprise";
-var PLAN_MONTHLY_CREDITS = Object.fromEntries(
-  SUBSCRIPTION_PLANS.map((p) => [p, FAMILY_MONTHLY_CREDITS[p.startsWith("edu_") ? "edu" : "pro"]])
-);
+var PLAN_MONTHLY_CREDITS = Object.fromEntries([
+  ...SUBSCRIPTION_PLANS.map((p) => [p, FAMILY_MONTHLY_CREDITS[p.startsWith("edu_") ? "edu" : "pro"]]),
+  ...ENTERPRISE_CHECKOUT_PLANS.map((p) => [p, ENTERPRISE_CHECKOUT_MONTHLY_CREDITS])
+]);
 var CYCLE_MONTHS = { mensal: 1, trimestral: 3, anual: 12 };
 var familyOf = (plan) => {
   if (plan === "single") return "single";
-  if (plan === ENTERPRISE_PLAN) return "enterprise";
+  if (plan === ENTERPRISE_PLAN || ENTERPRISE_CHECKOUT_PLANS.includes(plan ?? "")) return "enterprise";
   if (plan === "edu_mensal" || plan === "edu_trimestral" || plan === "edu_anual") return "edu";
   if (plan === "mensal" || plan === "trimestral" || plan === "anual") return "pro";
   return "free";
 };
 var isEduPlan = (p) => familyOf(p) === "edu";
 var isProPlan = (p) => familyOf(p) === "pro";
-var isEnterprisePlan = (p) => p === ENTERPRISE_PLAN;
+var isEnterprisePlan = (p) => familyOf(p) === "enterprise";
+var isContractPlan = (p) => p === ENTERPRISE_PLAN;
 var isSubscriptionPlan = (p) => isEduPlan(p) || isProPlan(p) || isEnterprisePlan(p);
 var cycleOf = (p) => p?.endsWith("anual") ? "anual" : p?.endsWith("trimestral") ? "trimestral" : "mensal";
 var planFor = (family, cycle) => family === "edu" ? `edu_${cycle}` : cycle;
@@ -179,7 +183,7 @@ var CYCLE_NAMES = { mensal: "Mensal", trimestral: "Trimestral", anual: "Anual" }
 var PLAN_LABELS = {
   free: FAMILY_NAMES.free,
   single: FAMILY_NAMES.single,
-  ...Object.fromEntries(SUBSCRIPTION_PLANS.map((p) => [p, `${FAMILY_NAMES[familyOf(p)]} ${CYCLE_NAMES[cycleOf(p)]}`])),
+  ...Object.fromEntries([...SUBSCRIPTION_PLANS, ...ENTERPRISE_CHECKOUT_PLANS].map((p) => [p, `${FAMILY_NAMES[familyOf(p)]} ${CYCLE_NAMES[cycleOf(p)]}`])),
   enterprise: FAMILY_NAMES.enterprise,
   dev: "Desenvolvedor"
 };
@@ -255,7 +259,7 @@ var decideEntitlement = (stored, { cost = 0, now = /* @__PURE__ */ new Date(), i
   const plan = profile?.plan ?? "free";
   const bonus = Math.max(0, profile?.credits_bonus ?? 0);
   const storedMonthly = Math.max(0, profile?.credits_monthly ?? 0);
-  const allowance = isEnterprisePlan(plan) ? Math.max(0, profile?.credits_monthly_quota ?? 0) : PLAN_MONTHLY_CREDITS[plan] ?? 0;
+  const allowance = isContractPlan(plan) ? Math.max(0, profile?.credits_monthly_quota ?? 0) : PLAN_MONTHLY_CREDITS[plan] ?? 0;
   const isSub = isSubscriptionPlan(plan);
   const current = isSubscriptionCurrent(profile, now);
   const need = Math.max(0, cost);

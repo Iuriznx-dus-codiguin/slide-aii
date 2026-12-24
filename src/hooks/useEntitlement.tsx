@@ -1,11 +1,11 @@
 import { createContext, useContext } from "react";
-import type { PaidPlan } from "@/lib/cakto";
+import type { CheckoutPlan } from "@/lib/cakto";
 import type { EntitlementReason, ScheduledPlan } from "@/lib/entitlement";
 
 export interface Entitlement {
   allowed: boolean;
   reason: EntitlementReason;
-  plan: "free" | PaidPlan | "enterprise" | "dev";
+  plan: "free" | CheckoutPlan | "enterprise" | "dev";
   /** Créditos permanentes (compras avulsas e promoções) — nunca expiram. */
   credits_bonus: number;
   /** Cota mensal utilizável agora (0 quando a assinatura não está vigente). */

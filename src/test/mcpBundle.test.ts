@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { FAMILY_MONTHLY_CREDITS } from "../lib/cakto";
+import { ENTERPRISE_CHECKOUT_MONTHLY_CREDITS, FAMILY_MONTHLY_CREDITS } from "../lib/cakto";
 
 // supabase/functions/mcp/index.ts é gerado no build com a versão INSTALADA de
 // @lovable.dev/mcp-js. Se a instalação local não seguir o bun.lock, o build
@@ -22,6 +22,7 @@ describe("função MCP gerada", () => {
     const block = bundle.match(/var FAMILY_MONTHLY_CREDITS = \{([^}]*)\}/)?.[1] ?? "";
     const bundled = Object.fromEntries([...block.matchAll(/(\w+): ([\d.e]+)/g)].map((m) => [m[1], Number(m[2])]));
     expect(bundled).toEqual(FAMILY_MONTHLY_CREDITS);
-    expect(bundle).not.toMatch(/max_(mensal|trimestral|anual)|fair_use_limit/);
+    expect(Number(bundle.match(/var ENTERPRISE_CHECKOUT_MONTHLY_CREDITS = ([\d.e]+)/)?.[1])).toBe(ENTERPRISE_CHECKOUT_MONTHLY_CREDITS);
+    expect(bundle).not.toMatch(/fair_use_limit|8hk6vba|aubz6ai|57bwznr/); // sem os links ocultos
   });
 });

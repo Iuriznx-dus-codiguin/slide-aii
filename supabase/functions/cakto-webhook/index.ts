@@ -26,7 +26,7 @@ import {
 import { createLogger, fingerprint } from "../_shared/observability.ts";
 import { flushOpsAlerts, hourBucket, raiseOpsAlert } from "../_shared/opsAlerts.ts";
 import { scheduleLifecycle, sendLifecycle } from "../_shared/lifecycle.ts";
-import { isEduPlan, isProPlan, PLAN_LABELS, PLAN_PRICES } from "../_shared/plans.ts";
+import { isCheckoutSubscription, isContractPlan, isEnterprisePlan, PLAN_LABELS, PLAN_PRICES, type PaidPlan } from "../_shared/plans.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -208,7 +208,7 @@ Deno.serve(async (req) => {
     const scheduled = owner?.scheduled_plan as { plan?: string; subscription_id?: string } | null;
     const known = owner?.cakto_subscription_id === subscriptionId ? owner?.plan
       : scheduled?.subscription_id === subscriptionId ? scheduled?.plan : null;
-    if (isEduPlan(known) || isProPlan(known)) plan = known as Plan;
+    if (isCheckoutSubscription(known)) plan = known as Plan;
   }
   if (action === "paid" && !plan) {
     log.warn("plan_not_resolved", { event_type });
@@ -256,14 +256,24 @@ Deno.serve(async (req) => {
           },
         });
       }
+      // Instituição com contrato vigente pagou pelo link: a cota negociada
+      // continua valendo, e a equipe decide o que fazer com o pagamento.
+      if (outcome === "scheduled" && isContractPlan(result.previous_plan)) {
+        await raiseOpsAlert(admin, {
+          kind: "contract_payment_queued", severity: "warning", dedupeKey: `contract_payment_queued:${orderKey}`,
+          title: "Pagamento de conta com contrato Enterprise vigente: ficou na fila, sem mudar a cota",
+          details: { usuario: userId, plano_pago: PLAN_LABELS[plan], inicio: result.starts_at ?? null, pedido: orderKey },
+        });
+      }
       // Preço da oferta diferente do anunciado: a oferta mudou só de um lado.
+      // O Enterprise não entra: o valor é negociado com cada instituição.
       const price = extractBasePrice(payload);
-      if (price !== null && outcome !== "duplicate" && !priceMatchesPlan(plan, price)) {
+      if (price !== null && outcome !== "duplicate" && !isEnterprisePlan(plan) && !priceMatchesPlan(plan, price)) {
         await raiseOpsAlert(admin, {
           kind: "payment_price_mismatch", severity: "warning",
           dedupeKey: `payment_price_mismatch:${plan}:${new Date().toISOString().slice(0, 10)}`,
           title: "Valor cobrado na Cakto diferente do preço anunciado (cupom ou oferta desatualizada)",
-          details: { plano: PLAN_LABELS[plan], preco_anunciado: PLAN_PRICES[plan], valor_recebido: price, pedido: orderKey },
+          details: { plano: PLAN_LABELS[plan], preco_anunciado: PLAN_PRICES[plan as PaidPlan], valor_recebido: price, pedido: orderKey },
         });
       }
     } else if (action === "refund") {

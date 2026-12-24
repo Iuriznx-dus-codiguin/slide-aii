@@ -3,7 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { useEntitlement } from "@/hooks/useEntitlement";
 import { Link } from "react-router-dom";
-import { CHECKOUT_URLS, ENTERPRISE_CONTACT_PATH, PLAN_LABELS, isEnterprisePlan, isSubscriptionPlan } from "@/lib/cakto";
+import { CHECKOUT_URLS, ENTERPRISE_CONTACT_PATH, PLAN_LABELS, isContractPlan, isEnterprisePlan, isSubscriptionPlan } from "@/lib/cakto";
 import { LEGAL } from "@/lib/legal";
 import { useAuth } from "@/hooks/useAuth";
 
@@ -23,6 +23,8 @@ export const AccountPanel = () => {
   const isDev = ent.plan === "dev";
   const isSubscription = isSubscriptionPlan(ent.plan);
   const isEnterprise = isEnterprisePlan(ent.plan);
+  // Contrato criado pela equipe: sem cobrança automática para gerenciar.
+  const isContract = isContractPlan(ent.plan);
   const isPaid = isSubscription || ent.plan === "single";
   const renews = ent.subscription_renews_at ? new Date(ent.subscription_renews_at).toLocaleDateString("pt-BR") : null;
   const renewalDays = (() => {
@@ -37,7 +39,7 @@ export const AccountPanel = () => {
   })();
   const scheduled = ent.scheduled_plan;
   // Contrato não renova por cobrança automática; plano na fila também muda a frase.
-  const showRenewalNotice = isSubscription && !isEnterprise && !scheduled && ent.subscription_status === "active" && renewalDays !== null && renewalDays >= 0 && renewalDays <= 5;
+  const showRenewalNotice = isSubscription && !isContract && !scheduled && ent.subscription_status === "active" && renewalDays !== null && renewalDays >= 0 && renewalDays <= 5;
   const accessUntil = ent.access_until ? new Date(ent.access_until).toLocaleDateString("pt-BR") : null;
   // Cancelamento por e-mail: o pedido já sai com o que o atendimento precisa.
   const cancelHref = `mailto:${LEGAL.supportEmail}?subject=${encodeURIComponent("Cancelar assinatura")}&body=${encodeURIComponent(
@@ -69,7 +71,7 @@ export const AccountPanel = () => {
                       ? `, até ${renews}.`
                       : accessUntil
                         ? `, com acesso até ${accessUntil}, fim do período pago. Depois disso, suas apresentações saem do ar (restauráveis por 30 dias).`
-                        : renews ? (isEnterprise ? `. Contrato vigente até ${renews}.` : `. Renova em ${renews}.`) : "."}
+                        : renews ? (isContract ? `. Contrato vigente até ${renews}.` : `. Renova em ${renews}.`) : "."}
                   </>
                 )}
                 {isSubscription && !ent.subscription_current && (
@@ -114,11 +116,13 @@ export const AccountPanel = () => {
                 <Link to={ENTERPRISE_CONTACT_PATH}><MessagesSquare className="h-4 w-4" /> Atendimento corporativo</Link>
               </Button>
             )}
-            {isSubscription && !isEnterprise && ent.subscription_current && (
+            {isSubscription && !isContract && ent.subscription_current && (
               <>
-                <Button asChild variant="outline" size="sm">
-                  <a href="/gerar?planos=1"><Zap className="h-4 w-4" /> Mudar de plano</a>
-                </Button>
+                {!isEnterprise && (
+                  <Button asChild variant="outline" size="sm">
+                    <a href="/gerar?planos=1"><Zap className="h-4 w-4" /> Mudar de plano</a>
+                  </Button>
+                )}
                 <Button asChild variant="outline" size="sm">
                   <a href="https://app.cakto.com.br/" target="_blank" rel="noopener noreferrer">
                     <ExternalLink className="h-4 w-4" /> Gerenciar

@@ -1,17 +1,23 @@
 // Lógica pura do webhook da Cakto — extraída para permitir testes automatizados
 // sem depender de rede, banco ou segredos de produção.
 
-import { CHECKOUT_URLS, PLAN_PRICE_CENTS, type PaidPlan } from "../_shared/plans.ts";
+import {
+  CHECKOUT_URLS, ENTERPRISE_CHECKOUT_PRICE_CENTS, ENTERPRISE_CHECKOUT_URLS, PLAN_PRICE_CENTS, type CheckoutPlan,
+} from "../_shared/plans.ts";
 
-export type Plan = PaidPlan;
+export type Plan = CheckoutPlan;
+
+/** Ofertas que creditam: as do site e as do Enterprise pago por link (antigo MAX). */
+const ALL_CHECKOUT_URLS: Record<Plan, string> = { ...CHECKOUT_URLS, ...ENTERPRISE_CHECKOUT_URLS };
+const ALL_PRICE_CENTS: Record<Plan, number> = { ...PLAN_PRICE_CENTS, ...ENTERPRISE_CHECKOUT_PRICE_CENTS };
 
 export type EventAction = "paid" | "canceled" | "refund" | "paused" | "resumed" | "ignored";
 
 /**
- * Link de checkout → plano, a partir de CHECKOUT_URLS (_shared/plans.ts):
+ * Link de checkout → plano, a partir dos links de _shared/plans.ts:
  * colar o link de um plano novo lá já faz o webhook reconhecê-lo.
  */
-export const checkoutMaps = (urls: Record<string, string> = CHECKOUT_URLS) => {
+export const checkoutMaps = (urls: Record<string, string> = ALL_CHECKOUT_URLS) => {
   const bySlug: Record<string, Plan> = {};
   const byOffer: Record<string, Plan> = {};
   const byProduct: Record<string, Plan> = {};
@@ -154,16 +160,16 @@ export const extractBasePrice = (payload: any): number | null => {
 
 /** O valor pago é o do plano? Aceita reais (34.9) ou centavos (3490). */
 export const priceMatchesPlan = (plan: Plan, price: number): boolean =>
-  Math.round(price * 100) === PLAN_PRICE_CENTS[plan] || Math.round(price) === PLAN_PRICE_CENTS[plan];
+  Math.round(price * 100) === ALL_PRICE_CENTS[plan] || Math.round(price) === ALL_PRICE_CENTS[plan];
 
 /**
  * Plano de um pagamento, pelo link ou oferta do checkout. O produto só serve de
  * reserva: um mesmo produto da Cakto pode ter ofertas de planos diferentes.
- * Quando o pedido traz uma oferta que não está em CHECKOUT_URLS (ex.: EDU
- * criado na Cakto com o link ainda não colado), o produto só vale se o valor
- * pago for o do plano; do contrário ninguém é creditado e a equipe é avisada.
+ * Quando o pedido traz uma oferta que não está em _shared/plans.ts (ex.: criada
+ * na Cakto com o link ainda não colado), o produto só vale se o valor pago for
+ * o do plano; do contrário ninguém é creditado e a equipe é avisada.
  */
-export const resolvePlan = (payload: any, urls: Record<string, string> = CHECKOUT_URLS): Plan | undefined => {
+export const resolvePlan = (payload: any, urls: Record<string, string> = ALL_CHECKOUT_URLS): Plan | undefined => {
   const { bySlug, byOffer, byProduct } = checkoutMaps(urls);
   const checkoutUrl = dig(payload, [
     "data.checkoutUrl", "checkoutUrl", "data.checkout_url", "checkout_url",

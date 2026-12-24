@@ -46,7 +46,8 @@ DO $$ -- 1. Contratação: cada plano entrega a sua cota
 DECLARE u uuid; r record;
 BEGIN
   FOR r IN SELECT * FROM (VALUES ('edu_mensal',1000,1),('edu_trimestral',1000,3),('edu_anual',1000,12),
-                                 ('mensal',2000,1),('trimestral',2000,3),('anual',2000,12)) v(plan, quota, months) LOOP
+                                 ('mensal',2000,1),('trimestral',2000,3),('anual',2000,12),
+                                 ('max_mensal',8500,1),('max_trimestral',8500,3),('max_anual',8500,12)) v(plan, quota, months) LOOP
     u := t.user('contrata');
     PERFORM t.eq(t.pay(u, r.plan, 'o1', 's1'), 'activated', r.plan || ' ativa');
     PERFORM t.eq((t.p(u)).credits_monthly, r.quota, r.plan || ' entrega a cota');
@@ -338,6 +339,50 @@ BEGIN
   PERFORM t.eq((t.p(u)).plan, 'edu_mensal', 'encerrado: o EDU pago começa');
 END $$;
 \echo ok 12 enterprise
+
+DO $$ -- 12b. Enterprise pago por link (ofertas do antigo MAX)
+DECLARE a uuid := t.user('equipe2'); u uuid := t.user('escola-link'); c uuid := t.user('escola-contrato'); j jsonb; e text;
+BEGIN
+  -- Do EDU para o link: vale na hora e avisa da assinatura antiga.
+  PERFORM t.pay(u, 'edu_mensal', 'o1', 'sEDU');
+  j := public.apply_subscription_payment(u, 'max_mensal', 'o2' || u, 'sMAX', 'cus', 'subscription_created');
+  PERFORM t.eq(j->>'outcome', 'upgraded', 'ativa na hora');
+  PERFORM t.eq(j->>'other_subscription', 'sEDU', 'avisa da assinatura antiga');
+  PERFORM t.eq(t.pay(u, 'max_mensal', 'o2', 'sMAX'), 'duplicate', 'segundo evento do mesmo pagamento');
+  PERFORM t.eq((t.p(u)).credits_monthly, 8500, 'cota uma vez só');
+  PERFORM t.eq(public.subscription_role(u, 'sMAX'), 'current', 'alertas de cobrança valem para ela');
+  PERFORM t.eq(public.subscription_role(u, 'sEDU'), 'none', 'os da antiga, não');
+  -- Renovação, cancelamento, retorno e reembolso.
+  PERFORM public.consume_credits(u, 8000);
+  PERFORM t.pass(u, interval '31 days');
+  PERFORM t.eq((public.can_user_generate(u, 100)->>'allowed')::boolean, false, 'venceu sem pagar: bloqueia');
+  PERFORM t.eq(t.pay(u, 'max_mensal', 'o3', 'sMAX'), 'renewed', 'renova');
+  PERFORM t.eq((t.p(u)).credits_monthly, 8500, 'cota cheia, sem acumular');
+  PERFORM t.eq(t.pay(u, 'mensal', 'o4', 'sPRO'), 'scheduled', 'descer para o PRO espera o período');
+  PERFORM t.eq(public.apply_subscription_cancel(u, 'sMAX', 'max_mensal'), 'current', 'cancela');
+  PERFORM t.eq((public.can_user_generate(u, 8500)->>'allowed')::boolean, true, 'cancelada vale até o fim');
+  PERFORM t.eq(public.apply_order_refund(u, 'o3' || u)->>'scope', 'subscription', 'reembolso encerra');
+  PERFORM t.eq((t.p(u)).plan, 'mensal', 'o PRO pago começa');
+  PERFORM t.eq((t.p(u)).credits_monthly, 2000, 'só com a cota do PRO');
+
+  -- Conta com contrato vigente: o pagamento pelo link não troca a cota negociada.
+  SELECT email INTO e FROM auth.users WHERE id = c;
+  INSERT INTO public.user_roles(user_id, role) VALUES (a, 'admin');
+  PERFORM set_config('request.jwt.claim.sub', a::text, true);
+  PERFORM public.admin_save_enterprise_contract(e, 'Escola', 20000, now() + interval '15 days');
+  j := public.apply_subscription_payment(c, 'max_anual', 'c1' || c, 'sMAX2', 'cus', 'subscription_created');
+  PERFORM t.eq(j->>'outcome', 'scheduled', 'entra na fila');
+  PERFORM t.eq(j->>'previous_plan', 'enterprise', 'a equipe é avisada');
+  PERFORM t.eq((t.p(c)).credits_monthly, 20000, 'contrato intacto');
+  PERFORM t.pass(c, interval '16 days');
+  PERFORM public.ensure_monthly_credits(c);
+  PERFORM t.eq((t.p(c)).plan, 'max_anual', 'começa quando o contrato termina');
+  PERFORM t.eq((t.p(c)).credits_monthly, 8500, 'com a cota do link');
+  -- Na direção contrária, o contrato novo avisa que há assinatura a cancelar.
+  j := public.admin_save_enterprise_contract(e, 'Escola', 30000, now() + interval '6 months');
+  PERFORM t.eq(j->>'replaced_subscription', 'sMAX2', 'assinatura a cancelar');
+END $$;
+\echo ok 12b enterprise por link
 
 DO $$ -- 13. O cliente não altera a cobrança nem chama as funções do servidor
 DECLARE u uuid := t.user('cliente'); f text;
