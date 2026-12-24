@@ -10,9 +10,10 @@ Créditos são as unidades de uso do SlideAI: cada apresentação gerada consome
 
 | Origem | Quantidade | Validade |
 | --- | --- | --- |
-| Compra avulsa (R$ 14,90) | 500 créditos | Permanentes |
-| Cota mensal do PRO | 1.700 por ciclo mensal | Renova a cada mês, não acumula |
-| Plano MAX | Uso ilimitado dentro da Política de Uso Justo (até 8.500 por ciclo mensal) | Enquanto a assinatura estiver vigente |
+| Cota mensal do EDU | 1.000 por ciclo mensal | Renova a cada mês, não acumula |
+| Cota mensal do PRO | 2.000 por ciclo mensal | Renova a cada mês, não acumula |
+| Cota do Enterprise | Definida em contrato | Renova a cada mês, não acumula |
+| Créditos avulsos (R$ 14,90) | 500 créditos | Permanentes |
 
 ## Como são gastos
 

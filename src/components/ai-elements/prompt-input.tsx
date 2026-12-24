@@ -55,6 +55,7 @@ import type {
   ChangeEventHandler,
   ClipboardEventHandler,
   ComponentProps,
+  ComponentPropsWithoutRef,
   FormEvent,
   FormEventHandler,
   HTMLAttributes,
@@ -65,6 +66,7 @@ import type {
 } from "react";
 import {
   Children,
+  forwardRef,
   createContext,
   useCallback,
   useContext,
@@ -949,17 +951,17 @@ export const PromptInputBody = ({
   <div className={cn("contents", className)} {...props} />
 );
 
-export type PromptInputTextareaProps = ComponentProps<
+export type PromptInputTextareaProps = ComponentPropsWithoutRef<
   typeof InputGroupTextarea
 >;
 
-export const PromptInputTextarea = ({
+export const PromptInputTextarea = forwardRef<HTMLTextAreaElement, PromptInputTextareaProps>(function PromptInputTextarea({
   onChange,
   onKeyDown,
   className,
   placeholder = "What would you like to know?",
   ...props
-}: PromptInputTextareaProps) => {
+}, ref) {
   const controller = useOptionalPromptInputController();
   const attachments = usePromptInputAttachments();
   const [isComposing, setIsComposing] = useState(false);
@@ -1055,6 +1057,7 @@ export const PromptInputTextarea = ({
 
   return (
     <InputGroupTextarea
+      ref={ref}
       className={cn("field-sizing-content max-h-48 min-h-16", className)}
       name="message"
       onCompositionEnd={handleCompositionEnd}
@@ -1066,7 +1069,7 @@ export const PromptInputTextarea = ({
       {...controlledProps}
     />
   );
-};
+});
 
 export type PromptInputHeaderProps = Omit<
   ComponentProps<typeof InputGroupAddon>,

@@ -3,7 +3,7 @@
 // públicas são pré-renderizadas no build (scripts/prerender.ts), então tudo
 // aqui precisa rodar também no Node — nada de window/document.
 import { LEGAL } from "@/lib/legal";
-import { PLAN_PRICE_CENTS, type PaidPlan } from "@/lib/cakto";
+import { PLAN_MONTHLY_CREDITS, PLAN_PRICE_CENTS, SINGLE_PURCHASE_CREDITS, checkoutUrlFor, type PaidPlan } from "@/lib/cakto";
 
 export const SITE_URL = "https://slideai.com.br";
 export const SITE_NAME = "SlideAI";
@@ -95,6 +95,7 @@ export function websiteJsonLd(): JsonLd {
   };
 }
 
+const fmt = (n: number) => n.toLocaleString("pt-BR");
 const price = (plan: PaidPlan) => (PLAN_PRICE_CENTS[plan] / 100).toFixed(2);
 
 /** O produto em si, com os preços reais de src/lib/cakto.ts (sem avaliações inventadas). */
@@ -106,7 +107,7 @@ export function softwareApplicationJsonLd(): JsonLd {
     price: price(plan),
     priceCurrency: "BRL",
     url: `${SITE_URL}/#pricing`,
-    availability: "https://schema.org/InStock",
+    availability: checkoutUrlFor(plan) ? "https://schema.org/InStock" : "https://schema.org/PreOrder",
   });
   return {
     "@type": "SoftwareApplication",
@@ -130,9 +131,9 @@ export function softwareApplicationJsonLd(): JsonLd {
       "Link público para apresentar em qualquer dispositivo",
     ],
     offers: [
-      offer("Geração única", "single", "500 créditos permanentes (cerca de 3 apresentações de 10 slides com falas)."),
-      offer("PRO Mensal", "mensal", "1.700 créditos por mês, renovação mensal."),
-      offer("MAX Mensal", "max_mensal", "Uso ilimitado para uma pessoa, dentro da Política de Uso Justo."),
+      offer("EDU Mensal", "edu_mensal", `${fmt(PLAN_MONTHLY_CREDITS.edu_mensal)} créditos por mês, para estudantes e professores.`),
+      offer("PRO Mensal", "mensal", `${fmt(PLAN_MONTHLY_CREDITS.mensal)} créditos por mês, para uso frequente.`),
+      offer("Créditos avulsos", "single", `${fmt(SINGLE_PURCHASE_CREDITS)} créditos permanentes, sem assinatura.`),
     ],
   };
 }

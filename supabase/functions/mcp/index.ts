@@ -131,53 +131,94 @@ var get_presentation_default = defineTool2({
 import { defineTool as defineTool3 } from "npm:@lovable.dev/mcp-js@2.0.4";
 import { z as z3 } from "npm:zod@^3.25.76";
 
-// src/lib/cakto.ts
+// supabase/functions/_shared/plans.ts
 var PLAN_PRICE_CENTS = {
   single: 1490,
+  edu_mensal: 1990,
+  edu_trimestral: 4990,
+  edu_anual: 15790,
   mensal: 3490,
   trimestral: 8890,
-  anual: 27690,
-  max_mensal: 14700,
-  max_trimestral: 37500,
-  max_anual: 116400
+  anual: 27690
+};
+var FAMILY_MONTHLY_CREDITS = { edu: 1e3, pro: 2e3 };
+var ENTERPRISE_CHECKOUT_MONTHLY_CREDITS = 8500;
+var SUBSCRIPTION_PLANS = [
+  "edu_mensal",
+  "edu_trimestral",
+  "edu_anual",
+  "mensal",
+  "trimestral",
+  "anual"
+];
+var ENTERPRISE_CHECKOUT_PLANS = ["max_mensal", "max_trimestral", "max_anual"];
+var ENTERPRISE_PLAN = "enterprise";
+var PLAN_MONTHLY_CREDITS = Object.fromEntries([
+  ...SUBSCRIPTION_PLANS.map((p) => [p, FAMILY_MONTHLY_CREDITS[p.startsWith("edu_") ? "edu" : "pro"]]),
+  ...ENTERPRISE_CHECKOUT_PLANS.map((p) => [p, ENTERPRISE_CHECKOUT_MONTHLY_CREDITS])
+]);
+var CYCLE_MONTHS = { mensal: 1, trimestral: 3, anual: 12 };
+var familyOf = (plan) => {
+  if (plan === "single") return "single";
+  if (plan === ENTERPRISE_PLAN || ENTERPRISE_CHECKOUT_PLANS.includes(plan ?? "")) return "enterprise";
+  if (plan === "edu_mensal" || plan === "edu_trimestral" || plan === "edu_anual") return "edu";
+  if (plan === "mensal" || plan === "trimestral" || plan === "anual") return "pro";
+  return "free";
+};
+var isEduPlan = (p) => familyOf(p) === "edu";
+var isProPlan = (p) => familyOf(p) === "pro";
+var isEnterprisePlan = (p) => familyOf(p) === "enterprise";
+var isContractPlan = (p) => p === ENTERPRISE_PLAN;
+var isSubscriptionPlan = (p) => isEduPlan(p) || isProPlan(p) || isEnterprisePlan(p);
+var cycleOf = (p) => p?.endsWith("anual") ? "anual" : p?.endsWith("trimestral") ? "trimestral" : "mensal";
+var planFor = (family, cycle) => family === "edu" ? `edu_${cycle}` : cycle;
+var FAMILY_NAMES = {
+  free: "Gratuito",
+  single: "Cr\xE9ditos avulsos",
+  edu: "EDU",
+  pro: "PRO",
+  enterprise: "Enterprise"
+};
+var CYCLE_NAMES = { mensal: "Mensal", trimestral: "Trimestral", anual: "Anual" };
+var PLAN_LABELS = {
+  free: FAMILY_NAMES.free,
+  single: FAMILY_NAMES.single,
+  ...Object.fromEntries([...SUBSCRIPTION_PLANS, ...ENTERPRISE_CHECKOUT_PLANS].map((p) => [p, `${FAMILY_NAMES[familyOf(p)]} ${CYCLE_NAMES[cycleOf(p)]}`])),
+  enterprise: FAMILY_NAMES.enterprise,
+  dev: "Desenvolvedor"
 };
 var formatBRL = (cents) => (cents / 100).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-var PRICE_SUFFIX = {
-  single: "",
-  mensal: "/m\xEAs",
-  trimestral: "/trimestre",
-  anual: "/ano",
-  max_mensal: "/m\xEAs",
-  max_trimestral: "/trimestre",
-  max_anual: "/ano"
-};
+var PRICE_SUFFIX = { mensal: "/m\xEAs", trimestral: "/trimestre", anual: "/ano" };
 var PLAN_PRICES = Object.fromEntries(
-  Object.keys(PLAN_PRICE_CENTS).map((p) => [p, `R$ ${formatBRL(PLAN_PRICE_CENTS[p])}${PRICE_SUFFIX[p]}`])
+  Object.keys(PLAN_PRICE_CENTS).map((p) => [
+    p,
+    `R$ ${formatBRL(PLAN_PRICE_CENTS[p])}${p === "single" ? "" : PRICE_SUFFIX[cycleOf(p)]}`
+  ])
 );
-var PLAN_MONTHLY_CREDITS = {
-  mensal: 1700,
-  trimestral: 1700,
-  anual: 1700,
-  max_mensal: 8500,
-  max_trimestral: 8500,
-  max_anual: 8500
-};
-var MAX_USAGE_MULTIPLIER = PLAN_MONTHLY_CREDITS.max_mensal / PLAN_MONTHLY_CREDITS.mensal;
+var monthlyPriceOf = (plan) => PLAN_PRICE_CENTS[planFor(isEduPlan(plan) ? "edu" : "pro", "mensal")];
+var cycleDiscountPct = (plan) => Math.round((1 - PLAN_PRICE_CENTS[plan] / (monthlyPriceOf(plan) * CYCLE_MONTHS[cycleOf(plan)])) * 100);
+var MAX_DISCOUNT_PCT = Math.max(...SUBSCRIPTION_PLANS.map(cycleDiscountPct));
+var MIN_SLIDES = 5;
+var MAX_SLIDES = 20;
 var CREDITS_PER_SLIDE = 10;
 var DEPTH_CREDITS = { short: 10, balanced: 20, long: 30 };
 var SPEECHES_CREDITS = 50;
-var estimateCreditsCost = (slidesCount, textDepth = "balanced", includeSpeeches = false) => Math.max(5, Math.min(20, Math.round(slidesCount || 8))) * CREDITS_PER_SLIDE + (DEPTH_CREDITS[textDepth] ?? DEPTH_CREDITS.balanced) + (includeSpeeches ? SPEECHES_CREDITS : 0);
-var REFERENCE_DECK_CREDITS = estimateCreditsCost(10, "balanced", true);
-var isProPlan = (p) => p === "mensal" || p === "trimestral" || p === "anual";
-var isMaxPlan = (p) => p === "max_mensal" || p === "max_trimestral" || p === "max_anual";
-var isSubscriptionPlan = (p) => isProPlan(p) || isMaxPlan(p);
-var isMonthlyCycleDue = (anchor, now = /* @__PURE__ */ new Date()) => {
+function computeCreditsCost(input) {
+  const slides = Math.max(MIN_SLIDES, Math.min(MAX_SLIDES, Math.round(input.slidesCount || 8)));
+  return slides * CREDITS_PER_SLIDE + (DEPTH_CREDITS[input.textDepth ?? "balanced"] ?? DEPTH_CREDITS.balanced) + (input.includeSpeeches ? SPEECHES_CREDITS : 0);
+}
+var TYPICAL_DECK_CREDITS = computeCreditsCost({ slidesCount: 10, textDepth: "balanced" });
+var REFERENCE_DECK_CREDITS = computeCreditsCost({ slidesCount: 10, textDepth: "balanced", includeSpeeches: true });
+var CYCLE_END_MARGIN_DAYS = 5;
+var isMonthlyCycleDue = (anchor, now = /* @__PURE__ */ new Date(), periodEnd = null) => {
   if (!anchor) return true;
   const [y, m, d] = anchor.slice(0, 10).split("-").map(Number);
   if (!y || !m || !d) return true;
   const lastDayNext = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
   const due = Date.UTC(y, m, Math.min(d, lastDayNext));
-  return now.getTime() >= due;
+  if (now.getTime() < due) return false;
+  const end = periodEnd ? new Date(periodEnd).getTime() : NaN;
+  return Number.isNaN(end) || due + CYCLE_END_MARGIN_DAYS * 864e5 <= end;
 };
 
 // src/lib/entitlement.ts
@@ -195,15 +236,35 @@ var isSubscriptionCurrent = (profile, now = /* @__PURE__ */ new Date()) => {
   if (status === "canceled") return renews !== null && renews > now.getTime();
   return false;
 };
-var decideEntitlement = (profile, { cost = 0, now = /* @__PURE__ */ new Date(), isDeveloper = false } = {}) => {
+var parseScheduledPlan = (value) => {
+  const s = value;
+  return s && typeof s === "object" && typeof s.plan === "string" && toTime(s.starts_at) !== null && toTime(s.renews_at) !== null ? s : null;
+};
+var withDuePlanChange = (profile, now = /* @__PURE__ */ new Date()) => {
+  const s = parseScheduledPlan(profile.scheduled_plan);
+  if (!s || toTime(s.starts_at) > now.getTime()) return profile;
+  return {
+    ...profile,
+    plan: s.plan,
+    subscription_status: s.status ?? "active",
+    subscription_renews_at: s.renews_at,
+    credits_monthly_quota: null,
+    credits_monthly: PLAN_MONTHLY_CREDITS[s.plan] ?? 0,
+    credits_cycle_anchor: new Date(s.starts_at).toISOString().slice(0, 10),
+    scheduled_plan: null
+  };
+};
+var decideEntitlement = (stored, { cost = 0, now = /* @__PURE__ */ new Date(), isDeveloper = false } = {}) => {
+  const profile = stored ? withDuePlanChange(stored, now) : stored;
   const plan = profile?.plan ?? "free";
   const bonus = Math.max(0, profile?.credits_bonus ?? 0);
   const storedMonthly = Math.max(0, profile?.credits_monthly ?? 0);
-  const allowance = PLAN_MONTHLY_CREDITS[plan] ?? 0;
+  const allowance = isContractPlan(plan) ? Math.max(0, profile?.credits_monthly_quota ?? 0) : PLAN_MONTHLY_CREDITS[plan] ?? 0;
   const isSub = isSubscriptionPlan(plan);
   const current = isSubscriptionCurrent(profile, now);
   const need = Math.max(0, cost);
   const base = (over) => ({
+    plan,
     allowed: false,
     reason: "no_plan",
     credits_bonus: bonus,
@@ -213,12 +274,11 @@ var decideEntitlement = (profile, { cost = 0, now = /* @__PURE__ */ new Date(), 
     // conste no perfil até o próximo pagamento).
     monthly_allowance: 0,
     subscription_current: false,
-    unlimited: false,
     access_until: null,
     ...over
   });
   if (isSub && current) {
-    const monthly = allowance > 0 && isMonthlyCycleDue(profile?.credits_cycle_anchor, now) ? allowance : storedMonthly;
+    const monthly = allowance > 0 && isMonthlyCycleDue(profile?.credits_cycle_anchor, now, profile?.subscription_renews_at ?? null) ? allowance : storedMonthly;
     const available = bonus + monthly;
     const accessUntil = profile?.subscription_status === "canceled" ? profile?.subscription_renews_at ?? null : null;
     const common = {
@@ -226,12 +286,11 @@ var decideEntitlement = (profile, { cost = 0, now = /* @__PURE__ */ new Date(), 
       credits_available: available,
       monthly_allowance: allowance,
       subscription_current: true,
-      unlimited: isMaxPlan(plan),
       access_until: accessUntil
     };
     if (isDeveloper) return base({ ...common, allowed: true, reason: "dev" });
     if (available >= need) return base({ ...common, allowed: true, reason: "subscription" });
-    return base({ ...common, reason: isMaxPlan(plan) ? "fair_use_limit" : "insufficient_credits" });
+    return base({ ...common, reason: "insufficient_credits" });
   }
   if (plan === "single") {
     const available = bonus + storedMonthly;
@@ -264,19 +323,20 @@ var get_credit_balance_default = defineTool3({
     }
     const supabase = supabaseForUser(ctx);
     const { data: profile, error } = await supabase.from("profiles").select(
-      "plan, subscription_status, subscription_renews_at, credits_cycle_anchor, credits_bonus, credits_monthly, generations_count, total_views"
+      "plan, subscription_status, subscription_renews_at, credits_cycle_anchor, credits_bonus, credits_monthly, credits_monthly_quota, scheduled_plan, generations_count, total_views"
     ).eq("id", ctx.getUserId()).maybeSingle();
     if (error) return { content: [{ type: "text", text: error.message }], isError: true };
     if (!profile) return { content: [{ type: "text", text: "Profile not found." }], isError: true };
     const decision = decideEntitlement(profile, { cost: 1, isDeveloper: false });
     const payload = {
       ...profile,
+      plan: decision.plan,
+      monthly_allowance: decision.monthly_allowance,
       allowed: decision.allowed,
       reason: decision.reason,
       credits_available: decision.credits_available,
       credits_monthly: decision.credits_monthly,
       credits_bonus: decision.credits_bonus,
-      unlimited: decision.unlimited,
       access_until: decision.access_until
     };
     if (include_history) {

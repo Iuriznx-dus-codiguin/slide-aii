@@ -25,6 +25,9 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { useAuth } from "@/hooks/useAuth";
 import { LEGAL } from "@/lib/legal";
 import { HOSTING_GRACE_DAYS, SINGLE_HOSTING_MONTHS } from "@/lib/hosting";
+import { FAMILY_NAMES, PLAN_MONTHLY_CREDITS } from "@/lib/cakto";
+
+const credits = (plan: string) => PLAN_MONTHLY_CREDITS[plan].toLocaleString("pt-BR");
 import { acceptCurrentTerms, fetchLatestAcceptance, isCurrentAcceptance, recordAccess } from "@/lib/legalConsent";
 import { toast } from "sonner";
 
@@ -117,8 +120,10 @@ export const LegalConsentGate = () => {
             <div className="space-y-3 text-sm text-muted-foreground">
               {isUpdate ? (
                 <>
-                  <p>Os Termos agora explicam por quanto tempo as apresentações ficam no ar. O que mudou:</p>
+                  <p>Os Termos trazem a nova tabela de planos e as regras de troca. O que mudou:</p>
                   <ul className="list-disc pl-5 space-y-1">
+                    <li>os planos agora são {FAMILY_NAMES.edu} ({credits("edu_mensal")} créditos por mês), {FAMILY_NAMES.pro} ({credits("mensal")}) e {FAMILY_NAMES.enterprise}, por contrato;</li>
+                    <li>um plano maior vale na confirmação do pagamento; um menor começa no fim do período já pago;</li>
                     <li>com um plano ativo, todas as apresentações continuam no ar;</li>
                     <li>com créditos avulsos, cada apresentação fica no ar por {SINGLE_HOSTING_MONTHS} meses, e cada nova compra renova o prazo;</li>
                     <li>cancelamento (no fim do período pago), reembolso ou falha na renovação tiram as apresentações do ar;</li>

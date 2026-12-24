@@ -14,7 +14,6 @@ import {
   SINGLE_PURCHASE_CREDITS,
   SPEECHES_CREDITS,
 } from "@/lib/cakto";
-import { FAIR_USE_HOURLY_GENERATIONS } from "@/lib/fairUse";
 import { cn } from "@/lib/utils";
 
 const fmt = (n: number) => n.toLocaleString("pt-BR");
@@ -31,12 +30,12 @@ export const ContractSummary = ({ className, defaultOpen = false }: { className?
       `${fmt(SINGLE_PURCHASE_CREDITS)} créditos permanentes, sem renovação automática.`,
     ],
     [
-      "Assinaturas PRO e MAX",
-      `Renovação automática ao fim de cada período (mensal, trimestral ou anual), pelo mesmo meio de pagamento. A cota mensal (${fmt(PLAN_MONTHLY_CREDITS.mensal)} no PRO) renova a cada mês e não acumula. Assinaturas não têm bônus de ativação; o trimestral e o anual têm desconto no preço.`,
+      "Assinaturas EDU e PRO",
+      `Renovação automática ao fim de cada período (mensal, trimestral ou anual), pelo mesmo meio de pagamento. A cota mensal (${fmt(PLAN_MONTHLY_CREDITS.edu_mensal)} créditos no EDU e ${fmt(PLAN_MONTHLY_CREDITS.mensal)} no PRO) renova a cada mês e não acumula.`,
     ],
     [
-      "Plano MAX — uso justo",
-      `* Uso ilimitado para uma pessoa, dentro da Política de Uso Justo: até ${fmt(PLAN_MONTHLY_CREDITS.max_mensal)} créditos por ciclo mensal e ${FAIR_USE_HOURLY_GENERATIONS} gerações por hora.`,
+      "Troca de plano",
+      "Um plano maior vale na confirmação do pagamento, com a cota completa; um menor começa no fim do período já pago. A assinatura anterior precisa ser cancelada para não renovar.",
     ],
     [
       "Cancelamento",
@@ -74,7 +73,7 @@ export const ContractSummary = ({ className, defaultOpen = false }: { className?
         </dl>
       )}
       <p className="px-3 pb-3 text-[11px] text-muted-foreground">
-        Ao clicar em <strong className="text-foreground">Pagar agora</strong>, você declara que leu e concorda com os{" "}
+        Ao assinar um plano ou comprar créditos, você declara que leu e concorda com os{" "}
         <Link to="/termos" target="_blank" className="text-primary underline underline-offset-2">Termos de Uso</Link> e a{" "}
         <Link to="/privacidade" target="_blank" className="text-primary underline underline-offset-2">Política de Privacidade</Link>.
       </p>

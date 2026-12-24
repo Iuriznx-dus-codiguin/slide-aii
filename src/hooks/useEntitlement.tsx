@@ -1,15 +1,11 @@
 import { createContext, useContext } from "react";
-import type { EntitlementReason } from "@/lib/entitlement";
-import { FAIR_USE_MAX_MONTHLY_CREDITS } from "@/lib/fairUse";
+import type { CheckoutPlan } from "@/lib/cakto";
+import type { EntitlementReason, ScheduledPlan } from "@/lib/entitlement";
 
 export interface Entitlement {
   allowed: boolean;
   reason: EntitlementReason;
-  plan:
-    | "free" | "single"
-    | "mensal" | "trimestral" | "anual"
-    | "max_mensal" | "max_trimestral" | "max_anual"
-    | "dev";
+  plan: "free" | CheckoutPlan | "enterprise" | "dev";
   /** Créditos permanentes (compras avulsas e promoções) — nunca expiram. */
   credits_bonus: number;
   /** Cota mensal utilizável agora (0 quando a assinatura não está vigente). */
@@ -18,16 +14,16 @@ export interface Entitlement {
   credits_available: number;
   /** Cota mensal do plano (0 para avulso/free). */
   monthly_allowance: number;
-  /** Assinatura PRO/MAX dentro do período pago (ativa ou cancelada até o fim). */
+  /** Assinatura dentro do período pago (ativa ou cancelada até o fim). */
   subscription_current: boolean;
-  /** Plano MAX vigente (uso ilimitado dentro da Política de Uso Justo). */
-  unlimited: boolean;
   /** Assinatura cancelada que segue ativa até esta data (ISO). */
   access_until: string | null;
   /** Data (dd/mm/aaaa) da próxima renovação da cota mensal. */
   next_monthly_reset: string | null;
   subscription_renews_at: string | null;
   subscription_status: string | null;
+  /** Troca de plano já paga, que começa no fim do período atual. */
+  scheduled_plan: ScheduledPlan | null;
   loading: boolean;
   /** Recarrega e devolve o estado novo (o objeto `ent` do render atual não muda). */
   refresh: () => Promise<EntitlementState>;
@@ -39,13 +35,13 @@ export type EntitlementState = Omit<Entitlement, "refresh">;
 export const needsRenewal = (reason: Entitlement["reason"]): boolean =>
   reason === "subscription_canceled" || reason === "subscription_expired";
 
-/** Mensagem amigável por `ent.reason`. `resetDate` completa o aviso de uso justo. */
+/** Mensagem amigável por `ent.reason`. `resetDate` completa o aviso de cota esgotada. */
 export const reasonMessage = (reason: Entitlement["reason"], resetDate?: string | null): string => {
   switch (reason) {
     case "insufficient_credits":
-      return "Seus créditos acabaram. A cota mensal renova um mês depois da última renovação — ou adquira uma geração avulsa.";
-    case "fair_use_limit":
-      return `Você atingiu o limite da Política de Uso Justo do plano MAX neste ciclo (${FAIR_USE_MAX_MONTHLY_CREDITS.toLocaleString("pt-BR")} créditos). A cota renova ${resetDate ? `em ${resetDate}` : "um mês depois da última renovação"} — até lá, você pode usar créditos avulsos.`;
+      return resetDate
+        ? `Seus créditos acabaram. A cota do plano renova em ${resetDate}. Para continuar agora, compre créditos extras ou mude de plano.`
+        : "Seus créditos acabaram. Compre créditos extras ou assine um plano para continuar.";
     case "system_error":
       return "Não foi possível verificar seu saldo agora. Tente novamente em alguns minutos.";
     case "subscription_canceled":

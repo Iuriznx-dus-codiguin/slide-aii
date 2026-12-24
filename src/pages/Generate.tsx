@@ -9,7 +9,6 @@ import { Label } from "@/components/ui/label";
 import { Slider } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { useDeveloperRole } from "@/hooks/useDeveloperRole";
@@ -117,7 +116,6 @@ const Generate = () => {
   const [searchParams] = useSearchParams();
   const [phase, setPhase] = useState<"form" | "loading">("form");
   const [stepIdx, setStepIdx] = useState(0);
-  const [showLimitModal, setShowLimitModal] = useState(false);
   const [showPayment, setShowPayment] = useState(false);
   const devSettings = useDevSettings();
   // Habilita gerar quando o usuário possui crédito/assinatura ativa ou é dev.
@@ -151,8 +149,8 @@ const Generate = () => {
   const depthCost = DEPTH_CREDITS[textDepth] ?? DEPTH_CREDITS.balanced;
   const speechCost = includeSpeeches ? SPEECHES_CREDITS : 0;
   const totalCost = slidesCost + depthCost + speechCost;
-  // MAX vigente: uso ilimitado dentro da Política de Uso Justo (sem custo na tela).
-  const unlimitedCredits = ent.unlimited || isDeveloper;
+  // Contas de desenvolvimento não gastam créditos (sem custo na tela).
+  const unlimitedCredits = isDeveloper;
   const balanceAfter = ent.credits_available - totalCost;
   /** Usuário tem algum saldo — só ele vê avisos de limite; quem não tem nada
    *  compra após configurar (botão vira "Continuar para pagamento"). */
@@ -246,12 +244,6 @@ const Generate = () => {
         setShowPayment(true);
         return;
       }
-      if (cur.reason === "fair_use_limit") {
-        toast.error(reasonMessage("fair_use_limit", cur.next_monthly_reset), {
-          action: { label: "Comprar créditos", onClick: () => setShowPayment(true) },
-        });
-        return;
-      }
       if (cur.reason === "system_error") {
         toast.error(reasonMessage("system_error"));
         return;
@@ -268,7 +260,7 @@ const Generate = () => {
 
     // Saldo insuficiente para esta configuração: em vez de bloquear, leva ao
     // pagamento (o usuário pode comprar créditos/plano e voltar com tudo salvo).
-    if (!(cur.unlimited || isDeveloper) && totalCost > cur.credits_available) {
+    if (!isDeveloper && totalCost > cur.credits_available) {
       setShowPayment(true);
       return;
     }
@@ -489,7 +481,7 @@ const Generate = () => {
                     <p className="font-semibold text-xs uppercase tracking-wider text-muted-foreground mb-2">Como renovar</p>
                     <ol className="list-decimal list-inside space-y-1 text-muted-foreground">
                       <li>Abra <strong className="text-foreground">Perfil → Assinatura</strong>.</li>
-                      <li>Escolha o plano (único, mensal, trimestral ou anual) e conclua o pagamento.</li>
+                      <li>Escolha o plano (EDU, PRO ou créditos avulsos) e conclua o pagamento.</li>
                       <li>A liberação é automática assim que o pagamento é confirmado — volte aqui e gere normalmente.</li>
                     </ol>
                   </div>
@@ -506,20 +498,7 @@ const Generate = () => {
             </div>
           )}
 
-          {!canGenerate && !ent.loading && ent.reason === "fair_use_limit" && (
-            <div className="mb-6 rounded-2xl border border-amber-500/40 bg-amber-500/5 p-4 md:p-5 flex items-start gap-3">
-              <div className="h-9 w-9 rounded-lg bg-amber-500/15 flex items-center justify-center shrink-0">
-                <AlertTriangle className="h-4 w-4 text-amber-600" />
-              </div>
-              <div className="text-sm flex-1">
-                <p className="font-semibold">Limite de uso justo atingido neste ciclo</p>
-                <p className="text-muted-foreground mt-1">{reasonMessage("fair_use_limit", ent.next_monthly_reset)}</p>
-                <a href="/termos#uso-justo" className="text-xs text-primary hover:underline mt-2 inline-block">Entenda a Política de Uso Justo</a>
-              </div>
-            </div>
-          )}
-
-          {canGenerate && !ent.loading && ent.access_until && (
+          {canGenerate && !ent.loading && ent.access_until && !ent.scheduled_plan && (
             <div className="mb-6 rounded-2xl border border-border bg-muted/30 p-4 text-sm flex items-start gap-3">
               <CreditCard className="h-4 w-4 text-muted-foreground mt-0.5 shrink-0" />
               <p className="text-muted-foreground">
@@ -529,7 +508,7 @@ const Generate = () => {
             </div>
           )}
 
-          {!canGenerate && !ent.loading && !needsRenewal(ent.reason) && ent.reason !== "fair_use_limit" && (
+          {!canGenerate && !ent.loading && !needsRenewal(ent.reason) && (
             <div className="mb-6 rounded-2xl border border-primary/30 bg-primary/5 p-4 md:p-5 flex items-start gap-3">
               <div className="h-9 w-9 rounded-lg bg-primary/15 flex items-center justify-center shrink-0">
                 <CreditCard className="h-4 w-4 text-primary" />
@@ -825,24 +804,6 @@ const Generate = () => {
           </div>
         </motion.div>
       </main>
-
-      {/* Modal de limite (apenas free) — escondido para usuários pagos. Dialog do
-          Radix: foco preso no modal, Esc/clique fora fecham, rolagem travada. */}
-      <Dialog open={showLimitModal} onOpenChange={setShowLimitModal}>
-        <DialogContent className="block gap-0 bg-card rounded-3xl p-6 sm:p-8 max-w-md shadow-elegant">
-          <div className="flex items-center justify-center h-14 w-14 rounded-2xl bg-gradient-primary mx-auto mb-4">
-            <Sparkles className="h-7 w-7 text-primary-foreground" />
-          </div>
-          <DialogTitle className="font-display text-2xl font-bold text-center">Faça upgrade para continuar</DialogTitle>
-          <DialogDescription className="text-center text-muted-foreground mt-2 text-sm">
-            Você atingiu o limite de testes gratuitos. Assine um plano PRO ou MAX para gerar apresentações completas.
-          </DialogDescription>
-          <div className="flex gap-2 mt-6">
-            <Button variant="outline" className="flex-1" onClick={() => setShowLimitModal(false)}>Agora não</Button>
-            <Button variant="hero" className="flex-1" onClick={() => navigate("/#pricing")}>Ver planos</Button>
-          </div>
-        </DialogContent>
-      </Dialog>
 
       <PaymentGate
         open={showPayment}

@@ -12,8 +12,8 @@ import {
 } from "../../scripts/help-center.ts";
 import { HELP_CATEGORY_META } from "../lib/helpCategories";
 import {
-  MAX_USAGE_MULTIPLIER, PLAN_MONTHLY_CREDITS, PLAN_PRICES, SINGLE_PURCHASE_CREDITS, cycleDiscountPct, estimatedDecks,
-  monthlyEquivalent, type PaidPlan,
+  ENTERPRISE_CONTACT_PATH, PLAN_MONTHLY_CREDITS, PLAN_PRICES, SINGLE_PURCHASE_CREDITS, TYPICAL_DECK_CREDITS, cycleDiscountPct,
+  estimatedDecks, monthlyEquivalent, planFor, type SubscriptionFamily,
 } from "../lib/cakto";
 
 const fmt = (n: number) => n.toLocaleString("pt-BR");
@@ -56,23 +56,23 @@ describe("Central de Ajuda", () => {
     expect(custo).toContain("| 10 slides, equilibrado | 120 |");
     expect(custo).toContain("| 20 slides, longo, com falas | 280 (o máximo) |");
     const planos = articles.find((a) => a.slug === "planos-e-precos")!.content;
-    expect(planos).toContain(`| Geração única | ${PLAN_PRICES.single} | ${fmt(SINGLE_PURCHASE_CREDITS)} créditos permanentes`);
-    expect(planos).toContain(`## PRO — ${fmt(PLAN_MONTHLY_CREDITS.mensal)} créditos por mês`);
-    const rows: [string, PaidPlan, PaidPlan][] = [["Trimestral", "trimestral", "max_trimestral"], ["Anual", "anual", "max_anual"]];
-    expect(planos).toContain(`| Mensal | ${PLAN_PRICES.mensal} | — | — |`);
-    expect(planos).toContain(`| Mensal | ${PLAN_PRICES.max_mensal} | — | — |`);
-    for (const [label, pro, max] of rows) {
-      const cycle = pro as "trimestral" | "anual";
-      expect(planos).toContain(`| ${label} | ${PLAN_PRICES[pro]} | R$ ${monthlyEquivalent(pro, cycle)}/mês | ${cycleDiscountPct(pro, cycle)}% |`);
-      expect(planos).toContain(`| ${label} | ${PLAN_PRICES[max]} | R$ ${monthlyEquivalent(max, cycle)}/mês | ${cycleDiscountPct(max, cycle)}% |`);
+    expect(planos).toContain(`| Pagamento único | ${PLAN_PRICES.single} | ${fmt(SINGLE_PURCHASE_CREDITS)} créditos permanentes`);
+    expect(planos).toContain(ENTERPRISE_CONTACT_PATH);
+    for (const [family, name] of [["edu", "EDU"], ["pro", "PRO"]] as [SubscriptionFamily, string][]) {
+      const monthly = PLAN_MONTHLY_CREDITS[planFor(family, "mensal")];
+      expect(planos).toContain(`## ${name} — ${fmt(monthly)} créditos por mês`);
+      expect(planos).toContain(`cerca de ${estimatedDecks(monthly)} apresentações de 10 slides com falas por mês`);
+      expect(planos).toContain(`| Mensal | ${PLAN_PRICES[planFor(family, "mensal")]} | — | — |`);
+      for (const [label, cycle] of [["Trimestral", "trimestral"], ["Anual", "anual"]] as const) {
+        const plan = planFor(family, cycle);
+        expect(planos).toContain(`| ${label} | ${PLAN_PRICES[plan]} | R$ ${monthlyEquivalent(plan)}/mês | ${cycleDiscountPct(plan)}% |`);
+      }
+      expect(custo).toContain(`| ${name} | ${fmt(monthly)} por mês | cerca de ${estimatedDecks(monthly)} por mês | ${Math.floor(monthly / TYPICAL_DECK_CREDITS)} por mês |`);
     }
-    expect(planos).toContain(`${fmt(PLAN_MONTHLY_CREDITS.max_mensal)} créditos por ciclo mensal (${MAX_USAGE_MULTIPLIER} vezes o PRO, cerca de ${estimatedDecks(PLAN_MONTHLY_CREDITS.max_mensal)} apresentações`);
-    expect(custo).toContain(`| PRO | ${fmt(PLAN_MONTHLY_CREDITS.mensal)} por mês | ${estimatedDecks(PLAN_MONTHLY_CREDITS.mensal)} por mês |`);
-    expect(custo).toContain(`| MAX (uso justo) | ${fmt(PLAN_MONTHLY_CREDITS.max_mensal)} por mês | ${estimatedDecks(PLAN_MONTHLY_CREDITS.max_mensal)} por mês |`);
   });
 
   it("nenhum artigo cita valores da tabela antiga nem o bônus de ativação como vigente", () => {
-    const stale = /3\.200|16\.000|49,90|127,90|397,90|147,90|377,90|1\.175|dez vezes|bônus de ativação (do|de \d|vale)/;
+    const stale = /\bMAX\b|ilimitad|1\.700|8\.500|147,00|375,00|1\.164|3\.200|16\.000|49,90\/mês|127,90|397,90|147,90|377,90|1\.175|dez vezes|bônus de ativação (do|de \d|vale)/;
     const hits = articles.filter((a) => stale.test(a.content)).map((a) => `${a.slug}: ${a.content.match(stale)?.[0]}`);
     expect(hits).toEqual([]);
   });

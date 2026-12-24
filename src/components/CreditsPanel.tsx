@@ -24,9 +24,13 @@ const TYPE_LABELS: Record<string, string> = {
   monthly_grant: "Créditos mensais do plano",
   subscription_monthly: "Cota do plano (ativação)",
   subscription_renewal: "Cota do plano (renovação)",
+  subscription_upgrade: "Cota do novo plano (upgrade)",
+  subscription_change: "Início do novo plano",
+  enterprise_activation: "Cota do contrato Enterprise",
+  enterprise_adjustment: "Ajuste da cota do contrato Enterprise",
   subscription_ended: "Fim da assinatura — cota mensal encerrada",
   bonus_grant: "Créditos bônus",
-  single_purchase: "Compra avulsa",
+  single_purchase: "Compra de créditos avulsos",
   // Legado: assinaturas tinham bônus de ativação até a tabela de 10/2026.
   signup_bonus: "Bônus de ativação",
   subscription_signup_bonus: "Bônus de ativação da assinatura",
@@ -71,8 +75,6 @@ export const CreditsPanel = () => {
     .reduce((sum, t) => sum + Math.max(0, t.amount), 0);
   const spent30d = Math.max(0, consumed - givenBack);
 
-  // MAX vigente: uso ilimitado dentro da Política de Uso Justo.
-  const unlimited = ent.unlimited;
   const usedPct = ent.monthly_allowance > 0
     ? Math.min(100, Math.round(((ent.monthly_allowance - ent.credits_monthly) / ent.monthly_allowance) * 100))
     : 0;
@@ -94,11 +96,9 @@ export const CreditsPanel = () => {
             <div className="rounded-xl border border-primary/40 bg-primary/5 p-4">
               <div className="text-[11px] uppercase tracking-wider text-muted-foreground">Disponível agora</div>
               <div className="text-2xl font-bold text-primary">
-                {unlimited ? "Ilimitado" : fmt(ent.credits_available)}
+                {fmt(ent.credits_available)}
               </div>
-              {unlimited
-                ? <a href="/termos#uso-justo" className="text-[11px] text-muted-foreground hover:text-foreground underline-offset-2 hover:underline">sujeito à Política de Uso Justo</a>
-                : <div className="text-[11px] text-muted-foreground">créditos</div>}
+              <div className="text-[11px] text-muted-foreground">créditos</div>
             </div>
             <div className="rounded-xl border border-border p-4">
               <div className="text-[11px] uppercase tracking-wider text-muted-foreground flex items-center gap-1">

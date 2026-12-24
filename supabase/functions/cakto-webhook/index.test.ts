@@ -5,7 +5,7 @@
 // refunded e chargeback.
 import { assertEquals } from "https://deno.land/std@0.224.0/assert/mod.ts";
 import {
-  addMonths, classifyEvent, collectProvidedSecrets, cyclePeriodMonths,
+  classifyEvent, collectProvidedSecrets,
   extractCaktoId, extractEmail, extractEventType, extractStatus,
   hasValidSecret, must, mustReturn, resolvePlan,
 } from "./lib.ts";
@@ -83,7 +83,6 @@ Deno.test("purchase_approved de geração única → plano single", () => {
     checkoutUrl: "https://pay.cakto.com.br/qw6rzxx_856330",
   });
   assertEquals(resolvePlan(p), "single");
-  assertEquals(cyclePeriodMonths("single"), null);
 });
 
 Deno.test("subscription_created → paid", () => {
@@ -92,17 +91,12 @@ Deno.test("subscription_created → paid", () => {
   assertEquals(classifyEvent(extractEventType(p), extractStatus(p)), "paid");
 });
 
-Deno.test("subscription_renewed → paid e estende o ciclo", () => {
+Deno.test("subscription_renewed → paid, com o plano da oferta", () => {
   const p = payloadFor("subscription_renewed", {
-    checkoutUrl: "https://pay.cakto.com.br/57bwznr_996791",
+    checkoutUrl: "https://pay.cakto.com.br/m6z7n3k_856339",
   });
   assertEquals(classifyEvent(extractEventType(p), extractStatus(p)), "paid");
-  assertEquals(resolvePlan(p), "max_anual");
-  assertEquals(cyclePeriodMonths("max_anual"), 12);
-  assertEquals(
-    addMonths(new Date("2026-01-31T00:00:00Z"), 1).toISOString().slice(0, 10),
-    "2026-02-28",
-  );
+  assertEquals(resolvePlan(p), "anual");
 });
 
 Deno.test("subscription_canceled → canceled (não confunde com paid)", () => {
@@ -137,6 +131,10 @@ Deno.test("todos os checkouts mapeiam para o plano correto", () => {
     yw7ej87_856334: "mensal",
     dvbmjwr: "trimestral",
     m6z7n3k_856339: "anual",
+    "ws2s6v5?sck=pagina-de-vendas": "edu_mensal",
+    "gyxqkhy?sck=pagina-de-vendas": "edu_trimestral",
+    "eikbsjz?sck=pagina-de-vendas": "edu_anual",
+    // Enterprise pago por link (antigo MAX): oculto no site, ativo aqui.
     "8hk6vba_996784": "max_mensal",
     aubz6ai: "max_trimestral",
     "57bwznr_996791": "max_anual",
@@ -150,9 +148,10 @@ Deno.test("todos os checkouts mapeiam para o plano correto", () => {
   }
   // fallback por product_id
   assertEquals(
-    resolvePlan({ event: "purchase_approved", data: { product: { id: "996784" } } }),
-    "max_mensal",
+    resolvePlan({ event: "purchase_approved", data: { product: { id: "856334" } } }),
+    "mensal",
   );
+  assertEquals(resolvePlan(payloadFor("purchase_approved", { checkoutUrl: "https://pay.cakto.com.br/desconhecida" })), undefined);
 });
 
 Deno.test("must/mustReturn: erro de escrita ou perfil inexistente lança (vira alerta)", () => {
@@ -161,5 +160,5 @@ Deno.test("must/mustReturn: erro de escrita ou perfil inexistente lança (vira a
   assertEquals(must({ data: null, error: null }, "update"), null);
   assertEquals(boom(() => must({ data: null, error: { message: "timeout" } }, "grant")), "grant: timeout");
   assertEquals(mustReturn({ data: { ok: true }, error: null }, "x"), { ok: true });
-  assertEquals(boom(() => mustReturn({ data: null, error: null }, "set_monthly_credits")), "set_monthly_credits: perfil não encontrado");
+  assertEquals(boom(() => mustReturn({ data: null, error: null }, "apply_payment")), "apply_payment: resposta vazia");
 });

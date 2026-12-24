@@ -21,7 +21,7 @@ const ctx = (over: Partial<LifecycleContext> = {}): LifecycleContext => ({
   firstName: "Fernando", persona: "professor", email: "f@escola.com.br",
   plan: "mensal", subscriptionStatus: "active", renewsAt: "2026-11-12T12:00:00Z", autoRenew: false,
   paymentMethod: "pix", cardBrand: null, cardLast4: null, nextPaymentDate: null,
-  balance: 1700, hasPurchased: true, generations: 3,
+  balance: 2000, hasPurchased: true, generations: 3,
   unsubscribeUrl: "https://slideai.com.br/emails/preferencias?t=x&sair=1",
   preferencesUrl: "https://slideai.com.br/emails/preferencias?t=x",
   ...over,
@@ -79,6 +79,27 @@ describe("renovação automática × manual", () => {
     expect(e.cta?.url).toBe("https://pay.cakto.com.br/pix-pendente");
     expect(e.cta?.label).toBe("Renovar com Pix");
   });
+  it("reativar leva ao checkout do próprio plano; no Enterprise, sempre ao atendimento corporativo", () => {
+    const cta = (plan: string) => buildLifecycleEmail("renewal_reminder", ctx({ plan, subscriptionStatus: "canceled" }), { days: 3 }).cta!.url;
+    expect(cta("edu_mensal")).toMatch(/pay\.cakto\.com\.br\/ws2s6v5\?sck=email&utm_source=email/);
+    for (const plan of ["max_mensal", "max_trimestral", "max_anual", "enterprise"]) expect(cta(plan), plan).toContain("/suporte/corporativo");
+  });
+
+  it("nenhum e-mail divulga o checkout oculto do Enterprise, nem quando a Cakto manda o link no evento", () => {
+    const hidden = "https://pay.cakto.com.br/8hk6vba?sck=x";
+    for (const template of LIFECYCLE_TEMPLATES) {
+      for (const subscriptionStatus of ["active", "canceled"]) {
+        const e = buildLifecycleEmail(template, ctx({
+          plan: "max_mensal", subscriptionStatus, pending: { kind: "pix", url: hidden, code: "0002", expiresAt: null, amount: 147 },
+        }), { checkoutUrl: hidden, days: 3, plan: "max_mensal" });
+        expect(JSON.stringify(e), template).not.toMatch(/8hk6vba|aubz6ai|57bwznr|\bMAX\b|R\$ 147/);
+      }
+    }
+    const refused = buildLifecycleEmail("purchase_refused", ctx({ plan: "free" }), { checkoutUrl: hidden });
+    expect(refused.cta).toMatchObject({ label: "Falar com o atendimento corporativo", url: expect.stringContaining("/suporte/corporativo") });
+  });
+
+
   it("cancelada no período: aviso de fim do acesso com reativação", () => {
     const e = buildLifecycleEmail("renewal_reminder", ctx({ subscriptionStatus: "canceled" }), { days: 3 });
     expect(e.subject).toContain("termina em 3 dias");
@@ -120,12 +141,14 @@ describe("todos os modelos", () => {
   });
 
   it("nenhum e-mail promete bônus de ativação nem cita a tabela antiga", () => {
-    const stale = /bônus de ativação|bônus na primeira|3\.200|16\.000|49,90|147,90|\b800\b/i;
+    const stale = /bônus de ativação|bônus na primeira|3\.200|16\.000|49,90\/mês|147,90|\b800\b|1\.700|8\.500|147,00|375,00|1\.164|ilimitad/i;
     expect(rendered.filter((r) => stale.test(`${r.e.subject} ${r.e.preheader} ${r.text}`)).map((r) => r.name)).toEqual([]);
     const d3 = rendered.find((r) => r.name === "ciclo-nutricao-d3-profissional")!.text;
-    expect(d3).toContain("1.700 créditos/mês · ~10 por mês");
+    expect(d3).toContain("R$ 19,90/mês | 1.000 créditos/mês · ~6 por mês");
+    expect(d3).toContain("R$ 34,90/mês | 2.000 créditos/mês · ~12 por mês");
+    expect(d3).toContain("Enterprise | Sob consulta");
+    expect(rendered.filter((r) => /\bMAX\b/.test(`${r.e.subject} ${r.text}`)).map((r) => r.name)).toEqual([]);
     expect(d3).toContain("500 créditos · ~3 apresentações");
-    expect(d3).toContain("até 8.500 créditos/mês (uso justo, 5x o PRO)");
   });
 
   it("cupons só nos últimos contatos (nutrição D30 e reconquista D30)", () => {

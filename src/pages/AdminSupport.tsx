@@ -15,6 +15,7 @@ import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
+import { EnterpriseAdmin } from "@/components/admin/EnterpriseAdmin";
 import { Loader2, RefreshCw, Save, MessageSquare, ArrowUpRight, History, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -34,6 +35,7 @@ type Conv = {
   id: string; ticket_id: string | null; state: string; rating: number | null;
   resolved_by_ai: boolean | null; subject: string | null; created_at: string; closed_at: string | null;
   user_id: string; related_error_code: string | null; escalation_reason: string | null;
+  channel: string; enterprise_lead: unknown;
 };
 type Msg = { id: string; role: string; content: string; code_ref: string | null; created_at: string };
 type Article = { id: string; slug: string; title: string; category: string; content_md: string; keywords: string[]; is_published: boolean };
@@ -254,11 +256,12 @@ export default function AdminSupport() {
       </div>
 
       <Tabs defaultValue="occ">
-        <TabsList>
+        <TabsList className="h-auto flex-wrap justify-start">
           <TabsTrigger value="occ">Ocorrências ({filteredOcc.length})</TabsTrigger>
           <TabsTrigger value="cat">Catálogo ({catalog.length})</TabsTrigger>
           <TabsTrigger value="uncat">Não catalogados ({uncatalogued.length})</TabsTrigger>
           <TabsTrigger value="conv">Conversas ({conversations.length})</TabsTrigger>
+          <TabsTrigger value="enterprise">Corporativo ({conversations.filter((c) => c.channel === "enterprise").length})</TabsTrigger>
           <TabsTrigger value="help">Ajuda ({articles.length})</TabsTrigger>
           <TabsTrigger value="kpi">KPIs</TabsTrigger>
         </TabsList>
@@ -404,6 +407,7 @@ export default function AdminSupport() {
                 <div className="flex items-center gap-2 flex-wrap">
                   <Badge>{c.ticket_id ?? c.id.slice(0, 8)}</Badge>
                   <Badge variant={c.state === "escalated" ? "destructive" : c.state === "resolved" ? "default" : "outline"}>{c.state}</Badge>
+                  {c.channel === "enterprise" && <Badge variant="secondary">corporativo</Badge>}
                   {c.related_error_code && <Badge variant="secondary">{c.related_error_code}</Badge>}
                   {c.rating && <span>★ {c.rating}</span>}
                   {c.resolved_by_ai && <span className="text-xs text-muted-foreground">via IA</span>}
@@ -417,6 +421,14 @@ export default function AdminSupport() {
               </Button>
             </div>
           ))}
+        </TabsContent>
+
+        {/* CORPORATIVO */}
+        <TabsContent value="enterprise">
+          <EnterpriseAdmin
+            leads={conversations.filter((c) => c.channel === "enterprise")}
+            onOpen={(id) => { const c = conversations.find((x) => x.id === id); if (c) void openConversation(c); }}
+          />
         </TabsContent>
 
         {/* AJUDA */}

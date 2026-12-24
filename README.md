@@ -55,13 +55,16 @@ Suítes que protegem regras de negócio e conformidade:
 
 | Suíte | O que garante |
 | --- | --- |
-| `src/test/entitlement.test.ts` | Regra de acesso igual à do banco (`can_user_generate`): cancelamento vale até o fim do período, bônus permanente, uso justo do MAX |
-| `src/test/caktoWebhook.test.ts` | Webhook de pagamento: idempotência, escopo do reembolso, eventos ignorados |
+| `src/test/entitlement.test.ts` | Regra de acesso igual à do banco (`can_user_generate`): cancelamento vale até o fim do período, bônus permanente, contrato Enterprise e troca agendada |
+| `src/test/caktoWebhook.test.ts` | Webhook de pagamento: oferta certa para cada plano, idempotência, eventos ignorados |
+| `src/test/plansParity.test.ts`, `src/test/paymentGate.test.tsx` | Tabela de planos igual no app, nas funções e no banco; modal de planos e troca agendada |
+| `src/test/enterpriseChat.test.ts` | Atendimento corporativo: dados do pedido, repasse à equipe e trava de preço inventado |
+| `scripts/billing-db-test/run.sh` | Fluxos de cobrança num Postgres local, com todas as migrações |
 | `src/test/helpCenterContent.test.ts` | Central de Ajuda publicada = arquivos `.md`; nenhum link quebrado; valores de preço e custo corretos |
 | `src/test/catalogParity.test.ts` | Paridade de catálogos entre o motor (Deno) e o renderizador (Vite) |
 | `src/test/editorIntegrity.test.tsx` | Editor com Supabase simulado: saves em fila, erro de exclusão, lixeira, troca de apresentação |
 | `src/test/aiEditMerge.test.ts` | Resposta do chat de edição aplicada só nos slides alterados, sobre o deck atual |
-| `src/test/landingSeo.test.tsx` | Sem promessas antigas na home; estimativa do PRO derivada (AGENTS.md) |
+| `src/test/landingSeo.test.tsx` | Sem promessas antigas na home; planos, preços e estimativas derivados da tabela (AGENTS.md) |
 | `src/test/prerender.test.tsx` | Páginas públicas pré-renderizadas: título, descrição, canonical, um h1, JSON-LD válido, FAQ igual ao da página, títulos e descrições únicos |
 | `src/test/templateGuides.test.ts`, `src/test/seoFiles.test.ts` | Guias dos templates (estrutura = número de slides, limites de título e descrição); `robots.txt`, `sitemap.xml` e `llms.txt` |
 | `src/test/safeRedirect.test.ts`, `src/test/analyticsSafePage.test.ts` | Destino pós-login só no próprio site; nada pessoal na URL enviada ao Google |

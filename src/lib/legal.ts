@@ -40,12 +40,12 @@ export const LEGAL = {
   /** Prazo de resposta do atendimento (o Decreto 7.962/2013 exige até 5 dias). */
   supportResponseTime: "até 1 dia útil",
 
-  /** Termos de 10/11/2026: hospedagem das apresentações (saída do ar, 30 dias para restaurar, exclusão). */
-  termsVersion: "2026-11-10",
+  /** Termos de 24/12/2026: planos EDU, PRO e Enterprise, troca de plano (o MAX deixou de existir). */
+  termsVersion: "2026-12-24",
   /** Política de 10/11/2026: prazo de guarda das apresentações. */
   privacyVersion: "2026-11-10",
   /** Datas exibidas no topo de cada documento. */
-  termsEffectiveDateLabel: "10 de novembro de 2026",
+  termsEffectiveDateLabel: "24 de dezembro de 2026",
   privacyEffectiveDateLabel: "10 de novembro de 2026",
 } as const;
 

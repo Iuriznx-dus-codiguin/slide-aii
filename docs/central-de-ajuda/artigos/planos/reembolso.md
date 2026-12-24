@@ -6,7 +6,7 @@ keywords: reembolso, devolução, estorno, arrependimento, 7 dias, chargeback, d
 ---
 ## Direito de arrependimento (7 dias)
 
-Pelo Código de Defesa do Consumidor (art. 49), você pode desistir em até **7 dias corridos** após a compra avulsa ou o primeiro pagamento de uma assinatura, **sem precisar justificar**. O reembolso é **integral**.
+Pelo Código de Defesa do Consumidor (art. 49), você pode desistir em até **7 dias corridos** após a compra de créditos avulsos ou o primeiro pagamento de uma assinatura, **sem precisar justificar**. O reembolso é **integral**.
 
 ### Como pedir
 
@@ -19,6 +19,7 @@ Escreva para **suporte@slideai.com.br** ou abra um atendimento no suporte com:
 
 - O valor volta pelo mesmo meio de pagamento. No cartão, o estorno aparece conforme a operadora, geralmente em até duas faturas.
 - Os créditos daquela compra são cancelados, e a assinatura é encerrada na hora.
+- As apresentações que dependiam daquela compra saem do ar, com 30 dias para restaurar.
 - Créditos daquela compra que você já usou não geram cobrança adicional.
 
 ## Outros casos

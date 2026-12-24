@@ -74,7 +74,7 @@ describe("pré-renderização das páginas públicas", () => {
     const graph = blocks.find((b) => b["@graph"])["@graph"] as { "@type": string; offers?: { price: string; priceCurrency: string }[] }[];
     expect(graph.map((n) => n["@type"])).toEqual(["Organization", "WebSite", "SoftwareApplication"]);
     const software = graph.find((n) => n["@type"] === "SoftwareApplication")!;
-    expect(software.offers?.map((o) => `${o.price} ${o.priceCurrency}`)).toEqual(["14.90 BRL", "34.90 BRL", "147.00 BRL"]);
+    expect(software.offers?.map((o) => `${o.price} ${o.priceCurrency}`)).toEqual(["19.90 BRL", "34.90 BRL", "14.90 BRL"]);
     const faq = blocks.find((b) => b["@type"] === "FAQPage");
     expect(faq.mainEntity.map((q: { name: string; acceptedAnswer: { text: string } }) => ({ q: q.name, a: q.acceptedAnswer.text }))).toEqual(LANDING_FAQS);
     // As respostas estão no HTML (fechadas), não só no JSON-LD.

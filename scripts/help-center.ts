@@ -48,7 +48,7 @@ export interface HelpArticleSource {
 }
 
 /** Artigos antigos que foram fundidos em outros e saem da Central. */
-export const RETIRED_SLUGS: string[] = ["imagens-pexels-e-ia"];
+export const RETIRED_SLUGS: string[] = ["imagens-pexels-e-ia", "planos-pro-e-max"];
 
 /** Artigos relacionados de cada código do catálogo de erros (painel de suporte e páginas de artigo). */
 export const ERROR_ARTICLE_LINKS: Record<string, string[]> = {
@@ -68,7 +68,7 @@ export const ERROR_ARTICLE_LINKS: Record<string, string[]> = {
   "EXP-001": ["resolver-falha-na-exportacao", "exportar-pdf-pptx"],
   "EXP-002": ["pptx-diferente-do-editor", "exportar-pdf-pptx"],
   "GEN-001": ["creditos-consumo", "limites-de-uso"],
-  "GEN-002": ["planos-e-precos", "custo-por-apresentacao"],
+  "GEN-002": ["planos-e-precos", "qual-plano-escolher"],
   "GEN-003": ["geracao-lenta"],
   "GEN-004": ["escolher-numero-de-slides", "escrever-bom-prompt"],
   "GEN-005": ["limites-de-uso"],
@@ -111,8 +111,8 @@ export const ARTICLES_DIR = join(ROOT, "docs/central-de-ajuda/artigos");
 // publicado, crie um par novo aqui (a migração antiga já rodou e fica como
 // histórico): o upsert por slug reaplica todos os artigos.
 export const MIGRATION_FILES = [
-  join(ROOT, "supabase/migrations/20261024000200_help_center_pricing_2026_10.sql"),
-  join(ROOT, "drizzle/migrations/0018_help_center_pricing_2026_10.sql"),
+  join(ROOT, "supabase/migrations/20261224000200_help_center_plans_edu_pro_enterprise.sql"),
+  join(ROOT, "drizzle/migrations/0022_help_center_plans_edu_pro_enterprise.sql"),
 ];
 
 // Sitemap: páginas fixas + guias dos templates + um endereço por artigo

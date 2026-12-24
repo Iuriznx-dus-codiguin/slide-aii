@@ -3,13 +3,13 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { useDeveloperRole } from "@/hooks/useDeveloperRole";
 import { EntitlementContext, type Entitlement, type EntitlementState } from "@/hooks/useEntitlement";
-import { decideEntitlement, nextMonthlyReset } from "@/lib/entitlement";
+import { decideEntitlement, nextMonthlyReset, parseScheduledPlan, withDuePlanChange } from "@/lib/entitlement";
 
 const INITIAL_STATE: EntitlementState = {
   allowed: false, reason: "loading", plan: "free",
   credits_bonus: 0, credits_monthly: 0, credits_available: 0, monthly_allowance: 0,
-  subscription_current: false, unlimited: false, access_until: null, next_monthly_reset: null,
-  subscription_renews_at: null, subscription_status: null, loading: true,
+  subscription_current: false, access_until: null, next_monthly_reset: null,
+  subscription_renews_at: null, subscription_status: null, scheduled_plan: null, loading: true,
 };
 
 /**
@@ -28,10 +28,11 @@ export const EntitlementProvider = ({ children }: { children: ReactNode }) => {
       setState(next);
       return next;
     }
-    const { data: profile } = await supabase.from("profiles")
-      .select("plan, credits_bonus, credits_monthly, credits_cycle_anchor, subscription_renews_at, subscription_status")
+    const { data: stored } = await supabase.from("profiles")
+      .select("plan, credits_bonus, credits_monthly, credits_monthly_quota, credits_cycle_anchor, subscription_renews_at, subscription_status, scheduled_plan")
       .eq("id", user.id).maybeSingle();
 
+    const profile = stored ? withDuePlanChange(stored) : null;
     const plan = (profile?.plan ?? "free") as Entitlement["plan"];
     // Mesma regra do banco (can_user_generate). Custo 1 = "tem algum saldo
     // para gerar"; o custo exato da configuração é checado no formulário e,
@@ -47,11 +48,12 @@ export const EntitlementProvider = ({ children }: { children: ReactNode }) => {
       credits_available: d.credits_available,
       monthly_allowance: d.monthly_allowance,
       subscription_current: d.subscription_current,
-      unlimited: d.unlimited,
       access_until: d.access_until,
-      next_monthly_reset: nextMonthlyReset(profile?.credits_cycle_anchor ?? null),
+      next_monthly_reset: d.subscription_current
+        ? nextMonthlyReset(profile?.credits_cycle_anchor, profile?.subscription_renews_at ?? null) : null,
       subscription_renews_at: profile?.subscription_renews_at ?? null,
       subscription_status: profile?.subscription_status ?? null,
+      scheduled_plan: parseScheduledPlan(profile?.scheduled_plan),
       loading: false,
     };
     setState(next);

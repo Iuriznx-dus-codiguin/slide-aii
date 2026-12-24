@@ -20,7 +20,15 @@ Confirmamos o cancelamento pelo mesmo canal.
 
 - **A assinatura não renova mais.** Nenhuma nova cobrança é feita.
 - **O acesso e a cota continuam até o fim do período já pago.** O painel mostra a data.
-- Depois dessa data, as gerações com a cota do plano param. O **bônus** continua disponível, e as **apresentações** continuam na conta para ver, editar e exportar.
+- Depois dessa data, as gerações com a cota do plano param e as **apresentações saem do ar**, com 30 dias para restaurar. O **bônus** continua disponível. Exporte antes o que for importante.
+
+## Vai trocar de plano?
+
+Pague o novo antes e cancele só a renovação do anterior. Veja [Trocar de plano](/ajuda/trocar-plano).
+
+## Contrato Enterprise
+
+O encerramento segue o que está no contrato. Fale com o [atendimento corporativo](/suporte/corporativo).
 
 ## Reembolso
 

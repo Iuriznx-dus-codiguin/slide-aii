@@ -1,22 +1,32 @@
 // Assistente de suporte inteligente do SlideAI.
 // Papéis: (1) guia de uso alimentado por help_articles; (2) diagnóstico via error_catalog.
+// Canal "enterprise" (Fale conosco): atendimento corporativo próprio, em enterprise.ts.
 // Fluxo de confirmação: <RESOLVED> marca awaiting_confirmation (não fecha).
 // Escala para humano quando ai_can_resolve=false, severity=critical, pagamento/segurança, ou reopen_count>=2.
 
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
+import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { sendPlatformEmail } from "../_shared/email.ts";
+import { hourBucket, raiseOpsAlert } from "../_shared/opsAlerts.ts";
 import {
-  MAX_USAGE_MULTIPLIER, PLAN_MONTHLY_CREDITS, PLAN_PRICES, REFERENCE_DECK_CREDITS, SINGLE_PURCHASE_CREDITS,
-  TYPICAL_DECK_CREDITS, cycleDiscountPct, estimatedDecks,
+  ENTERPRISE_CONTACT_PATH, PLAN_MONTHLY_CREDITS, PLAN_PRICES, REFERENCE_DECK_CREDITS, SINGLE_PURCHASE_CREDITS,
+  TYPICAL_DECK_CREDITS, cycleDiscountLabel, estimatedDecks,
 } from "../_shared/plans.ts";
+import {
+  type EnterpriseLead, LEAD_LABELS, PRICE_BY_TEAM_REPLY, enterpriseSystemPrompt, inventsPrice, leadIsReady, mergeLead,
+  parseEnterpriseReply,
+} from "./enterprise.ts";
 
 const fmtInt = (n: number) => n.toLocaleString("pt-BR");
 /** Planos para o contexto do assistente: mesmos números do app e da cobrança. */
 const PLANS_CONTEXT = [
-  `compra avulsa ${PLAN_PRICES.single} (${fmtInt(SINGLE_PURCHASE_CREDITS)} créditos permanentes, ~${estimatedDecks(SINGLE_PURCHASE_CREDITS)} apresentações)`,
-  `PRO ${PLAN_PRICES.mensal}, ${PLAN_PRICES.trimestral} ou ${PLAN_PRICES.anual} (${fmtInt(PLAN_MONTHLY_CREDITS.mensal)} créditos por mês, ~${estimatedDecks(PLAN_MONTHLY_CREDITS.mensal)} apresentações)`,
-  `MAX ${PLAN_PRICES.max_mensal}, ${PLAN_PRICES.max_trimestral} ou ${PLAN_PRICES.max_anual} (uso ilimitado dentro do uso justo de ${fmtInt(PLAN_MONTHLY_CREDITS.max_mensal)} créditos por ciclo, ${MAX_USAGE_MULTIPLIER}x o PRO)`,
+  `EDU, para estudantes e professores: ${PLAN_PRICES.edu_mensal}, ${PLAN_PRICES.edu_trimestral} ou ${PLAN_PRICES.edu_anual} (${fmtInt(PLAN_MONTHLY_CREDITS.edu_mensal)} créditos por mês, ~${estimatedDecks(PLAN_MONTHLY_CREDITS.edu_mensal)} apresentações)`,
+  `PRO, para uso frequente: ${PLAN_PRICES.mensal}, ${PLAN_PRICES.trimestral} ou ${PLAN_PRICES.anual} (${fmtInt(PLAN_MONTHLY_CREDITS.mensal)} créditos por mês, ~${estimatedDecks(PLAN_MONTHLY_CREDITS.mensal)} apresentações)`,
+  `Enterprise, para escolas, instituições e equipes: sob consulta, com volume e condições em contrato, pelo atendimento corporativo em slideai.com.br${ENTERPRISE_CONTACT_PATH}`,
+  `créditos avulsos: ${PLAN_PRICES.single} (${fmtInt(SINGLE_PURCHASE_CREDITS)} créditos permanentes, ~${estimatedDecks(SINGLE_PURCHASE_CREDITS)} apresentações, sem assinatura)`,
 ].join("; ");
+/** Regras de troca: as mesmas de apply_subscription_payment, no banco. */
+const PLAN_CHANGE_CONTEXT =
+  "Todos os planos têm os mesmos recursos; muda o volume. A cota renova todo mês e não acumula. Upgrade vale na confirmação do pagamento, com a cota completa do novo plano. Plano menor começa quando o período já pago terminar. Cada plano é uma assinatura separada: depois da troca, a renovação da anterior precisa ser cancelada. Cancelar mantém o acesso até o fim do período pago. Renovação não paga não libera nova cota";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -147,6 +157,9 @@ Deno.serve(async (req) => {
     // Estado anterior: atendimento já escalado continua com a equipe (antes a
     // próxima mensagem do cliente o devolvia para "diagnosing").
     let previousState: string | null = null;
+    // O canal é definido na abertura e não muda: vem do banco nas mensagens seguintes.
+    let enterprise = body.channel === "enterprise";
+    let lead: EnterpriseLead = {};
     if (!conversationId) {
       const { data: ticket } = await admin.rpc("generate_ticket_id");
       const { data: conv, error: convErr } = await admin
@@ -155,6 +168,7 @@ Deno.serve(async (req) => {
           user_id: user.id,
           ticket_id: ticket,
           state: "diagnosing",
+          channel: enterprise ? "enterprise" : "support",
           related_occurrence_id: relatedOccurrenceId,
           related_error_code: errorCodeHint,
           subject: message.slice(0, 80),
@@ -166,19 +180,25 @@ Deno.serve(async (req) => {
     } else {
       const { data: existingConversation, error: ownershipError } = await admin
         .from("support_conversations")
-        .select("id,user_id,state")
+        .select("id,user_id,state,channel,enterprise_lead")
         .eq("id", conversationId)
         .maybeSingle();
       if (ownershipError || !existingConversation || existingConversation.user_id !== user.id) {
         return new Response(JSON.stringify({ error: "not_found", request_id: requestId }), { status: 404, headers: respHeaders });
       }
       previousState = existingConversation.state ?? null;
+      enterprise = existingConversation.channel === "enterprise";
+      lead = mergeLead(existingConversation.enterprise_lead, {});
     }
 
     const { error: userMessageError } = await admin.from("support_messages").insert({
       conversation_id: conversationId, role: "user", content: message, code_ref: errorCodeHint,
     });
     if (userMessageError) throw userMessageError;
+
+    if (enterprise) {
+      return await enterpriseTurn({ admin, conversationId: conversationId!, user, message, lead, previousState, requestId, respHeaders });
+    }
 
     // Contexto
     const [{ data: history }, { data: catalog }, { data: recentOcc }, { data: articles }] = await Promise.all([
@@ -227,7 +247,7 @@ CONTEXTO OPERACIONAL DO PRODUTO:
 - Após gerar, o usuário é levado ao editor manual; também pode visualizar, compartilhar e exportar em PDF/PPTX.
 - O dashboard organiza apresentações, edições, links, exportações, visualizações e lixeira.
 - O perfil possui dados pessoais, assinatura, segurança e portfólio público em /u/usuario com apresentações publicadas.
-- Planos atuais: ${PLANS_CONTEXT}. O trimestral e o anual saem ${cycleDiscountPct("trimestral")}% e ${cycleDiscountPct("anual")}% mais baratos que o mensal. Assinaturas não têm bônus de ativação. Uma apresentação de 10 slides equilibrada usa ${TYPICAL_DECK_CREDITS} créditos (com falas, ${REFERENCE_DECK_CREDITS}); as estimativas de "apresentações" usam a de ${REFERENCE_DECK_CREDITS}. Pagamentos aprovados atualizam a conta automaticamente.
+- Planos atuais: ${PLANS_CONTEXT}. O trimestral e o anual saem ${cycleDiscountLabel("trimestral")} e ${cycleDiscountLabel("anual")} mais baratos que o mensal. ${PLAN_CHANGE_CONTEXT}. Uma apresentação de 10 slides equilibrada usa ${TYPICAL_DECK_CREDITS} créditos (com falas, ${REFERENCE_DECK_CREDITS}); as estimativas de "apresentações" usam a de ${REFERENCE_DECK_CREDITS}. Pagamentos aprovados atualizam a conta automaticamente.
 - Para perguntas legítimas sobre esses fluxos que não tenham artigo exato, dê uma orientação útil baseada somente neste contexto e faça no máximo uma pergunta objetiva se faltar um dado essencial.
 
 ESCOPO ESTRITO:
@@ -237,6 +257,7 @@ ESCOPO ESTRITO:
 
 REGRAS INVIOLÁVEIS:
 - NUNCA invente códigos, causas, políticas ou recursos. Se não houver artigo exato, mas a pergunta estiver coberta pelo contexto operacional, responda de forma válida e prática com base nele.
+- Pedido de proposta, plano para escola, instituição ou equipe: não invente preço; indique o atendimento corporativo em slideai.com.br${ENTERPRISE_CONTACT_PATH}.
 - Se o usuário der um código exato (ex: "PAY-003"), responda com título, causa e passos EXATOS do catálogo.
 - Se descrever um sintoma sem código, identifique a hipótese mais provável. Se houver ambiguidade real entre 2+ códigos, faça UMA pergunta objetiva antes de responder.
 - Se o código exigir escalação ([ESCALAR], severidade critical, pagamento ou segurança), diga que um humano será acionado e termine com <ESCALATE>.
@@ -254,29 +275,7 @@ ${catalogText}
 OCORRÊNCIAS RECENTES DESTE USUÁRIO:
 ${recentText}`;
 
-    // Só o prompt do sistema construído aqui pode ter papel "system".
-    // Linhas do histórico com outro papel são conteúdo de conversa e entram
-    // como user/assistant — assim nenhuma mensagem gravada consegue se
-    // apresentar ao modelo como regra de sistema (prompt injection).
-    const safeHistory = ((history ?? []) as ChatMsg[])
-      .reverse() // veio das mais recentes para as mais antigas
-      .filter((m) => m.role === "user" || m.role === "assistant")
-      .map((m) => ({ role: m.role, content: String(m.content ?? "").slice(0, 4000) }));
-
-    const messages: ChatMsg[] = [
-      { role: "system", content: systemPrompt },
-      ...safeHistory,
-    ];
-
-    const aiResp = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "Authorization": `Bearer ${LOVABLE_API_KEY}` },
-      body: JSON.stringify({
-        model: "openai/gpt-5.4-mini",
-        service_tier: "priority",
-        messages,
-      }),
-    });
+    const aiResp = await askModel(systemPrompt, history);
 
     if (!aiResp.ok) {
       const errText = await aiResp.text().catch(() => "");
@@ -365,6 +364,110 @@ ${recentText}`;
     }), { status: 500, headers: respHeaders });
   }
 });
+
+// Só o prompt do sistema construído aqui pode ter papel "system". Linhas do
+// histórico com outro papel são conteúdo de conversa e entram como
+// user/assistant: assim nenhuma mensagem gravada consegue se apresentar ao
+// modelo como regra de sistema (prompt injection).
+function askModel(systemPrompt: string, history: unknown[] | null): Promise<Response> {
+  const safeHistory = ((history ?? []) as ChatMsg[])
+    .slice().reverse() // veio das mais recentes para as mais antigas
+    .filter((m) => m.role === "user" || m.role === "assistant")
+    .map((m) => ({ role: m.role, content: String(m.content ?? "").slice(0, 4000) }));
+  return fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "Authorization": `Bearer ${LOVABLE_API_KEY}` },
+    body: JSON.stringify({
+      model: "openai/gpt-5.4-mini",
+      service_tier: "priority",
+      messages: [{ role: "system", content: systemPrompt }, ...safeHistory],
+    }),
+  });
+}
+
+/**
+ * Uma troca do atendimento corporativo: responde, guarda os dados do contato e,
+ * quando há o suficiente (ou a IA falha), entrega à equipe com o resumo.
+ */
+async function enterpriseTurn(ctx: {
+  admin: SupabaseClient; conversationId: string; user: { id: string; email?: string }; message: string;
+  lead: EnterpriseLead; previousState: string | null; requestId: string; respHeaders: Record<string, string>;
+}): Promise<Response> {
+  const { admin, conversationId, user, previousState, requestId, respHeaders } = ctx;
+  const { data: history } = await admin.from("support_messages").select("role, content")
+    .eq("conversation_id", conversationId).order("created_at", { ascending: false }).limit(30);
+
+  let lead = ctx.lead;
+  let reply = "Recebi sua mensagem e encaminhei para a nossa equipe corporativa, que responde aqui e por e-mail em até 1 dia útil. Se puder, conte o nome da instituição, quantas pessoas vão usar e para quando precisam.";
+  let handoff = true;
+  let reason = "enterprise_lead";
+  try {
+    const aiResp = await askModel(enterpriseSystemPrompt(lead), history);
+    if (!aiResp.ok) throw new Error(`ai_gateway_${aiResp.status}`);
+    const parsed = parseEnterpriseReply(String((await aiResp.json()).choices?.[0]?.message?.content ?? ""));
+    lead = mergeLead(lead, parsed.lead);
+    handoff = parsed.handoff || leadIsReady(lead);
+    if (parsed.reply) reply = parsed.reply;
+    else handoff = true;
+    if (inventsPrice(reply)) {
+      console.warn("[support-chat]", requestId, "enterprise reply with unknown price blocked");
+      reply = PRICE_BY_TEAM_REPLY;
+      handoff = true;
+    }
+  } catch (e) {
+    // IA fora do ar não pode custar um contato: a equipe assume.
+    reason = e instanceof Error ? e.message.slice(0, 60) : "ai_error";
+    console.error("[support-chat]", requestId, "enterprise AI error", reason);
+  }
+
+  const { error: replyError } = await admin.from("support_messages").insert({
+    conversation_id: conversationId, role: "assistant", content: reply,
+  });
+  if (replyError) throw replyError;
+
+  // Só a equipe responde (awaiting_user) ou encerra um pedido corporativo.
+  const answeredByTeam = ["awaiting_user", "resolved", "closed"].includes(previousState ?? "");
+  const alreadyWithTeam = previousState === "escalated" || answeredByTeam;
+  const firstHandoff = handoff && !alreadyWithTeam;
+  const state = handoff || alreadyWithTeam ? "escalated" : "diagnosing";
+  const patch: Record<string, unknown> = { state, enterprise_lead: lead, closed_at: null };
+  if (lead.organization) patch.subject = `Enterprise: ${lead.organization}`.slice(0, 80);
+  if (firstHandoff) {
+    patch.escalated_at = new Date().toISOString();
+    patch.escalation_reason = reason;
+    patch.resolved_by_ai = false;
+  }
+  const { data: conv, error: convError } = await admin.from("support_conversations").update(patch)
+    .eq("id", conversationId).select("ticket_id").maybeSingle();
+  if (convError) throw convError;
+
+  if (firstHandoff) {
+    const summary = Object.fromEntries(
+      (Object.keys(LEAD_LABELS) as (keyof EnterpriseLead)[]).filter((k) => lead[k]).map((k) => [LEAD_LABELS[k], lead[k]]),
+    );
+    await raiseOpsAlert(admin, {
+      kind: "enterprise_lead",
+      severity: "info",
+      title: `Pedido Enterprise: ${lead.organization ?? user.email ?? "novo contato"}`,
+      details: { Atendimento: conv?.ticket_id, "E-mail da conta": user.email, ...summary, "Última mensagem": ctx.message.slice(0, 500) },
+      dedupeKey: `enterprise_lead:${conversationId}`,
+    });
+    void sendPlatformEmail(admin, { to: user.email ?? "", userId: user.id, dedupeKey: `ticket_escalated:${conversationId}`, event: { type: "ticket_escalated", ticketId: conv?.ticket_id ?? "", conversationId } });
+  } else if (answeredByTeam) {
+    // O cliente respondeu à equipe: avisa de novo, no máximo uma vez por hora.
+    await raiseOpsAlert(admin, {
+      kind: "enterprise_lead",
+      severity: "info",
+      title: `Resposta no pedido Enterprise: ${lead.organization ?? user.email ?? conversationId}`,
+      details: { Atendimento: conv?.ticket_id, Mensagem: ctx.message.slice(0, 500) },
+      dedupeKey: `enterprise_reply:${conversationId}:${hourBucket()}`,
+    });
+  }
+
+  return new Response(JSON.stringify({
+    conversation_id: conversationId, reply, state, channel: "enterprise", code: null, request_id: requestId,
+  }), { headers: respHeaders });
+}
 
 async function sendAlert(reason: string, convId: string | null, codeRef: string | null, userId: string) {
   if (!SUPPORT_ALERT_WEBHOOK_URL) {

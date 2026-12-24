@@ -2,24 +2,37 @@
 slug: trocar-plano
 title: Trocar de plano (upgrade e downgrade)
 category: planos
-keywords: upgrade, downgrade, trocar plano, mudar plano, pro para max, mensal para anual
+keywords: upgrade, downgrade, trocar plano, mudar plano, edu para pro, pro para edu, mensal para anual
 ---
 ## Como trocar
 
-1. Contrate o novo plano pelo checkout (em **Criar apresentação** ou nos [preços](/#pricing)).
-2. Assim que o pagamento é confirmado, a cota passa a ser a do novo plano e o ciclo mensal recomeça.
-3. **Cancele a assinatura anterior.** Ela não é cancelada automaticamente, e sem isso você pode ser cobrado de novo na renovação dela. Veja [Cancelar a assinatura](/ajuda/cancelar-assinatura).
+1. Abra **Perfil → Assinatura → Mudar de plano** (ou **Criar apresentação**) e pague o novo plano.
+2. A plataforma faz a troca sozinha quando o pagamento é confirmado. O momento depende do sentido da mudança, como na tabela abaixo.
+3. **Cancele a renovação da assinatura anterior.** Cada plano é uma assinatura separada na Cakto: sem o cancelamento, a antiga pode ser cobrada de novo. Veja [Cancelar a assinatura](/ajuda/cancelar-assinatura).
 
-## Situações comuns
+## Quando a troca vale
 
-- **PRO → MAX (upgrade):** contrate o MAX e cancele o PRO.
-- **MAX → PRO (downgrade):** cancele o MAX; quando o período pago terminar, contrate o PRO.
-- **Mensal → anual:** contrate o anual e cancele o mensal. O anual tem o menor preço por mês.
+| Mudança | Quando começa | Créditos |
+| --- | --- | --- |
+| EDU → PRO | Na confirmação do pagamento | Cota completa do PRO na hora |
+| Mensal → trimestral ou anual, no mesmo plano | Na confirmação do pagamento | Cota completa e novo ciclo na hora |
+| PRO → EDU | Quando o período já pago terminar | A cota do PRO vale até lá; depois entra a do EDU |
+| Anual ou trimestral → ciclo menor | Quando o período já pago terminar | A cota atual vale até lá |
+
+Assim, quem muda para um plano menor não perde os dias que já pagou. A data de início aparece em **Perfil → Assinatura**.
 
 ## E os créditos que eu já tenho?
 
-As assinaturas não têm bônus de ativação, então a troca não gera créditos extras. A cota passa a ser a do novo plano, e o bônus permanente que você já tem (de compras avulsas) continua valendo.
+- **Cota mensal:** é substituída pela do novo plano. A sobra da cota anterior não é somada.
+- **Bônus permanente** (de créditos avulsos): continua valendo.
+
+No upgrade, o tempo que restava no plano anterior não é reembolsado nem descontado.
+
+## Enterprise
+
+A mudança para o Enterprise é feita pela equipe, depois da proposta. Fale com o [atendimento corporativo](/suporte/corporativo).
 
 ## Relacionados
 
 - [Planos e preços](/ajuda/planos-e-precos)
+- [Renovação, cobrança e avisos de vencimento](/ajuda/renovacao-e-cobranca)

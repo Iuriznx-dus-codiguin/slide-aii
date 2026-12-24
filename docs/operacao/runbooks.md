@@ -18,8 +18,41 @@ commit;
    select created_at, event_type, processed, error_message, user_email, cakto_id
    from payment_events order by created_at desc limit 20;
    ```
-2. `user not found by email`: a compra foi feita com outro e-mail. Confirme com o cliente e aplique manualmente (passo 3).
-3. Nenhum evento: veja `security_events` (`webhook_invalid_secret`) e confira o segredo ([abaixo](#segredo-do-webhook)). Para liberar manualmente um avulso: `select grant_bonus_credits('<USER_ID>', 500, 'single_purchase');`. Para assinatura, peça à Cakto o reenvio do webhook (preferível), para o fluxo completo rodar.
+2. `user not found by email`: a compra foi feita com outro e-mail. Peça ao cliente para criar a conta com o e-mail da compra e reenvie o evento pela Cakto, ou aplique à mão (passo 4).
+3. `plan not resolved`: a oferta não está em `CHECKOUT_URLS` (`supabase/functions/_shared/plans.ts`). Inclua o link, publique `cakto-webhook` e reenvie o evento pela Cakto.
+4. Aplicar à mão (service role). Use o id do pedido da Cakto: assim, um reenvio posterior não credita de novo.
+   ```sql
+   -- créditos avulsos
+   select apply_single_purchase('<USER_ID>', '<ID_DO_PEDIDO>', null, 'manual');
+   -- assinatura: edu_mensal, edu_trimestral, edu_anual, mensal, trimestral ou anual
+   select apply_subscription_payment('<USER_ID>', 'edu_mensal', '<ID_DO_PEDIDO>', '<ID_DA_ASSINATURA>', null, 'manual');
+   ```
+5. Nenhum evento: veja `security_events` (`webhook_invalid_secret`), confira o segredo ([abaixo](#segredo-do-webhook)) e peça o reenvio.
+
+Reenviar é seguro: eventos com erro são processados de novo, e um pedido já creditado é ignorado.
+
+O pagamento de um **plano menor** não credita na hora. Confira a troca agendada:
+
+```sql
+select plan, subscription_renews_at, scheduled_plan from profiles where id = '<USER_ID>';
+select created_at, plan, outcome, order_key from plan_payments where user_id = '<USER_ID>' order by created_at desc;
+```
+
+## Troca de plano com duas assinaturas (`subscription_overlap`)
+
+Cada plano é uma assinatura separada na Cakto. Quando alguém troca, a anterior continua cobrando até ser cancelada.
+
+1. No painel da Cakto, abra a assinatura indicada em `assinatura_a_cancelar` e cancele a renovação.
+2. O cancelamento chega ao webhook e não afeta o plano novo.
+
+## Contrato Enterprise
+
+Em **/admin/suporte → Corporativo**: os pedidos do "Fale conosco", com o resumo da conversa, e os contratos.
+
+- **Criar:** a instituição precisa ter uma conta. Informe o e-mail dela, a cota mensal e a vigência. A cota entra ao salvar.
+- **Ajustar:** a diferença de cota vale no ciclo atual. Para renovar, estenda a data antes do fim.
+- **Encerrar:** tira a cota e as apresentações do ar na hora.
+- Se a conta tinha uma assinatura, cancele-a na Cakto (a tela avisa).
 
 ## Reembolso em revisão manual
 
@@ -60,8 +93,12 @@ select created_at, recipient, status, error from email_log where event = 'ops_al
 | `webhook_invalid_secret` | A Cakto mandou um evento com segredo diferente do configurado. Pagamentos não estão sendo processados. | [Segredo do webhook](#segredo-do-webhook). Depois, peça à Cakto o reenvio dos eventos recusados. |
 | `webhook_not_configured` | `CAKTO_WEBHOOK_SECRET` não existe. | Crie o secret. |
 | `payment_user_not_found` | Pagamento, estorno ou cancelamento com e-mail que não tem conta. | [Pagamento aprovado, mas não liberado](#pagamento-aprovado-mas-não-liberado). Eventos de teste da Cakto também disparam: confira o e-mail. |
-| `payment_plan_not_resolved` | Pagamento de produto ou oferta fora do mapa de planos. | Inclua o id em `PLAN_BY_CHECKOUT_ID`/`PLAN_BY_PRODUCT_ID` (`cakto-webhook/lib.ts`) e peça o reenvio. |
-| `payment_process_error` | Erro ao aplicar um evento (inclusive falha ao conceder ou retirar créditos). O evento fica com `processed = false`, os avisos por e-mail não saem e a resposta à Cakto é 500. | Veja `payment_events.error_message` e os logs da função. Corrija a causa e aplique o evento à mão: [Pagamento aprovado, mas não liberado](#pagamento-aprovado-mas-não-liberado). Um reenvio da Cakto é ignorado como duplicado. |
+| `payment_plan_not_resolved` | Pagamento de produto ou oferta fora do mapa de planos. | Cole o link da oferta em `CHECKOUT_URLS` (`_shared/plans.ts`), publique e peça o reenvio. |
+| `payment_process_error` | Erro ao aplicar um evento (inclusive falha ao conceder ou retirar créditos). O evento fica com `processed = false`, os avisos por e-mail não saem e a resposta à Cakto é 500. | Veja `payment_events.error_message` e os logs da função. Corrija a causa e peça o reenvio à Cakto: o evento é processado de novo, sem duplicar. |
+| `subscription_overlap` | Troca de plano: a assinatura anterior continua ativa na Cakto. | [Cancele a anterior](#troca-de-plano-com-duas-assinaturas-subscription_overlap). |
+| `payment_price_mismatch` | O valor recebido não é o preço anunciado do plano. | Cupom: normal. Sem cupom, corrija o preço da oferta na Cakto. |
+| `refund_needs_review` | Reembolso que não pôde ser casado com um pedido. | [Reembolso em revisão manual](#reembolso-em-revisão-manual). |
+| `enterprise_lead` | Pedido de proposta Enterprise, ou resposta do cliente. | Responda em até 1 dia útil em /admin/suporte → Corporativo. |
 | `generation_errors` | 25% ou mais das gerações falharam na última hora (mínimo de 3). | Veja `generation_logs` (campo `reason`) e o status dos provedores de IA. |
 | `generation_refund_failed` | Uma geração falhou e o estorno não rodou. | A varredura tenta de novo em até 15 minutos. Se o alerta se repetir, veja os logs de `generate-presentation`. |
 | `generation_stale` | Gerações interrompidas foram estornadas pela varredura. | Esporádico é normal. Frequente indica tempo limite: veja a duração em `generation_logs`. |

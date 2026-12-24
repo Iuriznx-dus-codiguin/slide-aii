@@ -2,7 +2,6 @@ import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import * as app from "../lib/cakto";
 import * as fn from "../../supabase/functions/_shared/plans.ts";
-import * as webhook from "../../supabase/functions/cakto-webhook/lib.ts";
 
 const PAID = Object.keys(app.PLAN_PRICE_CENTS) as app.PaidPlan[];
 
@@ -17,10 +16,7 @@ describe("planos: app × edge functions", () => {
       expect(fn.PLAN_LABELS[p], p).toBe(app.PLAN_LABELS[p]);
     }
     expect(fn.PLAN_MONTHLY_CREDITS).toEqual(app.PLAN_MONTHLY_CREDITS);
-    expect(webhook.PLAN_MONTHLY_CREDITS).toEqual(app.PLAN_MONTHLY_CREDITS);
     expect(fn.SINGLE_PURCHASE_CREDITS).toBe(app.SINGLE_PURCHASE_CREDITS);
-    expect(webhook.SINGLE_PURCHASE_CREDITS).toBe(app.SINGLE_PURCHASE_CREDITS);
-    expect(fn.MAX_USAGE_MULTIPLIER).toBe(app.MAX_USAGE_MULTIPLIER);
     expect(fn.REFERENCE_DECK_CREDITS).toBe(app.REFERENCE_DECK_CREDITS);
   });
 
@@ -47,66 +43,84 @@ describe("planos: app × edge functions", () => {
       .filter((sql) => /FUNCTION public\.plan_monthly_credits/.test(sql))
       .pop();
     expect(latest, "nenhuma migração em drizzle/ define plan_monthly_credits").toBeTruthy();
+    const edu = latest!.match(/'edu_mensal','edu_trimestral','edu_anual'\) THEN (\d+)/)?.[1];
     const pro = latest!.match(/'mensal','trimestral','anual'\) THEN (\d+)/)?.[1];
-    const max = latest!.match(/'max_mensal','max_trimestral','max_anual'\) THEN (\d+)/)?.[1];
+    expect(Number(edu)).toBe(app.PLAN_MONTHLY_CREDITS.edu_mensal);
     expect(Number(pro)).toBe(app.PLAN_MONTHLY_CREDITS.mensal);
-    expect(Number(max)).toBe(app.PLAN_MONTHLY_CREDITS.max_mensal);
+    const link = latest!.match(/'max_mensal','max_trimestral','max_anual'\) THEN (\d+)\s+ELSE/)?.[1];
+    expect(Number(link)).toBe(app.PLAN_MONTHLY_CREDITS.max_mensal);
+    const single = latest!.match(/FUNCTION public\.single_purchase_credits\(\)[\s\S]*?SELECT (\d+)/)?.[1];
+    expect(Number(single)).toBe(app.SINGLE_PURCHASE_CREDITS);
   });
 });
 
-describe("tabela de planos (10/2026)", () => {
-  it("PRO rende 10 apresentações de referência por mês e o MAX, 5 vezes o PRO", () => {
-    expect(app.REFERENCE_DECK_CREDITS).toBe(170);
-    for (const p of ["mensal", "trimestral", "anual"]) expect(app.PLAN_MONTHLY_CREDITS[p], p).toBe(1700);
-    for (const p of ["max_mensal", "max_trimestral", "max_anual"]) expect(app.PLAN_MONTHLY_CREDITS[p], p).toBe(8500);
-    expect(app.estimatedDecks(app.PLAN_MONTHLY_CREDITS.mensal)).toBe(10);
-    expect(app.MAX_USAGE_MULTIPLIER).toBe(5);
-    expect(app.estimatedDecks(app.PLAN_MONTHLY_CREDITS.max_mensal)).toBe(50);
-    // A compra avulsa não mudou e segue divulgada como ≈ 3 apresentações.
+describe("tabela de planos", () => {
+  it("EDU tem 1.000 créditos por mês e o PRO, 2.000, em qualquer período", () => {
+    for (const cycle of app.BILLING_CYCLES) {
+      expect(app.PLAN_MONTHLY_CREDITS[app.planFor("edu", cycle)], cycle).toBe(1000);
+      expect(app.PLAN_MONTHLY_CREDITS[app.planFor("pro", cycle)], cycle).toBe(2000);
+    }
     expect(app.SINGLE_PURCHASE_CREDITS).toBe(500);
-    expect(app.estimatedDecks(app.SINGLE_PURCHASE_CREDITS)).toBe(3);
-  });
-
-  it("créditos sempre redondos (múltiplos de 100)", () => {
-    for (const [p, c] of Object.entries(app.PLAN_MONTHLY_CREDITS)) expect(c % 100, p).toBe(0);
-    expect(app.SINGLE_PURCHASE_CREDITS % 100).toBe(0);
+    expect([1000, 2000, 500].map(app.estimatedDecks)).toEqual([6, 12, 3]);
   });
 
   it("preços da tabela", () => {
     expect(app.PLAN_PRICES).toEqual({
       single: "R$ 14,90",
+      edu_mensal: "R$ 19,90/mês",
+      edu_trimestral: "R$ 49,90/trimestre",
+      edu_anual: "R$ 157,90/ano",
       mensal: "R$ 34,90/mês",
       trimestral: "R$ 88,90/trimestre",
       anual: "R$ 276,90/ano",
-      max_mensal: "R$ 147,00/mês",
-      max_trimestral: "R$ 375,00/trimestre",
-      max_anual: "R$ 1.164,00/ano",
     });
-    expect(app.monthlyEquivalent("trimestral", "trimestral")).toBe("29,63");
-    expect(app.monthlyEquivalent("anual", "anual")).toBe("23,08");
-    expect(app.monthlyEquivalent("max_trimestral", "trimestral")).toBe("125,00");
-    expect(app.monthlyEquivalent("max_anual", "anual")).toBe("97,00");
+    expect((["edu_trimestral", "edu_anual", "trimestral", "anual"] as const).map(app.monthlyEquivalent)).toEqual(["16,63", "13,16", "29,63", "23,08"]);
   });
 
-  it("desconto proporcional: PRO e MAX têm o mesmo desconto em cada ciclo", () => {
-    // O seletor de ciclo é um só para os dois planos, com um selo só.
-    expect(app.cycleDiscountPct("trimestral", "trimestral")).toBe(15);
-    expect(app.cycleDiscountPct("max_trimestral", "trimestral")).toBe(15);
-    expect(app.cycleDiscountPct("anual", "anual")).toBe(34);
-    expect(app.cycleDiscountPct("max_anual", "anual")).toBe(34);
-    expect(fn.cycleDiscountPct("trimestral")).toBe(15);
-    expect(fn.cycleDiscountPct("max_anual")).toBe(34);
+  it("descontos por período; quando EDU e PRO diferem, o selo comum diz \"até\"", () => {
+    expect(app.cycleDiscountPct("edu_trimestral")).toBe(16);
+    expect(app.cycleDiscountPct("trimestral")).toBe(15);
+    expect(app.cycleDiscountLabel("trimestral")).toBe("até 16%");
+    expect(app.cycleDiscountLabel("anual")).toBe("34%");
+    expect(app.MAX_DISCOUNT_PCT).toBe(34);
+    for (const plan of ["anual", "edu_anual"] as const) expect(app.cycleDiscountPct(plan), plan).toBe(34);
+    expect(app.cycleDiscountPct("mensal")).toBe(0);
   });
 
-  it("toda assinatura mostra desconto do preço anterior para o atual; o avulso fica intacto", () => {
-    for (const p of PAID.filter((x) => x !== "single")) {
-      const before = app.PLAN_PREVIOUS_PRICE_CENTS[p];
-      expect(before, p).toBeTruthy();
-      expect(app.PLAN_PRICE_CENTS[p], p).toBeLessThan(before!);
+  it("os checkouts do antigo MAX seguem ativos e ocultos: 8.500 créditos, com o nome Enterprise", () => {
+    expect(app.ENTERPRISE_CHECKOUT_PLANS.map((p) => app.PLAN_LABELS[p])).toEqual(["Enterprise Mensal", "Enterprise Trimestral", "Enterprise Anual"]);
+    for (const p of app.ENTERPRISE_CHECKOUT_PLANS) {
+      expect(app.PLAN_MONTHLY_CREDITS[p], p).toBe(8500);
+      expect(app.isEnterprisePlan(p) && app.isCheckoutSubscription(p) && !app.isContractPlan(p), p).toBe(true);
+      expect(app.planRank(p), p).toBe(app.planRank("enterprise"));
+      // Nada que o site lista ou vende.
+      expect(PAID, p).not.toContain(p);
+      expect(app.SUBSCRIPTION_PLANS, p).not.toContain(p);
+      expect(app.CHECKOUT_URLS, p).not.toHaveProperty(p);
     }
-    expect(app.PLAN_PREVIOUS_PRICE_CENTS.single).toBeUndefined();
-    expect(app.PLAN_PRICE_CENTS.single).toBe(1490);
-    expect(app.previousPriceDiscountPct("mensal")).toBe(30);
-    expect(app.previousPriceDiscountPct("anual")).toBe(30);
+    expect(app.isCheckoutSubscription("enterprise")).toBe(false);
+  });
+
+  it("nenhuma tela usa os links ocultos", () => {
+    const files = (readdirSync("src", { recursive: true }) as string[]).filter((f) => /\.tsx?$/.test(f) && !f.startsWith("test"));
+    for (const f of files) expect(readFileSync(`src/${f}`, "utf8"), f).not.toMatch(/ENTERPRISE_CHECKOUT_|8hk6vba|aubz6ai|57bwznr/);
+  });
+
+  it("o site não fala em MAX, e o Enterprise não tem preço nem checkout público", () => {
+    expect(Object.values(app.PLAN_LABELS).join(" ")).not.toMatch(/\bMAX\b/);
+    expect(app.PLAN_PRICES).not.toHaveProperty("enterprise");
+    expect(app.CHECKOUT_URLS).not.toHaveProperty("enterprise");
+    expect(app.ENTERPRISE_CONTACT_PATH).toBe("/suporte/corporativo");
+  });
+
+  it("plano sem link de checkout fica indisponível em vez de abrir outro", () => {
+    expect(PAID.every((p) => app.checkoutUrlFor(p))).toBe(true); // todas as vendas abertas
+    for (const plan of PAID) {
+      const url = app.CHECKOUT_URLS[plan];
+      if (url) expect(app.checkoutUrlFor(plan), plan).toMatch(/^https:\/\/pay\.cakto\.com\.br\//);
+      else expect(app.checkoutUrlFor(plan), plan).toBeNull();
+    }
+    const used = PAID.map((p) => app.CHECKOUT_URLS[p]).filter(Boolean);
+    expect(new Set(used).size).toBe(used.length);
   });
 });

@@ -1,8 +1,9 @@
-import { CreditCard, CheckCircle2, AlertCircle, ExternalLink, Crown, Zap, CalendarClock } from "lucide-react";
+import { CreditCard, CheckCircle2, AlertCircle, ExternalLink, Crown, Zap, CalendarClock, MessagesSquare } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { useEntitlement } from "@/hooks/useEntitlement";
-import { CHECKOUT_URLS, PLAN_LABELS, isSubscriptionPlan, isMaxPlan } from "@/lib/cakto";
+import { Link } from "react-router-dom";
+import { CHECKOUT_URLS, ENTERPRISE_CONTACT_PATH, PLAN_LABELS, isContractPlan, isEnterprisePlan, isSubscriptionPlan } from "@/lib/cakto";
 import { LEGAL } from "@/lib/legal";
 import { useAuth } from "@/hooks/useAuth";
 
@@ -21,6 +22,9 @@ export const AccountPanel = () => {
 
   const isDev = ent.plan === "dev";
   const isSubscription = isSubscriptionPlan(ent.plan);
+  const isEnterprise = isEnterprisePlan(ent.plan);
+  // Contrato criado pela equipe: sem cobrança automática para gerenciar.
+  const isContract = isContractPlan(ent.plan);
   const isPaid = isSubscription || ent.plan === "single";
   const renews = ent.subscription_renews_at ? new Date(ent.subscription_renews_at).toLocaleDateString("pt-BR") : null;
   const renewalDays = (() => {
@@ -33,7 +37,9 @@ export const AccountPanel = () => {
     targetDay.setHours(0, 0, 0, 0);
     return Math.ceil((targetDay.getTime() - start.getTime()) / 86_400_000);
   })();
-  const showRenewalNotice = isSubscription && ent.subscription_status === "active" && renewalDays !== null && renewalDays >= 0 && renewalDays <= 5;
+  const scheduled = ent.scheduled_plan;
+  // Contrato não renova por cobrança automática; plano na fila também muda a frase.
+  const showRenewalNotice = isSubscription && !isContract && !scheduled && ent.subscription_status === "active" && renewalDays !== null && renewalDays >= 0 && renewalDays <= 5;
   const accessUntil = ent.access_until ? new Date(ent.access_until).toLocaleDateString("pt-BR") : null;
   // Cancelamento por e-mail: o pedido já sai com o que o atendimento precisa.
   const cancelHref = `mailto:${LEGAL.supportEmail}?subject=${encodeURIComponent("Cancelar assinatura")}&body=${encodeURIComponent(
@@ -60,10 +66,12 @@ export const AccountPanel = () => {
                 {ent.plan === "single" && `${ent.credits_available.toLocaleString("pt-BR")} créditos disponíveis. Cada apresentação fica no ar por 3 meses; comprar créditos renova o prazo de todas.`}
                 {isSubscription && ent.subscription_current && (
                   <>
-                    {isMaxPlan(ent.plan)
-                      ? "Uso ilimitado dentro da Política de Uso Justo"
-                      : `${ent.credits_available.toLocaleString("pt-BR")} créditos disponíveis (${ent.credits_monthly.toLocaleString("pt-BR")} mensais + ${ent.credits_bonus.toLocaleString("pt-BR")} bônus)`}
-                    {accessUntil ? ` — acesso até ${accessUntil}, fim do período pago. Depois disso, suas apresentações saem do ar (restauráveis por 30 dias).` : renews ? ` — renova em ${renews}.` : "."}
+                    {`${ent.credits_available.toLocaleString("pt-BR")} créditos disponíveis (${ent.credits_monthly.toLocaleString("pt-BR")} mensais + ${ent.credits_bonus.toLocaleString("pt-BR")} bônus)`}
+                    {scheduled
+                      ? `, até ${renews}.`
+                      : accessUntil
+                        ? `, com acesso até ${accessUntil}, fim do período pago. Depois disso, suas apresentações saem do ar (restauráveis por 30 dias).`
+                        : renews ? (isContract ? `. Contrato vigente até ${renews}.` : `. Renova em ${renews}.`) : "."}
                   </>
                 )}
                 {isSubscription && !ent.subscription_current && (
@@ -73,6 +81,12 @@ export const AccountPanel = () => {
                 )}
                 {ent.plan === "free" && "Você ainda não possui um plano. Adquira para gerar apresentações."}
               </p>
+              {scheduled && (
+                <div className="mt-3 inline-flex items-center gap-2 rounded-xl border border-primary/25 bg-primary/10 px-3 py-2 text-xs font-medium text-primary">
+                  <CalendarClock className="h-3.5 w-3.5 shrink-0" />
+                  Troca confirmada: o {PLAN_LABELS[scheduled.plan] ?? scheduled.plan} começa em {new Date(scheduled.starts_at).toLocaleDateString("pt-BR")}.
+                </div>
+              )}
               {showRenewalNotice && (
                 <div className="mt-3 inline-flex items-center gap-2 rounded-xl border border-primary/25 bg-primary/10 px-3 py-2 text-xs font-medium text-primary">
                   <CalendarClock className="h-3.5 w-3.5" />
@@ -97,8 +111,18 @@ export const AccountPanel = () => {
                 </a>
               </Button>
             )}
-            {isSubscription && ent.subscription_current && (
+            {isEnterprise && (
+              <Button asChild variant="outline" size="sm">
+                <Link to={ENTERPRISE_CONTACT_PATH}><MessagesSquare className="h-4 w-4" /> Atendimento corporativo</Link>
+              </Button>
+            )}
+            {isSubscription && !isContract && ent.subscription_current && (
               <>
+                {!isEnterprise && (
+                  <Button asChild variant="outline" size="sm">
+                    <a href="/gerar?planos=1"><Zap className="h-4 w-4" /> Mudar de plano</a>
+                  </Button>
+                )}
                 <Button asChild variant="outline" size="sm">
                   <a href="https://app.cakto.com.br/" target="_blank" rel="noopener noreferrer">
                     <ExternalLink className="h-4 w-4" /> Gerenciar
@@ -111,7 +135,7 @@ export const AccountPanel = () => {
                 )}
               </>
             )}
-            {isSubscription && !ent.subscription_current && (
+            {isSubscription && !isEnterprise && !ent.subscription_current && (
               <Button asChild variant="hero" size="sm">
                 <a href="/gerar?planos=1"><Zap className="h-4 w-4" /> Renovar plano</a>
               </Button>

@@ -57,15 +57,37 @@ describe("decideEntitlement — espelho de can_user_generate", () => {
     expect(decideEntitlement(p, { cost: 400, now }).reason).toBe("subscription_expired");
   });
 
-  it("MAX no teto do uso justo recebe fair_use_limit, nunca system_error", () => {
-    const p = { plan: "max_mensal", subscription_status: "active", subscription_renews_at: future, credits_monthly: 0, credits_cycle_anchor: "2026-09-24" };
-    expect(decideEntitlement(p, { cost: 120, now })).toMatchObject({ allowed: false, reason: "fair_use_limit", unlimited: true });
-    expect(decideEntitlement(p, { cost: 0, now }).allowed).toBe(true);
+  it("cota do mês esgotada pede créditos; o bônus continua valendo", () => {
+    const p = { plan: "edu_mensal", subscription_status: "active", subscription_renews_at: future, credits_monthly: 0, credits_cycle_anchor: "2026-09-24" };
+    expect(decideEntitlement(p, { cost: 120, now })).toMatchObject({ allowed: false, reason: "insufficient_credits", monthly_allowance: 1000 });
+    expect(decideEntitlement({ ...p, credits_bonus: 500 }, { cost: 120, now })).toMatchObject({ allowed: true, reason: "subscription", credits_available: 500 });
   });
 
-  it("MAX cancelada no período usa o bônus", () => {
-    const p = { plan: "max_anual", subscription_status: "canceled", subscription_renews_at: "2027-01-05T00:00:00Z", credits_bonus: 500, credits_monthly: 0, credits_cycle_anchor: "2026-09-24" };
-    expect(decideEntitlement(p, { cost: 120, now })).toMatchObject({ allowed: true, reason: "subscription", unlimited: true });
+  it("Enterprise pago por link: 8.500 por mês, renovando dentro do período pago", () => {
+    const p = { plan: "max_trimestral", subscription_status: "active", subscription_renews_at: "2026-11-20T00:00:00Z", credits_monthly: 300, credits_cycle_anchor: "2026-08-20" };
+    expect(decideEntitlement(p, { cost: 8500, now: new Date("2026-09-21T12:00:00Z") })).toMatchObject({ allowed: true, credits_monthly: 8500, monthly_allowance: 8500 });
+    expect(decideEntitlement(p, { cost: 1, now: new Date("2026-11-21T12:00:00Z") })).toMatchObject({ allowed: false, subscription_current: false });
+  });
+
+  it("Enterprise: a cota é a do contrato e renova todo mês até o fim da vigência", () => {
+    const p = { plan: "enterprise", credits_monthly_quota: 12000, subscription_status: "active", subscription_renews_at: "2027-09-01T00:00:00Z", credits_monthly: 300, credits_cycle_anchor: "2026-08-20" };
+    expect(decideEntitlement(p, { cost: 500, now })).toMatchObject({ allowed: true, credits_monthly: 12000, monthly_allowance: 12000 });
+    expect(decideEntitlement({ ...p, subscription_renews_at: past }, { cost: 120, now })).toMatchObject({ allowed: false, credits_available: 0 });
+  });
+
+  it("downgrade agendado: vale o plano atual até a data; depois, o novo com a cota dele", () => {
+    const p = {
+      plan: "mensal", subscription_status: "canceled", subscription_renews_at: future, credits_monthly: 700, credits_cycle_anchor: today,
+      scheduled_plan: { plan: "edu_mensal", starts_at: future, renews_at: "2026-11-07T12:00:00Z", status: "active" },
+    };
+    expect(decideEntitlement(p, { cost: 1, now })).toMatchObject({ plan: "mensal", credits_available: 700, monthly_allowance: 2000 });
+    expect(decideEntitlement(p, { cost: 1, now: new Date("2026-10-07T12:00:01Z") }))
+      .toMatchObject({ plan: "edu_mensal", allowed: true, credits_available: 1000, monthly_allowance: 1000 });
+  });
+
+  it("no fim do período a cota não renova sem pagamento", () => {
+    const p = { plan: "mensal", subscription_status: "active", subscription_renews_at: "2026-09-28T12:00:00Z", credits_monthly: 40, credits_cycle_anchor: "2026-08-27" };
+    expect(decideEntitlement(p, { cost: 120, now })).toMatchObject({ allowed: false, credits_monthly: 40 });
   });
 
   it("sem plano: bônus libera, bônus curto pede compra, nada pede plano", () => {

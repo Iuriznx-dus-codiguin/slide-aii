@@ -1,31 +1,36 @@
 // Lógica pura do webhook da Cakto — extraída para permitir testes automatizados
 // sem depender de rede, banco ou segredos de produção.
 
-export type Plan =
-  | "single"
-  | "mensal" | "trimestral" | "anual"
-  | "max_mensal" | "max_trimestral" | "max_anual";
+import {
+  CHECKOUT_URLS, ENTERPRISE_CHECKOUT_PRICE_CENTS, ENTERPRISE_CHECKOUT_URLS, PLAN_PRICE_CENTS, type CheckoutPlan,
+} from "../_shared/plans.ts";
+
+export type Plan = CheckoutPlan;
+
+/** Ofertas que creditam: as do site e as do Enterprise pago por link (antigo MAX). */
+const ALL_CHECKOUT_URLS: Record<Plan, string> = { ...CHECKOUT_URLS, ...ENTERPRISE_CHECKOUT_URLS };
+const ALL_PRICE_CENTS: Record<Plan, number> = { ...PLAN_PRICE_CENTS, ...ENTERPRISE_CHECKOUT_PRICE_CENTS };
 
 export type EventAction = "paid" | "canceled" | "refund" | "paused" | "resumed" | "ignored";
 
-/** Mapeamento por short_id do checkout Cakto → plano interno. */
-export const PLAN_BY_CHECKOUT_ID: Record<string, Plan> = {
-  qw6rzxx_856330: "single",
-  yw7ej87_856334: "mensal",
-  dvbmjwr: "trimestral",
-  m6z7n3k_856339: "anual",
-  "8hk6vba_996784": "max_mensal",
-  aubz6ai: "max_trimestral",
-  "57bwznr_996791": "max_anual",
-};
-
-/** Fallback por product_id (raro; Cakto normalmente entrega short_id). */
-export const PLAN_BY_PRODUCT_ID: Record<string, Plan> = {
-  "856330": "single",
-  "856334": "mensal",
-  "856339": "anual",
-  "996784": "max_mensal",
-  "996791": "max_anual",
+/**
+ * Link de checkout → plano, a partir dos links de _shared/plans.ts:
+ * colar o link de um plano novo lá já faz o webhook reconhecê-lo.
+ */
+export const checkoutMaps = (urls: Record<string, string> = ALL_CHECKOUT_URLS) => {
+  const bySlug: Record<string, Plan> = {};
+  const byOffer: Record<string, Plan> = {};
+  const byProduct: Record<string, Plan> = {};
+  for (const [plan, url] of Object.entries(urls)) {
+    const slug = url.trim().match(/pay\.cakto\.com\.br\/([^/?#]+)/i)?.[1];
+    if (!slug) continue;
+    // "qw6rzxx_856330": id da oferta + id do produto (nem todo link traz o segundo).
+    const [offer, product] = slug.split("_");
+    bySlug[slug] = plan as Plan;
+    byOffer[offer] = plan as Plan;
+    if (product) byProduct[product] = plan as Plan;
+  }
+  return { bySlug, byOffer, byProduct };
 };
 
 export const dig = (obj: any, paths: string[]): any => {
@@ -145,33 +150,51 @@ export const extractEmail = (payload: any): string | undefined =>
 export const extractCaktoId = (payload: any): string | undefined =>
   dig(payload, ["data.id", "id", "data.transaction.id", "transaction_id"]) as string | undefined;
 
-/** Id da oferta Cakto (prefixo do slug do link, ex.: "qw6rzxx" de "qw6rzxx_856330"). */
-const PLAN_BY_OFFER_ID: Record<string, Plan> = Object.fromEntries(
-  Object.entries(PLAN_BY_CHECKOUT_ID).map(([slug, plan]) => [slug.split("_")[0], plan]),
-);
+/** Preço do pedido sem juros de parcelamento, como a Cakto enviou. */
+export const extractBasePrice = (payload: any): number | null => {
+  const v = Number(dig(payload, [
+    "data.baseAmount", "baseAmount", "data.offer.price", "offer.price", "data.amount", "amount",
+  ]));
+  return Number.isFinite(v) && v > 0 ? v : null;
+};
 
-export const resolvePlan = (payload: any): Plan | undefined => {
-  const checkoutSlug = dig(payload, [
-    "data.product.short_id", "data.product.slug", "data.checkout.slug",
-    "checkout.slug", "product.slug", "data.product.checkout_id",
-  ]) as string | undefined;
-  const productId = String(dig(payload, [
-    "data.product.id", "product.id", "data.offer.id", "offer.id", "data.refId", "refId",
-  ]) ?? "");
-  const offerIds = [
+/** O valor pago é o do plano? Aceita reais (34.9) ou centavos (3490). */
+export const priceMatchesPlan = (plan: Plan, price: number): boolean =>
+  Math.round(price * 100) === ALL_PRICE_CENTS[plan] || Math.round(price) === ALL_PRICE_CENTS[plan];
+
+/**
+ * Plano de um pagamento, pelo link ou oferta do checkout. O produto só serve de
+ * reserva: um mesmo produto da Cakto pode ter ofertas de planos diferentes.
+ * Quando o pedido traz uma oferta que não está em _shared/plans.ts (ex.: criada
+ * na Cakto com o link ainda não colado), o produto só vale se o valor pago for
+ * o do plano; do contrário ninguém é creditado e a equipe é avisada.
+ */
+export const resolvePlan = (payload: any, urls: Record<string, string> = ALL_CHECKOUT_URLS): Plan | undefined => {
+  const { bySlug, byOffer, byProduct } = checkoutMaps(urls);
+  const checkoutUrl = dig(payload, [
+    "data.checkoutUrl", "checkoutUrl", "data.checkout_url", "checkout_url",
+  ]);
+  const slugs = [
+    dig(payload, [
+      "data.product.short_id", "data.product.slug", "data.checkout.slug",
+      "checkout.slug", "product.slug", "data.product.checkout_id",
+    ]),
+    typeof checkoutUrl === "string" ? checkoutUrl.match(/pay\.cakto\.com\.br\/([^/?#]+)/i)?.[1] : undefined,
+  ].filter((v): v is string => typeof v === "string");
+  const offers = [
     dig(payload, ["data.offer.id", "offer.id"]),
     dig(payload, ["data.subscription.offer", "subscription.offer"]),
   ].filter((v): v is string => typeof v === "string");
-  const checkoutUrl = dig(payload, [
-    "data.checkoutUrl", "checkoutUrl", "data.checkout_url", "checkout_url",
-  ]) as string | undefined;
-  const slugFromUrl = checkoutUrl?.match(/pay\.cakto\.com\.br\/([^/?#]+)/i)?.[1];
 
-  return (checkoutSlug && PLAN_BY_CHECKOUT_ID[checkoutSlug])
-    || (slugFromUrl && (PLAN_BY_CHECKOUT_ID[slugFromUrl] || PLAN_BY_OFFER_ID[slugFromUrl.split("_")[0]]))
-    || offerIds.map((o) => PLAN_BY_OFFER_ID[o]).find(Boolean)
-    || PLAN_BY_PRODUCT_ID[productId]
-    || undefined;
+  const direct = slugs.map((s) => bySlug[s] ?? byOffer[s.split("_")[0]]).find(Boolean)
+    ?? offers.map((o) => byOffer[o] ?? byProduct[o]).find(Boolean);
+  if (direct) return direct;
+
+  const byId = byProduct[String(dig(payload, ["data.product.id", "product.id", "data.refId", "refId"]) ?? "")];
+  if (!byId) return undefined;
+  const price = extractBasePrice(payload);
+  const unknownOffer = slugs.length > 0 || offers.length > 0;
+  return !unknownOffer || (price !== null && priceMatchesPlan(byId, price)) ? byId : undefined;
 };
 
 /**
@@ -229,42 +252,6 @@ export const classifyEvent = (eventType: string, status?: string): EventAction =
   return "ignored";
 };
 
-/** Renovação (anima como "renovada" e não como nova assinatura). */
-export const isRenewalEvent = (eventType: string): boolean =>
-  /renew|recovered/.test((eventType ?? "").toLowerCase());
-
-
-/** Adiciona `months` meses preservando o dia (com clamp no fim do mês). */
-export const addMonths = (d: Date, months: number): Date => {
-  const r = new Date(d.getTime());
-  const day = r.getDate();
-  r.setMonth(r.getMonth() + months);
-  if (r.getDate() < day) r.setDate(0);
-  return r;
-};
-
-export const cyclePeriodMonths = (plan: Plan): number | null => {
-  if (plan === "mensal" || plan === "max_mensal") return 1;
-  if (plan === "trimestral" || plan === "max_trimestral") return 3;
-  if (plan === "anual" || plan === "max_anual") return 12;
-  return null;
-};
-
-// ── Créditos concedidos por plano (fonte usada pelo webhook) ──
-/** Avulso (R$14,90) credita 500 créditos permanentes (400 + 100 de vitrine). */
-export const SINGLE_PURCHASE_CREDITS = 500;
-export const SUBSCRIPTION_PLANS: readonly Plan[] = [
-  "mensal", "trimestral", "anual", "max_mensal", "max_trimestral", "max_anual",
-];
-/**
- * Cota mensal renovável (redefinida a cada ciclo). Assinaturas não têm bônus
- * de ativação desde a tabela de 10/2026: o pedido concede só a cota.
- */
-export const PLAN_MONTHLY_CREDITS: Record<string, number> = {
-  mensal: 1700, trimestral: 1700, anual: 1700,
-  max_mensal: 8500, max_trimestral: 8500, max_anual: 8500,
-};
-
 /**
  * Escapa os curingas do LIKE/ILIKE (`%`, `_` e a própria barra). Sem isso,
  * `joao_silva@x.com` também casava com `joaoXsilva@x.com` e o pagamento
@@ -276,79 +263,41 @@ export const escapeLike = (value: string): string => value.replace(/[\\%_]/g, (c
 export const extractSubscriptionId = (payload: any): string | undefined =>
   dig(payload, ["data.subscription.id", "subscription.id"]) as string | undefined;
 
-export interface RefundScope {
-  /** "single" e "subscription" estornam automaticamente; "review" só registra. */
-  kind: "single" | "subscription" | "review";
-  /** Máximo de créditos bônus a retirar (limitado ao saldo no banco). */
-  revokeBonus: number;
-  /** Zera a cota mensal da assinatura reembolsada. */
-  zeroMonthly: boolean;
-  /** Cancela a assinatura e volta o plano para "free". */
-  cancelSubscription: boolean;
-  reason: string;
-}
-
 /**
- * Decide o que um reembolso/chargeback desfaz — SÓ o que aquele pedido deu.
- *
- * Antes, qualquer reembolso zerava bônus + cota mensal e rebaixava o plano:
- * reembolsar uma compra avulsa derrubava a assinatura ativa e apagava
- * créditos de outras compras. Agora:
- *   • avulso → retira até os 500 créditos daquela compra; plano intacto;
- *   • assinatura vigente (mesmo id, ou perfil sem id registrado) → cancela
- *     e zera a cota mensal (assinaturas não concedem bônus permanente);
- *   • assinatura diferente da vigente ou plano não identificado → nada é
- *     estornado automaticamente; o evento fica marcado para revisão.
+ * Chave única do pagamento: o id do pedido ou, se o evento vier sem ele, o hash
+ * do corpo recebido. Uma reentrega idêntica cai sempre na mesma chave.
  */
-export const refundScopeFor = (input: {
-  plan: Plan | undefined;
-  payloadSubscriptionId?: string | null;
-  profileSubscriptionId?: string | null;
-}): RefundScope => {
-  const { plan } = input;
-  if (plan === "single") {
-    return { kind: "single", revokeBonus: SINGLE_PURCHASE_CREDITS, zeroMonthly: false, cancelSubscription: false, reason: "single_purchase_refund" };
-  }
-  if (plan && SUBSCRIPTION_PLANS.includes(plan)) {
-    const current = input.profileSubscriptionId ?? null;
-    const refunded = input.payloadSubscriptionId ?? null;
-    const isCurrent = !current || !refunded || current === refunded;
-    if (!isCurrent) {
-      return { kind: "review", revokeBonus: 0, zeroMonthly: false, cancelSubscription: false, reason: "refund_of_other_subscription" };
-    }
-    return {
-      kind: "subscription",
-      revokeBonus: 0,
-      zeroMonthly: true,
-      cancelSubscription: true,
-      reason: "subscription_refund",
-    };
-  }
-  return { kind: "review", revokeBonus: 0, zeroMonthly: false, cancelSubscription: false, reason: "refund_unknown_plan" };
+export const orderKeyFor = async (caktoId: string | number | undefined, rawBody: string): Promise<string> => {
+  if (caktoId !== undefined && String(caktoId).trim()) return String(caktoId).trim();
+  const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(rawBody));
+  return "hash:" + [...new Uint8Array(hash)].map((b) => b.toString(16).padStart(2, "0")).join("");
 };
 
 /**
- * Assinatura que ainda dá acesso — mesma regra de `subscription_is_current`
- * no banco (migração 0003) e de isSubscriptionCurrent no front:
- * • ativa (ou sem status, legado) com a renovação no futuro;
- * • CANCELADA, mas dentro do período já pago (os Termos garantem o acesso até
- *   o fim do período — cancelar só interrompe a renovação).
- * Uma assinatura VENCIDA (renovação passou sem pagamento) não conta: quem
- * compra créditos avulsos nessa situação passa ao plano avulso e usa o que
- * pagou. Já quem cancelou e ainda está no período pago continua assinante: a
- * compra avulsa só soma bônus, sem apagar a cota do período.
+ * Evento já registrado que precisa ser processado de novo quando a Cakto (ou a
+ * equipe) o reenvia: falhou no meio, ou não havia conta ou plano reconhecido.
+ * Repetir é seguro: as funções do banco creditam cada pedido uma vez só.
  */
-export const isActiveSubscriber = (
-  profile: { plan?: string | null; subscription_status?: string | null; subscription_renews_at?: string | null } | null | undefined,
-  now: Date = new Date(),
-): boolean => {
-  if (!profile?.plan || !(SUBSCRIPTION_PLANS as readonly string[]).includes(profile.plan)) return false;
-  const status = profile.subscription_status ?? "active";
-  const renews = profile.subscription_renews_at ? new Date(profile.subscription_renews_at).getTime() : null;
-  if (status === "canceled") return renews !== null && renews > now.getTime();
-  if (!["active", "trialing"].includes(status)) return false;
-  if (renews !== null && renews <= now.getTime()) return false;
-  return true;
+export const shouldReprocess = (row: { processed: boolean | null; error_message: string | null } | null): boolean =>
+  !!row && (!row.processed || ["user not found by email", "plan not resolved"].includes(row.error_message ?? ""));
+
+/** O que o banco fez com um pagamento de assinatura (apply_subscription_payment). */
+export type PaymentOutcome = "activated" | "renewed" | "upgraded" | "changed" | "scheduled" | "credited" | "duplicate";
+
+/** Assinatura a que o evento se refere, segundo o banco (subscription_role). */
+export type SubscriptionRole = "current" | "scheduled" | "none";
+
+/** E-mail de cada resultado; null = nada a avisar (repetição do mesmo pagamento). */
+export const paidTemplateFor = (outcome: PaymentOutcome, hadAlert: boolean): string | null => {
+  switch (outcome) {
+    case "credited": return "purchase_single";
+    case "renewed": return hadAlert ? "subscription_reactivated" : "renewal_success";
+    case "upgraded": return "subscription_upgraded";
+    case "scheduled": return "plan_change_scheduled";
+    case "activated":
+    case "changed": return "subscription_created";
+    default: return null;
+  }
 };
 
 // ───────────── Dados para os avisos por e-mail ─────────────
@@ -449,6 +398,6 @@ export const must = <T>(r: { data: T; error: { message: string } | null }, label
 };
 export const mustReturn = <T>(r: { data: T; error: { message: string } | null }, label: string): NonNullable<T> => {
   const data = must(r, label);
-  if (data === null || data === undefined) throw new Error(`${label}: perfil não encontrado`);
+  if (data === null || data === undefined) throw new Error(`${label}: resposta vazia`);
   return data as NonNullable<T>;
 };

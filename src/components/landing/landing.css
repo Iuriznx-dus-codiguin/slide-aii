@@ -341,13 +341,270 @@
   from { opacity: 0; transform: scale(0.94) translateY(8px); }
 }
 
-.landing-page .price-swap {
+/* O dígito é conteúdo gerado: o valor aparece uma vez só no texto da página. */
+.landing-page .roll-char::before {
+  content: attr(data-char);
   display: inline-block;
-  animation: landing-price 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+  animation: landing-roll 0.6s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: calc(var(--i) * 55ms);
 }
 
-@keyframes landing-price {
-  from { opacity: 0; transform: translateY(0.2em); }
+@keyframes landing-roll {
+  from { opacity: 0; transform: translateY(0.7em) rotateX(-70deg); }
+}
+
+/* Pausa única da seção: letreiro e enfeites contínuos param juntos. */
+.landing-page #pricing:has(.tapes[data-still="true"]) :is(.deck-tile, .badge-cap, .badge-star, .credit-coin, .credit-slide-face),
+.landing-page #pricing:has(.tapes[data-still="true"]) .pro-ring::before,
+.landing-page #pricing:has(.tapes[data-still="true"]) .cta-shine::after {
+  animation-play-state: paused;
+}
+
+/* Letreiros na abertura dos planos (PricingRibbons.tsx). */
+.landing-page .tapes {
+  overflow: hidden;
+  display: grid;
+  /* Sem o minmax, a coluna cresce com o texto e a faixa gira em torno de um centro fora da tela. */
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.4rem;
+  padding-block: 1.5rem;
+}
+
+.landing-page .tape {
+  width: 104%;
+  margin-inline: -2%;
+  font-weight: 800;
+  font-size: 1.0625rem;
+  letter-spacing: -0.01em;
+}
+
+.landing-page .tape-back {
+  order: 1;
+  rotate: 0.8deg;
+  padding-block: 0.65rem;
+}
+
+.landing-page .tape-front {
+  position: relative;
+  z-index: 1;
+  rotate: -1.6deg;
+  padding-block: 0.8rem;
+  box-shadow: 0 14px 34px -16px hsl(252 80% 30% / 0.45);
+}
+
+.landing-page .tape-track {
+  display: flex;
+  width: max-content;
+  animation: landing-tape 46s linear infinite;
+  animation-play-state: paused;
+}
+
+.landing-page .tape-back .tape-track {
+  animation-direction: reverse;
+  animation-duration: 60s;
+}
+
+.landing-page .tape[data-running="true"] .tape-track { animation-play-state: running; }
+
+.landing-page .tape-group {
+  display: flex;
+  flex-shrink: 0;
+  min-width: 104vw;
+  justify-content: space-around;
+  gap: 1.25rem;
+  padding-right: 1.25rem;
+}
+
+.landing-page .tape-star { animation: landing-spin 8s linear infinite; }
+.landing-page .tape:not([data-running="true"]) .tape-star { animation-play-state: paused; }
+
+@keyframes landing-tape { to { transform: translateX(-50%); } }
+@keyframes landing-spin { to { transform: rotate(360deg); } }
+
+@media (min-width: 640px) {
+  .landing-page .tapes { padding-block: 2.25rem; }
+  .landing-page .tape { font-size: 1.375rem; }
+  .landing-page .tape-group { gap: 1.75rem; padding-right: 1.75rem; }
+  .landing-page .tape-back { rotate: 0.6deg; }
+  .landing-page .tape-front { rotate: -1.2deg; }
+}
+
+/* Selos dos planos: o capelo acena e a estrela gira de tempos em tempos. */
+.landing-page .badge-cap {
+  transform-origin: 50% 80%;
+  animation: landing-cap 5s ease-in-out 1s infinite;
+}
+
+.landing-page .badge-star { animation: landing-star 6s cubic-bezier(0.22, 1, 0.36, 1) 2s infinite; }
+
+@keyframes landing-cap {
+  0%, 72%, 100% { transform: none; }
+  78% { transform: translateY(-3px) rotate(-14deg); }
+  86% { transform: translateY(-2px) rotate(12deg); }
+  93% { transform: rotate(-5deg); }
+}
+
+@keyframes landing-star {
+  0%, 75% { transform: none; }
+  100% { transform: rotate(144deg); }
+}
+
+/* Luz que corre a borda do PRO. */
+.landing-page .pro-ring {
+  position: absolute;
+  inset: -4px;
+  z-index: -1;
+  overflow: hidden;
+  border-radius: calc(1.5rem + 4px);
+  background: hsl(var(--primary) / 0.35);
+}
+
+.landing-page .pro-ring::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 150%;
+  aspect-ratio: 1;
+  min-height: 150%;
+  translate: -50% -50%;
+  background: conic-gradient(from 0deg, transparent 0 62%, hsl(42 100% 62%) 78%, hsl(0 0% 100%) 84%, transparent 88%);
+  animation: landing-spin 6s linear infinite;
+}
+
+/* Uma telinha por apresentação: a onda percorre a fila. */
+.landing-page .deck-tile {
+  animation: landing-tile 4.8s ease-in-out infinite;
+  animation-delay: calc(var(--i) * 110ms);
+}
+
+.landing-page .deck-meter-open {
+  /* A máscara corta fora da caixa: a folga deixa a onda subir. */
+  margin-top: 0.25rem;
+  padding-top: 0.375rem;
+  mask-image: linear-gradient(90deg, #000 45%, transparent);
+}
+
+@keyframes landing-tile {
+  0%, 30%, 100% { transform: none; opacity: 1; }
+  12% { transform: translateY(-4px); opacity: 0.7; }
+}
+
+/* Confete do desconto, uma vez a cada troca de período. */
+.landing-page .burst {
+  position: absolute;
+  left: 3.25rem;
+  top: 50%;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.landing-page .burst i {
+  position: absolute;
+  width: 7px;
+  height: 7px;
+  border-radius: 2px;
+  opacity: 0;
+  background: hsl(42 100% 62%);
+  rotate: calc(var(--i) * 36deg);
+  animation: landing-burst 0.9s cubic-bezier(0.16, 1, 0.3, 1) 0.15s;
+}
+
+.landing-page .burst i:nth-child(3n) { background: hsl(var(--primary)); }
+.landing-page .burst i:nth-child(3n + 1) { background: hsl(0 0% 100%); }
+
+@keyframes landing-burst {
+  0% { opacity: 1; transform: translateY(0) scale(0.4); }
+  60% { opacity: 1; }
+  100% { opacity: 0; transform: translateY(-4.75rem) scale(1) rotate(160deg); }
+}
+
+/* Bilhete dos créditos avulsos (SingleCreditsOffer.tsx): picote entre as partes. */
+.landing-page .ticket-stub {
+  position: relative;
+  border-top: 3px dashed hsl(var(--secondary));
+}
+
+.landing-page .ticket-stub::before,
+.landing-page .ticket-stub::after {
+  content: "";
+  position: absolute;
+  top: -1.0625rem;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 50%;
+  background: hsl(var(--secondary));
+}
+
+.landing-page .ticket-stub::before { left: -1rem; }
+.landing-page .ticket-stub::after { right: -1rem; }
+
+@media (min-width: 1024px) {
+  .landing-page .ticket-stub { border-top: 0; border-left: 3px dashed hsl(var(--secondary)); }
+  .landing-page .ticket-stub::before,
+  .landing-page .ticket-stub::after { left: -1.0625rem; right: auto; top: -1rem; }
+  .landing-page .ticket-stub::after { top: auto; bottom: -1rem; }
+}
+
+.landing-page .credit-scene { perspective: 700px; }
+
+.landing-page .credit-slide {
+  position: absolute;
+  left: calc(4.25rem + var(--i) * 1.75rem);
+  top: calc(50% - 3.1rem + var(--i) * 0.65rem);
+}
+
+.landing-page .credit-slide-face {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  width: 6.75rem;
+  height: 4.25rem;
+  padding: 0.625rem;
+  border: 1px solid hsl(var(--border));
+  border-radius: 0.625rem;
+  background: hsl(var(--card));
+  box-shadow: 0 10px 22px -12px hsl(252 80% 30% / 0.4);
+  rotate: calc((var(--i) - 1) * 5deg);
+  animation: landing-bob 4.5s ease-in-out infinite;
+  animation-delay: calc(var(--i) * 320ms);
+}
+
+@keyframes landing-bob {
+  50% { transform: translateY(-9px); }
+}
+
+.landing-page .credit-coin {
+  position: absolute;
+  left: 0;
+  top: calc(50% - 2.5rem);
+  width: 5rem;
+  height: 5rem;
+  transform-style: preserve-3d;
+  animation: landing-coin 7s cubic-bezier(0.65, 0, 0.35, 1) infinite;
+}
+
+.landing-page .credit-coin-face {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  border: 5px solid hsl(38 95% 48%);
+  border-radius: 50%;
+  background: hsl(42 100% 62%);
+  color: hsl(var(--foreground));
+  font-weight: 800;
+  font-size: 1.375rem;
+  letter-spacing: -0.03em;
+  backface-visibility: hidden;
+}
+
+.landing-page .credit-coin-back { transform: rotateY(180deg); }
+
+@keyframes landing-coin {
+  0%, 40% { transform: rotateY(0); }
+  55%, 85% { transform: rotateY(180deg); }
+  100% { transform: rotateY(360deg); }
 }
 
 /* FAQ: as respostas ficam sempre no HTML (forceMount), então fechar é papel do
@@ -375,6 +632,13 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  /* Letreiro parado: tudo legível de uma vez, sem cópia nem faixa de fundo. */
+  .landing-page .tape-track,
+  .landing-page .tape-group { width: auto; min-width: 0; flex-wrap: wrap; justify-content: center; flex-shrink: 1; }
+  .landing-page .tape-group[aria-hidden="true"],
+  .landing-page .tape-back { display: none; }
+  .landing-page .tape-front { rotate: none; padding-inline: 4%; font-size: 1rem; }
+
   html:has(.landing-page) {
     scroll-behavior: auto;
   }

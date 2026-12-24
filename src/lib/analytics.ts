@@ -22,7 +22,7 @@ const MASKED_ROUTES: [RegExp, string][] = [
   [/^\/slides\/[^/]+/, "/slides/:slug"],
   [/^\/editor\/[^/]+/, "/editor/:slug"],
   [/^\/u\/[^/]+/, "/u/:username"],
-  [/^\/suporte\/[^/]+/, "/suporte/:id"],
+  [/^\/suporte\/(?!corporativo$)[^/]+/, "/suporte/:id"],
 ];
 
 /** Endereço e título que podem ir para o Google Analytics/Ads. */
