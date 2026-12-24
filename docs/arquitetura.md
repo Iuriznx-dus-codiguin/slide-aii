@@ -36,7 +36,7 @@ Navegador (React + Vite)
 
 1. O `PaymentGate` mostra os planos e o **resumo do contrato** (`ContractSummary`) e abre o checkout da Cakto.
 2. A Cakto chama `cakto-webhook` com o segredo compartilhado. O evento é registrado em `payment_events`, com idempotência por evento + pedido.
-3. Compra aprovada: avulso credita bônus permanente; assinatura ativa o plano e define a cota mensal (sem bônus de ativação). Reembolso: estorno só do que o pedido concedeu (`revoke_order_credits`). Cancelamento: `subscription_status = canceled`, com o acesso mantido até `subscription_renews_at`.
+3. O webhook identifica conta, plano e pedido; o efeito é decidido no banco, com o perfil travado: `apply_subscription_payment` (contratação, renovação, upgrade na hora, downgrade no fim do período), `apply_single_purchase`, `apply_subscription_cancel`, `apply_subscription_pause` e `apply_order_refund`. Cada pedido credita uma vez (`plan_payments`).
 4. O front recebe a mudança via Realtime e libera a geração.
 
 Regras completas: [creditos-e-pagamentos.md](creditos-e-pagamentos.md).
@@ -70,13 +70,15 @@ Regras completas: [creditos-e-pagamentos.md](creditos-e-pagamentos.md).
 | `ops_alerts` | Alertas operacionais enviados à equipe | Servidor; leitura da equipe |
 | `email_log` | E-mails enviados (um por evento, pela chave única) | Somente servidor |
 | `billing_profiles`, `pending_charges` | Forma de pagamento, próxima cobrança, alerta de cobrança; Pix/boleto em aberto (para os avisos) | Somente servidor |
+| `plan_payments` | Um registro por pedido pago e o que ele concedeu (trava de duplicidade) | Servidor; leitura da equipe |
+| `enterprise_contracts` | Contratos Enterprise: conta, cota mensal e vigência | Somente servidor (telas da equipe por RPC) |
 | `email_schedule`, `email_preferences` | Fila de avisos agendados; descadastro do relacionamento (token) | Servidor; preferências por RPC |
 
 ### Funções SQL de negócio
 
 | Função | Papel |
 | --- | --- |
-| `can_user_generate(_uid, _credits_cost)` | Decide o acesso (dev, assinatura vigente, avulso, bônus, uso justo). Clientes só consultam a própria conta |
+| `can_user_generate(_uid, _credits_cost)` | Decide o acesso (dev, assinatura ou contrato vigente, avulso, bônus). Clientes só consultam a própria conta |
 | `subscription_is_current(plan, status, renews_at)` | Assinatura ativa ou cancelada dentro do período pago |
 | `consume_credits`, `ensure_monthly_credits` | Débito (cota mensal primeiro) e renovação da cota por ciclo |
 | `charge_generation` | Débito de uma geração + registro da tentativa, na mesma transação |
@@ -86,7 +88,9 @@ Regras completas: [creditos-e-pagamentos.md](creditos-e-pagamentos.md).
 | `reserve_ai_edit` / `release_ai_edit` | Cota do chat de edição reservada antes da IA, numa instrução que confere o teto; devolvida em falha |
 | `reserve_speech_regen` / `release_speech_regen` | Mesma regra para a regeneração de falas (5 por apresentação) |
 | `release_presentation_asset` | Devolve uma imagem da cota da apresentação quando a geração não entrega |
-| `set_monthly_credits`, `grant_bonus_credits`, `revoke_order_credits` | Operações do webhook de pagamento (`grant_bonus_credits_once` ficou do bônus de ativação, sem uso desde 10/2026) |
+| `apply_subscription_payment`, `apply_single_purchase`, `apply_subscription_cancel`, `apply_subscription_pause`, `apply_order_refund` | Efeito de cada evento de pagamento, uma vez por pedido (só o servidor) |
+| `admin_save_enterprise_contract`, `admin_end_enterprise_contract`, `admin_list_enterprise_contracts` | Contratos Enterprise (só a equipe) |
+| `grant_bonus_credits`, `revoke_order_credits` | Acertos manuais da equipe |
 | `add_ai_edit_usage` | Contador do assistente de edição (servidor) |
 | `accept_legal_terms`, `record_access`, `purge_expired_data` | Conformidade legal |
 | `get_shared_presentation(_slug)` | Deck publicado (ou privado do próprio dono) para o visualizador, sem `user_id` |

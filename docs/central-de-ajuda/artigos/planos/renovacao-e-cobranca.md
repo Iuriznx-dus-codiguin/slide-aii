@@ -6,7 +6,9 @@ keywords: renovação, cobrança, vencimento, aviso, cartão recusado, renova au
 ---
 ## Como funciona a renovação
 
-As assinaturas renovam **automaticamente** ao fim de cada período (mês, trimestre ou ano), pelo mesmo meio de pagamento, até você cancelar. Na renovação, a cota mensal volta ao valor do plano.
+As assinaturas renovam **automaticamente** ao fim de cada período (mês, trimestre ou ano), pelo mesmo meio de pagamento, até você cancelar. Na renovação, a cota mensal volta ao valor completo do plano: 1.000 créditos no EDU e 2.000 no PRO.
+
+Nos planos trimestral e anual, a cobrança é uma por período, mas a cota renova **todo mês**. O contrato Enterprise não renova por cobrança automática: vale até a data combinada.
 
 ## Avisos
 
@@ -18,9 +20,10 @@ Reajustes são avisados com pelo menos 30 dias de antecedência e só valem a pa
 
 ## Se a cobrança falhar
 
-- O acesso à cota do plano continua até o fim do período já pago.
-- Depois disso, as gerações ficam pausadas, mas **seu bônus e suas apresentações continuam na conta**.
-- Para voltar, contrate o plano de novo. A liberação é automática quando o pagamento é confirmado.
+- A cota que você já tem vale até o fim do período pago. **Uma nova cota só entra com o pagamento confirmado.**
+- As apresentações saem do ar na primeira recusa, até a regularização, e podem ser restauradas por 30 dias.
+- Seu bônus permanente continua na conta.
+- Para resolver, atualize o pagamento na Cakto ou contrate o plano de novo. A liberação é automática quando o pagamento é confirmado.
 
 ## Cobrança não reconhecida
 

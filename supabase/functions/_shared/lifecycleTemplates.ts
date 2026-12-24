@@ -7,9 +7,9 @@
 // scripts/email-preview.ts. O envio e a reavaliação ficam em lifecycle.ts.
 import { type Block, type EmailContent, type EmailKind, SITE_URL } from "./emailTemplates.ts";
 import {
-  CHECKOUT_URLS, cycleDiscountPct, estimatedDecks, isMaxPlan, isSubscriptionPlan, MAX_USAGE_MULTIPLIER, maxPlanFor,
-  type PaidPlan, PLAN_LABELS, PLAN_MONTHLY_CREDITS, PLAN_PRICES, REFERENCE_DECK_CREDITS, SINGLE_PURCHASE_CREDITS,
-  TYPICAL_DECK_CREDITS,
+  CHECKOUT_URLS, checkoutUrlFor, cycleDiscountPct, cycleOf, ENTERPRISE_CONTACT_PATH, ENTERPRISE_PRICE_LABEL,
+  estimatedDecks, isEduPlan, isEnterprisePlan, isSubscriptionPlan, type PaidPlan, PLAN_LABELS, PLAN_MONTHLY_CREDITS,
+  PLAN_PRICES, planFor, REFERENCE_DECK_CREDITS, SINGLE_PURCHASE_CREDITS, TYPICAL_DECK_CREDITS,
 } from "./plans.ts";
 import { HOSTING_GRACE_DAYS, SINGLE_HOSTING_MONTHS } from "./hosting.ts";
 
@@ -95,7 +95,7 @@ export interface LifecycleContext {
 
 export type LifecycleTemplate =
   | "welcome" | "nurture"
-  | "purchase_single" | "subscription_created" | "subscription_upgraded"
+  | "purchase_single" | "subscription_created" | "subscription_upgraded" | "plan_change_scheduled"
   | "renewal_reminder" | "renewal_success" | "renewal_refused"
   | "subscription_late" | "subscription_late_followup" | "subscription_reactivated"
   | "subscription_paused" | "subscription_canceled"
@@ -249,13 +249,19 @@ const withUtm = (url: string, campaign: string): string => {
 const links = (campaign: string) => ({
   generate: (tema?: string) => withUtm(`${SITE_URL}/gerar${tema ? `?tema=${encodeURIComponent(tema)}` : ""}`, campaign),
   plans: () => withUtm(`${SITE_URL}/gerar?planos=1`, campaign),
-  checkout: (plan: PaidPlan) => withUtm(CHECKOUT_URLS[plan], campaign),
+  /** Checkout do plano; enquanto a oferta não existir na Cakto, a página de planos. */
+  checkout: (plan: PaidPlan) => withUtm(checkoutUrlFor(plan) ?? `${SITE_URL}/gerar?planos=1`, campaign),
+  enterprise: () => withUtm(`${SITE_URL}${ENTERPRISE_CONTACT_PATH}`, campaign),
   subscription: () => withUtm(`${SITE_URL}/perfil?tab=assinatura`, campaign),
   credits: () => withUtm(`${SITE_URL}/perfil?tab=creditos`, campaign),
   dashboard: () => withUtm(`${SITE_URL}/dashboard`, campaign),
   templates: () => withUtm(`${SITE_URL}/templates`, campaign),
   help: (slug: string) => `${SITE_URL}/ajuda/${slug}`,
 });
+
+/** Reativar o mesmo plano. O Enterprise se resolve com o atendimento corporativo. */
+const reactivateUrl = (p: string | null | undefined, l: ReturnType<typeof links>): string =>
+  isEnterprisePlan(p) ? l.enterprise() : l.checkout(paidPlan(p));
 
 const paidPlan = (p?: string | null): PaidPlan =>
   (p && p in CHECKOUT_URLS ? p : "mensal") as PaidPlan;
@@ -276,9 +282,10 @@ const compareBlock: Block = {
   compare: {
     head: ["Opção", "Preço", "Rende"],
     rows: [
-      ["Avulso", PLAN_PRICES.single, `${fmtInt(SINGLE_PURCHASE_CREDITS)} créditos · ~${estimatedDecks(SINGLE_PURCHASE_CREDITS)} apresentações`],
+      ["EDU", PLAN_PRICES.edu_mensal, `${fmtInt(PLAN_MONTHLY_CREDITS.edu_mensal)} créditos/mês · ~${estimatedDecks(PLAN_MONTHLY_CREDITS.edu_mensal)} por mês`],
       ["PRO", PLAN_PRICES.mensal, `${fmtInt(PLAN_MONTHLY_CREDITS.mensal)} créditos/mês · ~${estimatedDecks(PLAN_MONTHLY_CREDITS.mensal)} por mês`],
-      ["MAX", PLAN_PRICES.max_mensal, `até ${fmtInt(PLAN_MONTHLY_CREDITS.max_mensal)} créditos/mês (uso justo, ${MAX_USAGE_MULTIPLIER}x o PRO)`],
+      ["Enterprise", ENTERPRISE_PRICE_LABEL, "volume sob medida para escolas e equipes"],
+      ["Créditos avulsos", PLAN_PRICES.single, `${fmtInt(SINGLE_PURCHASE_CREDITS)} créditos · ~${estimatedDecks(SINGLE_PURCHASE_CREDITS)} apresentações`],
     ],
     highlight: 1,
   },
@@ -288,14 +295,12 @@ const planCard = (ctx: LifecycleContext, extra: [string, string][] = []): Block 
   const due = ctx.autoRenew && ctx.nextPaymentDate ? ctx.nextPaymentDate : ctx.renewsAt;
   const rows: [string, string][] = [["Plano", planLabel(ctx.plan)]];
   if (planPrice(ctx.plan)) rows.push(["Valor", planPrice(ctx.plan)]);
-  if (isSubscriptionPlan(ctx.plan)) {
-    rows.push(["Créditos", isMaxPlan(ctx.plan)
-      ? `até ${fmtInt(PLAN_MONTHLY_CREDITS[ctx.plan!])} por mês (uso justo)`
-      : `${fmtInt(PLAN_MONTHLY_CREDITS[ctx.plan!] ?? 0)} por mês`]);
-  }
+  // A cota do Enterprise é a do contrato, não a de uma tabela.
+  const quota = PLAN_MONTHLY_CREDITS[ctx.plan ?? ""];
+  if (quota) rows.push(["Créditos", `${fmtInt(quota)} por mês`]);
   if (due) rows.push([ctx.subscriptionStatus === "canceled" ? "Acesso até" : "Próxima renovação", fmtDateLong(due)]);
   if (ctx.paymentMethod) rows.push(["Pagamento", paymentLabel(ctx)]);
-  if (isSubscriptionPlan(ctx.plan) && ctx.subscriptionStatus !== "canceled") {
+  if (quota && ctx.subscriptionStatus !== "canceled") {
     rows.push(["Renovação", ctx.autoRenew ? "Automática" : "Manual (avisamos antes)"]);
   }
   return { title: "Seu plano", card: [...rows, ...extra] };
@@ -303,7 +308,12 @@ const planCard = (ctx: LifecycleContext, extra: [string, string][] = []): Block 
 
 /** Link para pagar a renovação manual: cobrança pendente → checkout do plano. */
 const renewUrl = (ctx: LifecycleContext, l: ReturnType<typeof links>, data: Record<string, unknown>): string =>
-  ctx.pending?.url ?? (typeof data.checkoutUrl === "string" ? data.checkoutUrl : null) ?? l.checkout(paidPlan(ctx.plan));
+  ctx.pending?.url ?? (typeof data.checkoutUrl === "string" ? data.checkoutUrl : null) ?? reactivateUrl(ctx.plan, l);
+
+/** Cada plano é uma assinatura separada na Cakto: a anterior não para sozinha. */
+const previousSubscriptionNote: Block = {
+  note: "O novo plano é uma assinatura nova. Se você ainda não cancelou a renovação do plano anterior, responda este e-mail que a gente cancela para você.",
+};
 
 const daysPhrase = (d: number) => (d <= 0 ? "hoje" : d === 1 ? "amanhã" : `em ${d} dias`);
 
@@ -388,7 +398,7 @@ const B: Record<LifecycleTemplate, Builder> = {
           blocks: [
             { p: `Fiz as contas para você: uma apresentação de 10 slides usa **${TYPICAL_DECK_CREDITS} créditos** (com falas do apresentador, ${REFERENCE_DECK_CREDITS}). As estimativas abaixo contam apresentações com falas.` },
             compareBlock,
-            { p: `No PRO, o trimestral sai **${cycleDiscountPct("trimestral")}%** e o anual **${cycleDiscountPct("anual")}%** mais barato que o mensal. Para quem cria toda semana, é o que mais compensa.` },
+            { p: `No EDU e no PRO, o trimestral sai **${cycleDiscountPct("trimestral")}%** e o anual **${cycleDiscountPct("anual")}%** mais barato que o mensal. Para quem cria toda semana, é o que mais compensa.` },
             { guarantee: true },
           ],
           cta: { label: "Comparar e escolher", url: l.plans() },
@@ -446,7 +456,7 @@ const B: Record<LifecycleTemplate, Builder> = {
             },
             { p: "Ficou alguma dúvida? Responda este e-mail que eu mesma respondo." },
           ],
-          cta: { label: `Assinar o PRO (${PLAN_PRICES.mensal})`, url: l.checkout("mensal") },
+          cta: { label: "Escolher meu plano", url: l.plans() },
           secondary: { label: `Ou começar pelo avulso (${PLAN_PRICES.single})`, url: l.checkout("single") },
         };
       default: {
@@ -515,17 +525,45 @@ const B: Record<LifecycleTemplate, Builder> = {
     const l = links("subscription_upgraded");
     return {
       subject: `Agora você é ${planLabel(ctx.plan)} ⚡`,
-      preheader: "Upgrade feito: mais créditos para criar sem parar.",
+      preheader: "Upgrade feito: a cota do novo plano já está liberada.",
       greeting: greeting(ctx),
       title: "Upgrade feito!",
       tone: "success",
       blocks: [
+        { stat: `${fmtInt(ctx.balance)} créditos`, label: "disponíveis agora" },
         planCard(ctx),
-        { p: isMaxPlan(ctx.plan)
-          ? "No MAX você gera sem contar créditos, dentro do uso justo. Ideal para quem cria toda semana."
-          : "Sua cota mensal foi atualizada para o novo plano." },
+        { p: "O novo plano começou hoje, com a cota do mês completa. Ela substitui a do plano anterior; os créditos avulsos continuam guardados." },
+        previousSubscriptionNote,
       ],
       cta: { label: "Criar apresentação", url: l.generate() },
+      signoff: TEAM_SIGNOFF,
+      reason: "Você recebeu este e-mail porque mudou de plano no SlideAI.",
+    };
+  },
+
+  plan_change_scheduled: (ctx, data) => {
+    const l = links("plan_change_scheduled");
+    const next = typeof data.plan === "string" ? data.plan : null;
+    const starts = typeof data.startsAt === "string" ? data.startsAt : ctx.renewsAt;
+    const when = starts ? `em **${fmtDateLong(starts)}**` : "quando o período atual terminar";
+    return {
+      subject: `Troca para o ${planLabel(next)} confirmada`,
+      preheader: `O novo plano começa ${starts ? `em ${fmtDate(starts)}` : "no fim do período atual"}. Até lá, nada muda.`,
+      greeting: greeting(ctx),
+      title: "Sua troca de plano está agendada",
+      tone: "success",
+      blocks: [
+        { p: `Pagamento confirmado. Seu **${planLabel(ctx.plan)}** segue valendo até o fim do período que você já pagou, e o **${planLabel(next)}** começa ${when}.` },
+        {
+          list: [
+            "**Nenhum dia pago se perde:** o período do novo plano só começa a contar nessa data.",
+            `**A cota do novo plano**${next && PLAN_MONTHLY_CREDITS[next] ? ` (${fmtInt(PLAN_MONTHLY_CREDITS[next])} créditos por mês)` : ""} entra no primeiro dia dele.`,
+            "**Suas apresentações continuam no ar** durante a troca.",
+          ],
+        },
+        previousSubscriptionNote,
+      ],
+      cta: { label: "Ver meu plano", url: l.subscription() },
       signoff: TEAM_SIGNOFF,
       reason: "Você recebeu este e-mail porque mudou de plano no SlideAI.",
     };
@@ -551,7 +589,7 @@ const B: Record<LifecycleTemplate, Builder> = {
           { p: "Mudou de ideia? Reativar leva um minuto e você não perde o ritmo." },
           sameEmailNote(ctx),
         ],
-        cta: { label: "Reativar meu plano", url: l.checkout(paidPlan(ctx.plan)) },
+        cta: { label: "Reativar meu plano", url: reactivateUrl(ctx.plan, l) },
         signoff: TEAM_SIGNOFF,
         reason: "Você recebeu este e-mail porque tem um plano no SlideAI.",
       };
@@ -596,7 +634,7 @@ const B: Record<LifecycleTemplate, Builder> = {
     const l = links("renewal_success");
     const credits = PLAN_MONTHLY_CREDITS[ctx.plan ?? ""] ?? 0;
     return {
-      subject: `Renovado! ${isMaxPlan(ctx.plan) ? "Seu MAX segue ativo" : `Seus ${fmtInt(credits)} créditos do mês chegaram`}`,
+      subject: `Renovado! Seus ${fmtInt(credits)} créditos do mês chegaram`,
       preheader: "Plano renovado com sucesso. Bora para o próximo projeto?",
       greeting: greeting(ctx),
       title: "Plano renovado",
@@ -729,7 +767,7 @@ const B: Record<LifecycleTemplate, Builder> = {
         { p: "Mudou de ideia? Dá para reativar a qualquer momento." },
         { note: "Não foi você quem cancelou? Responda este e-mail agora." },
       ],
-      cta: { label: "Reativar plano", url: l.checkout(paidPlan(ctx.plan)) },
+      cta: { label: "Reativar plano", url: reactivateUrl(ctx.plan, l) },
       signoff: TEAM_SIGNOFF,
       reason: "Você recebeu este e-mail porque cancelou uma assinatura no SlideAI.",
     };
@@ -888,7 +926,7 @@ const B: Record<LifecycleTemplate, Builder> = {
           ideasBlock(ctx, l, "Para recomeçar"),
           sameEmailNote(ctx),
         ],
-        cta: { label: "Voltar com desconto", url: l.checkout(paidPlan(prev)) },
+        cta: { label: "Voltar com desconto", url: reactivateUrl(prev, l) },
         secondary: { label: "Ver outros planos", url: l.plans() },
       };
     }
@@ -901,7 +939,7 @@ const B: Record<LifecycleTemplate, Builder> = {
         { p: `Seu ${planLabel(prev)} terminou há uma semana e suas apresentações saíram do ar. Reativando o plano dentro de ${HOSTING_GRACE_DAYS} dias do fim, tudo volta como estava, e o seu bônus continua guardado.` },
         ideasBlock(ctx, l, "Algumas ideias para a próxima"),
       ],
-      cta: { label: "Reativar meu plano", url: l.checkout(paidPlan(prev)) },
+      cta: { label: "Reativar meu plano", url: reactivateUrl(prev, l) },
       secondary: { label: "Ver planos", url: l.plans() },
     };
   },
@@ -934,29 +972,42 @@ const B: Record<LifecycleTemplate, Builder> = {
 
   credits_low: (ctx) => {
     const l = links("credits_low");
-    const subscriber = isSubscriptionPlan(ctx.plan) && ctx.subscriptionStatus !== "canceled";
-    const due = (ctx.autoRenew && ctx.nextPaymentDate) || ctx.renewsAt;
-    return {
+    const meter: Block = { meter: ctx.balance, max: TYPICAL_DECK_CREDITS, label: `Restam ${fmtInt(ctx.balance)} créditos · uma apresentação de 10 slides usa ${TYPICAL_DECK_CREDITS}` };
+    const base = {
       subject: "Seus créditos estão acabando",
       preheader: `Restam ${fmtInt(ctx.balance)} créditos na sua conta.`,
       greeting: greeting(ctx),
       title: "Seus créditos estão acabando",
-      tone: "warning",
+      tone: "warning" as const,
+      signoff: TEAM_SIGNOFF,
+      reason: "Você recebeu este e-mail porque seu saldo de créditos no SlideAI está baixo.",
+    };
+    if (isEnterprisePlan(ctx.plan)) {
+      return {
+        ...base,
+        blocks: [meter, { p: "A cota do seu contrato renova no próximo ciclo mensal. Se a equipe precisa de mais volume, fale com o atendimento corporativo para ajustar o contrato." }],
+        cta: { label: "Falar com o atendimento corporativo", url: l.enterprise() },
+      };
+    }
+    const subscriber = isSubscriptionPlan(ctx.plan) && ctx.subscriptionStatus !== "canceled";
+    // No trimestral e no anual a cota renova antes da próxima cobrança.
+    const due = cycleOf(ctx.plan) === "mensal" ? (ctx.autoRenew && ctx.nextPaymentDate) || ctx.renewsAt : null;
+    const upgradeTo = subscriber && isEduPlan(ctx.plan) ? planFor("pro", cycleOf(ctx.plan)) : null;
+    return {
+      ...base,
       blocks: [
-        { meter: ctx.balance, max: TYPICAL_DECK_CREDITS, label: `Restam ${fmtInt(ctx.balance)} créditos · uma apresentação de 10 slides usa ${TYPICAL_DECK_CREDITS}` },
+        meter,
         subscriber
-          ? { p: `Sua cota renova${due ? ` em **${fmtDateLong(due)}**` : " no próximo ciclo"}. Precisa de mais antes disso? Dá para comprar créditos avulsos ou passar para o MAX.` }
-          : { p: `Para não parar no meio de ${voice(ctx).next}, garanta mais créditos. No PRO são ${fmtInt(PLAN_MONTHLY_CREDITS.mensal)} por mês, cerca de ${estimatedDecks(PLAN_MONTHLY_CREDITS.mensal)} apresentações com falas.` },
+          ? { p: `Sua cota renova${due ? ` em **${fmtDateLong(due)}**` : " no próximo ciclo mensal"}. Precisa de mais antes disso? Dá para comprar créditos avulsos${upgradeTo ? ` ou passar para o PRO, com ${fmtInt(PLAN_MONTHLY_CREDITS.mensal)} créditos por mês` : ", que não expiram"}.` }
+          : { p: `Para não parar no meio de ${voice(ctx).next}, garanta mais créditos. São ${fmtInt(PLAN_MONTHLY_CREDITS.edu_mensal)} por mês no EDU e ${fmtInt(PLAN_MONTHLY_CREDITS.mensal)} no PRO, cerca de ${estimatedDecks(PLAN_MONTHLY_CREDITS.edu_mensal)} e ${estimatedDecks(PLAN_MONTHLY_CREDITS.mensal)} apresentações com falas.` },
         sameEmailNote(ctx),
       ],
       cta: subscriber
         ? { label: `Comprar ${fmtInt(SINGLE_PURCHASE_CREDITS)} créditos (${PLAN_PRICES.single})`, url: l.checkout("single") }
-        : { label: `Assinar o PRO (${PLAN_PRICES.mensal})`, url: l.checkout("mensal") },
+        : { label: "Ver planos", url: l.plans() },
       secondary: subscriber
-        ? { label: "Conhecer o MAX", url: l.checkout(maxPlanFor(ctx.plan)) }
+        ? (upgradeTo ? { label: "Passar para o PRO", url: l.checkout(upgradeTo) } : undefined)
         : { label: `Ou mais um avulso (${PLAN_PRICES.single})`, url: l.checkout("single") },
-      signoff: TEAM_SIGNOFF,
-      reason: "Você recebeu este e-mail porque seu saldo de créditos no SlideAI está baixo.",
     };
   },
 
@@ -1008,7 +1059,7 @@ const B: Record<LifecycleTemplate, Builder> = {
         sameEmailNote(ctx),
       ],
       cta: subscriber
-        ? { label: "Reativar meu plano", url: l.checkout(paidPlan(ctx.plan)) }
+        ? { label: "Reativar meu plano", url: reactivateUrl(ctx.plan, l) }
         : { label: `Comprar créditos (${PLAN_PRICES.single})`, url: l.checkout("single") },
       secondary: { label: "Ver planos", url: l.plans() },
       signoff: TEAM_SIGNOFF,
@@ -1033,7 +1084,7 @@ const B: Record<LifecycleTemplate, Builder> = {
         sameEmailNote(ctx),
       ],
       cta: subscriber
-        ? { label: "Reativar meu plano", url: l.checkout(paidPlan(ctx.plan)) }
+        ? { label: "Reativar meu plano", url: reactivateUrl(ctx.plan, l) }
         : { label: `Comprar créditos (${PLAN_PRICES.single})`, url: l.checkout("single") },
       secondary: { label: "Ver planos", url: l.plans() },
       signoff: TEAM_SIGNOFF,

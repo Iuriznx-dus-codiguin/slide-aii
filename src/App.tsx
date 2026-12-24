@@ -112,6 +112,8 @@ const App = () => (
               <Route path="/suporte/:conversationId" element={<ProtectedRoute><Support /></ProtectedRoute>} />
               <Route path="/u/:username" element={<PublicProfile />} />
               <Route path="/ajuda" element={<HelpCenter />} />
+              {/* Artigo substituído na troca do MAX pelo Enterprise. */}
+              <Route path="/ajuda/planos-pro-e-max" element={<Navigate to="/ajuda/qual-plano-escolher" replace />} />
               <Route path="/ajuda/:slug" element={<HelpArticle />} />
               <Route path="/templates" element={<Templates />} />
               <Route path="/templates/:id" element={<TemplateGuide />} />

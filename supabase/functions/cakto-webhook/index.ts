@@ -1,32 +1,32 @@
-// Cakto webhook receiver — atualiza profiles.plan/subscription_status após eventos de pagamento.
+// Webhook da Cakto: transforma eventos de pagamento em plano e créditos.
 //
-// Eventos suportados:
-//   • purchase_approved       → libera geração única (single) ou ativa assinatura no primeiro ciclo
-//   • subscription_created    → ativa assinatura
-//   • subscription_renewed    → estende o período (renewsAt = agora + ciclo)
-//   • subscription_canceled   → marca status=canceled (acesso até o fim do período pago)
-//   • refunded / chargeback   → cancela e limpa o plano; apresentações saem do ar na hora
+// Aqui só se identifica o evento (segredo, conta, plano, pedido). Quem decide o
+// que ele vale é o banco, em uma transação com o perfil travado (migração 0021):
+//   • pagamento de assinatura → apply_subscription_payment (contratação,
+//     renovação, upgrade na hora, downgrade no fim do período pago);
+//   • compra avulsa           → apply_single_purchase;
+//   • cancelamento            → apply_subscription_cancel (acesso até o fim);
+//   • pausa e retomada        → apply_subscription_pause;
+//   • reembolso e chargeback  → apply_order_refund (só o que o pedido deu).
 //
-// Segurança: o segredo pode chegar em header (`x-cakto-token`, `x-cakto-secret`,
-// `authorization`…), query (`?token=`/`?secret=`) ou no corpo (`secret`).
-// Sem `CAKTO_WEBHOOK_SECRET` configurado o endpoint recusa tudo (fail-closed).
-// Idempotência via índice único parcial em `payment_events.cakto_id`.
+// Créditos duplicados: `payment_events` recusa o mesmo evento repetido e
+// `plan_payments` credita cada pedido uma vez, mesmo quando a Cakto manda mais
+// de um evento pelo mesmo pagamento.
+//
+// Segurança: o segredo pode chegar em header (`x-cakto-token`, `authorization`…)
+// ou no corpo (`secret`). Sem `CAKTO_WEBHOOK_SECRET` o endpoint recusa tudo.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import {
-  addMonths, classifyEvent, collectProvidedSecrets, cyclePeriodMonths, dig,
-  escapeLike, extractCaktoId, extractEmail, extractEventType, extractStatus,
-  extractSubscriptionId, hasValidSecret, isActiveSubscriber, normalizeSecret, parseExpectedSecrets,
-  PLAN_MONTHLY_CREDITS, refundScopeFor, resolvePlan,
-  SINGLE_PURCHASE_CREDITS, SUBSCRIPTION_PLANS, isRenewalEvent, type Plan,
-  billingAlertFor, billingSnapshotFrom, must, mustReturn, pendingChargeFrom,
+  billingAlertFor, billingSnapshotFrom, classifyEvent, collectProvidedSecrets, dig,
+  escapeLike, extractBasePrice, extractCaktoId, extractEmail, extractEventType, extractStatus,
+  extractSubscriptionId, hasValidSecret, mustReturn, normalizeSecret, orderKeyFor, paidTemplateFor,
+  parseExpectedSecrets, pendingChargeFrom, priceMatchesPlan, resolvePlan, shouldReprocess,
+  type PaymentOutcome, type Plan, type SubscriptionRole,
 } from "./lib.ts";
 import { createLogger, fingerprint } from "../_shared/observability.ts";
 import { flushOpsAlerts, hourBucket, raiseOpsAlert } from "../_shared/opsAlerts.ts";
 import { scheduleLifecycle, sendLifecycle } from "../_shared/lifecycle.ts";
-import { planRank } from "../_shared/plans.ts";
-
-// Tabelas de créditos por plano: ./lib.ts (usadas também pela regra de
-// estorno, que precisa saber quanto cada pedido concedeu).
+import { isEduPlan, isProPlan, PLAN_LABELS, PLAN_PRICES } from "../_shared/plans.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -116,6 +116,7 @@ Deno.serve(async (req) => {
   const event_type = extractEventType(payload);
   const status = extractStatus(payload);
   const cakto_id = extractCaktoId(payload);
+  const orderKey = await orderKeyFor(cakto_id, rawBody);
   const email = extractEmail(payload);
   let plan: Plan | undefined = resolvePlan(payload);
   const action = classifyEvent(event_type, status);
@@ -151,7 +152,7 @@ Deno.serve(async (req) => {
     .insert({
       provider: "cakto",
       event_type: event_type || "unknown",
-      cakto_id: cakto_id ?? null,
+      cakto_id: orderKey,
       user_email: email ?? null,
       user_id: userId,
       payload,
@@ -160,15 +161,25 @@ Deno.serve(async (req) => {
     .select("id")
     .single();
 
+  let eventRowId: string;
   if (insertErr) {
-    if (insertErr.code === "23505") {
-      log.info("duplicate_delivery", { cakto_id });
+    if (insertErr.code !== "23505") {
+      log.error("payment_event_insert_failed", { code: insertErr.code });
+      return json({ error: "Falha ao registrar evento de pagamento." }, 500);
+    }
+    const { data: known } = await admin.from("payment_events")
+      .select("id, processed, error_message")
+      .eq("event_type", event_type || "unknown").eq("cakto_id", orderKey).maybeSingle();
+    if (!shouldReprocess(known)) {
+      log.info("duplicate_delivery", { cakto_id: orderKey });
       return json({ ok: true, note: "duplicate delivery ignored" });
     }
-    log.error("payment_event_insert_failed", { code: insertErr.code });
-    return json({ error: "Falha ao registrar evento de pagamento." }, 500);
+    log.info("reprocessing_failed_event", { cakto_id: orderKey, previous: known!.error_message });
+    eventRowId = known!.id as string;
+    await admin.from("payment_events").update({ user_id: userId, error_message: null, processed: false }).eq("id", eventRowId);
+  } else {
+    eventRowId = insertedEvent!.id as string;
   }
-  const eventRowId = insertedEvent!.id as string;
 
   if (!userId) {
     log.warn("user_not_found", { event_type });
@@ -190,14 +201,14 @@ Deno.serve(async (req) => {
 
   // Eventos de assinatura (renovação, atraso recuperado, reembolso) às vezes
   // chegam com produto/oferta que não mapeia para um plano: usa o plano do
-  // perfil quando a assinatura do evento é a mesma registrada.
+  // perfil quando a assinatura do evento é a atual ou a que está agendada.
   if (!plan && subscriptionId) {
     const { data: owner } = await admin.from("profiles")
-      .select("plan, cakto_subscription_id").eq("id", userId).maybeSingle();
-    if (owner?.cakto_subscription_id === subscriptionId
-      && (SUBSCRIPTION_PLANS as readonly string[]).includes(owner.plan ?? "")) {
-      plan = owner.plan as Plan;
-    }
+      .select("plan, cakto_subscription_id, scheduled_plan").eq("id", userId).maybeSingle();
+    const scheduled = owner?.scheduled_plan as { plan?: string; subscription_id?: string } | null;
+    const known = owner?.cakto_subscription_id === subscriptionId ? owner?.plan
+      : scheduled?.subscription_id === subscriptionId ? scheduled?.plan : null;
+    if (isEduPlan(known) || isProPlan(known)) plan = known as Plan;
   }
   if (action === "paid" && !plan) {
     log.warn("plan_not_resolved", { event_type });
@@ -212,157 +223,98 @@ Deno.serve(async (req) => {
     return json({ ok: true, note: "plan not resolved" });
   }
 
-  // Para os avisos por e-mail (depois do processamento).
-  let prevPlan: string | null = null;
-  let prevWasSubscriber = false;
+  // Resultado no banco, usado também nos avisos por e-mail.
+  let outcome: PaymentOutcome | null = null;
+  let role: SubscriptionRole = "none";
+  let scheduledStart: string | null = null;
 
   try {
     if (action === "paid" && plan) {
-      const now = new Date();
-      const periodMonths = cyclePeriodMonths(plan);
-      const renewsAt = periodMonths ? addMonths(now, periodMonths) : null;
-
-      const { data: before } = await admin
-        .from("profiles")
-        .select("plan, subscription_status, subscription_renews_at, credits_monthly, cakto_subscription_id, cakto_customer_id")
-        .eq("id", userId)
-        .maybeSingle();
-
-      const prevIsSubscriber = isActiveSubscriber(before, now);
-      prevPlan = before?.plan ?? null;
-      prevWasSubscriber = prevIsSubscriber;
-
-      if (plan === "single") {
-        // Compra avulsa NÃO rebaixa o plano de quem já é assinante ativo:
-        // apenas credita os créditos permanentes (500 = 400 + 100 de vitrine).
-        const patch: Record<string, unknown> = {
-          cakto_customer_id: customerId ?? before?.cakto_customer_id ?? null,
+      const result = mustReturn(plan === "single"
+        ? await admin.rpc("apply_single_purchase", {
+          _uid: userId, _order_key: orderKey, _customer_id: customerId ?? null, _event: event_type,
+        })
+        : await admin.rpc("apply_subscription_payment", {
+          _uid: userId, _plan: plan, _order_key: orderKey,
+          _subscription_id: subscriptionId ?? null, _customer_id: customerId ?? null, _event: event_type,
+        }), "apply_payment") as {
+          outcome: PaymentOutcome; credits: number; previous_plan?: string; starts_at?: string; other_subscription?: string | null;
         };
-        if (!prevIsSubscriber) {
-          patch.plan = "single";
-          patch.subscription_status = null;
-        }
-        must(await admin.from("profiles").update(patch).eq("id", userId), "profiles.update(single)");
-        // Sem assinatura ativa, a sobra da cota mensal de uma assinatura
-        // cancelada/vencida não pode voltar a valer junto com o avulso
-        // (can_user_generate e consume_credits somam bônus + mensal).
-        if (!prevIsSubscriber && (before?.credits_monthly ?? 0) > 0) {
-          mustReturn(await admin.rpc("set_monthly_credits", {
-            _uid: userId, _amount: 0, _type: "subscription_ended",
-          }), "set_monthly_credits(0)");
-        }
+      outcome = result.outcome;
+      scheduledStart = result.starts_at ?? null;
+      log.info("payment_applied", { plan, ...result });
 
-        mustReturn(await admin.rpc("grant_bonus_credits", {
-          _uid: userId, _amount: SINGLE_PURCHASE_CREDITS, _type: "single_purchase",
-        }), "grant_bonus_credits");
-        // Comprar créditos mantém todas as apresentações no ar por mais 3
-        // meses e restaura as que estavam fora do ar (até 30 dias).
-        must(await admin.rpc("extend_presentations_hosting", { _uid: userId }), "extend_presentations_hosting");
-      } else {
-        const patch: Record<string, unknown> = {
-          plan,
-          subscription_status: "active",
-          subscription_period_start: now.toISOString(),
-          cakto_customer_id: customerId ?? null,
-          cakto_subscription_id: subscriptionId ?? null,
-        };
-        if (renewsAt) patch.subscription_renews_at = renewsAt.toISOString();
-        must(await admin.from("profiles").update(patch).eq("id", userId), "profiles.update(subscription)");
-
-        // Cota mensal SEMPRE redefinida (ativação ou renovação). O tipo da
-        // transação diferencia as duas para a animação no app. Assinaturas
-        // não têm bônus de ativação (tabela de 10/2026): o pedido concede só
-        // a cota do plano.
-        const isRenewal = isRenewalEvent(event_type)
-          || (!!subscriptionId && before?.cakto_subscription_id === subscriptionId);
-        const monthly = PLAN_MONTHLY_CREDITS[plan] ?? 0;
-        mustReturn(await admin.rpc("set_monthly_credits", {
-          _uid: userId, _amount: monthly, _type: isRenewal ? "subscription_renewal" : "subscription_monthly",
-        }), "set_monthly_credits");
-        log.info("subscription_credits", { plan, monthly, isRenewal });
+      // Troca de plano: cada plano é uma assinatura separada na Cakto, e a
+      // anterior continua cobrando até ser cancelada lá.
+      if (result.other_subscription) {
+        await raiseOpsAlert(admin, {
+          kind: "subscription_overlap", severity: "warning", dedupeKey: `subscription_overlap:${orderKey}`,
+          title: "Troca de plano: cancele a assinatura anterior na Cakto",
+          details: {
+            usuario: userId, plano_novo: PLAN_LABELS[plan], plano_anterior: PLAN_LABELS[result.previous_plan ?? ""] ?? null,
+            assinatura_a_cancelar: result.other_subscription, inicio_do_novo: result.starts_at ?? "imediato",
+          },
+        });
+      }
+      // Preço da oferta diferente do anunciado: a oferta mudou só de um lado.
+      const price = extractBasePrice(payload);
+      if (price !== null && outcome !== "duplicate" && !priceMatchesPlan(plan, price)) {
+        await raiseOpsAlert(admin, {
+          kind: "payment_price_mismatch", severity: "warning",
+          dedupeKey: `payment_price_mismatch:${plan}:${new Date().toISOString().slice(0, 10)}`,
+          title: "Valor cobrado na Cakto diferente do preço anunciado (cupom ou oferta desatualizada)",
+          details: { plano: PLAN_LABELS[plan], preco_anunciado: PLAN_PRICES[plan], valor_recebido: price, pedido: orderKey },
+        });
       }
     } else if (action === "refund") {
-      // Reembolso/chargeback desfaz SÓ o que aquele pedido concedeu (ver
-      // refundScopeFor). Antes, qualquer reembolso zerava todos os créditos e
-      // rebaixava o plano — inclusive o reembolso de uma compra avulsa feita
-      // por um assinante ativo. O estorno é idempotente por pedido no banco
-      // (revoke_order_credits): refund + chargeback do mesmo pedido estornam
-      // uma vez só.
-      const { data: current } = await admin
-        .from("profiles")
-        .select("cakto_subscription_id")
-        .eq("id", userId)
-        .maybeSingle();
-      const scope = refundScopeFor({
-        plan,
-        payloadSubscriptionId: subscriptionId ?? null,
-        profileSubscriptionId: current?.cakto_subscription_id ?? null,
-      });
-
-      if (scope.kind === "review") {
+      const refund = mustReturn(await admin.rpc("apply_order_refund", {
+        _uid: userId, _order_key: orderKey, _plan: plan ?? null, _subscription_id: subscriptionId ?? null,
+      }), "apply_order_refund") as { scope: string; reason?: string; revoked?: number };
+      log.info("refund_applied", { ...refund });
+      if (refund.scope === "review") {
         // Sem certeza do que estornar: nada é retirado automaticamente.
         await log.security("webhook_refund_review", {
           severity: "warning",
           status: 200,
-          detail: { reason: scope.reason, event_type, plan: plan ?? null, cakto_id: cakto_id ?? null },
+          detail: { reason: refund.reason, event_type, plan: plan ?? null, cakto_id: orderKey },
+        });
+        await raiseOpsAlert(admin, {
+          kind: "refund_needs_review", severity: "warning", dedupeKey: `refund_needs_review:${orderKey}`,
+          title: "Reembolso sem estorno automático: confira a conta",
+          details: { motivo: refund.reason ?? null, usuario: userId, pedido: orderKey, plano: plan ?? null },
         });
         await admin.from("payment_events")
-          .update({ processed: true, error_message: `refund_needs_review:${scope.reason}` })
+          .update({ processed: true, error_message: `refund_needs_review:${refund.reason}` })
           .eq("id", eventRowId);
+        await flushOpsAlerts(admin);
         return json({ ok: true, action, note: "refund needs manual review" });
       }
-
-      if (scope.cancelSubscription) {
-        must(await admin.from("profiles").update({
-          subscription_status: "canceled",
-          plan: "free",
-          cakto_subscription_id: null,
-        }).eq("id", userId), "profiles.update(refund)");
-      }
-      const revoked = mustReturn(await admin.rpc("revoke_order_credits", {
-        _uid: userId,
-        _order_id: cakto_id ?? `${event_type}:${subscriptionId ?? "sem-id"}`,
-        _revoke_bonus: scope.revokeBonus,
-        _zero_monthly: scope.zeroMonthly,
-        _type: "refund_revoke",
-      }), "revoke_order_credits") as { ok?: boolean; reason?: string };
-      if (revoked.ok === false) throw new Error(`revoke_order_credits: ${revoked.reason ?? "falhou"}`);
-      log.info("credits_revoked", { revoked, scope: scope.kind });
-      // Reembolso/chargeback tira do ar na hora o que dependia do pedido
-      // (restaurável por 30 dias com nova compra ou plano).
-      const offline = must(await admin.rpc("revoke_presentations_hosting", { _uid: userId }), "revoke_presentations_hosting");
-      log.info("presentations_offline_after_refund", { offline });
-
     } else if (action === "canceled") {
-      // Não apaga o plano: apenas marca canceled. Pelos Termos (seção 7), o
-      // acesso e a cota continuam até subscription_renews_at — fim do período
-      // pago — e só então o entitlement pausa as gerações (o bônus segue valendo).
-      must(await admin.from("profiles").update({
-        subscription_status: "canceled",
-      }).eq("id", userId), "profiles.update(canceled)");
+      // O acesso e a cota seguem até o fim do período pago (Termos, seção 7).
+      role = mustReturn(await admin.rpc("apply_subscription_cancel", {
+        _uid: userId, _subscription_id: subscriptionId ?? null, _plan: plan ?? null,
+      }), "apply_subscription_cancel") as SubscriptionRole;
+      log.info("cancel_applied", { role });
     } else if (action === "paused" || action === "resumed") {
-      // Pausa suspende a cota mensal (o bônus permanente segue valendo);
-      // retomar reativa sem recreditar — a cota volta na próxima renovação.
-      const { data: cur } = await admin.from("profiles")
-        .select("plan, cakto_subscription_id").eq("id", userId).maybeSingle();
-      const sameSub = !subscriptionId || !cur?.cakto_subscription_id || cur.cakto_subscription_id === subscriptionId;
-      if (cur?.plan && (SUBSCRIPTION_PLANS as readonly string[]).includes(cur.plan) && sameSub) {
-        must(await admin.from("profiles").update({
-          subscription_status: action === "paused" ? "paused" : "active",
-        }).eq("id", userId), "profiles.update(pause)");
-      } else {
-        log.info("pause_resume_skipped", { event_type, sameSub });
-      }
+      role = mustReturn(await admin.rpc("apply_subscription_pause", {
+        _uid: userId, _subscription_id: subscriptionId ?? null, _plan: plan ?? null, _paused: action === "paused",
+      }), "apply_subscription_pause") as SubscriptionRole;
+      log.info("pause_applied", { event_type, role });
     } else {
       log.info("event_ignored", { event_type, status });
+    }
+    const aboutSubscription = !!subscriptionId || event_type.startsWith("subscription") || (action === "paid" && plan !== "single");
+    if (aboutSubscription && (action === "paid" || action === "ignored")) {
+      role = mustReturn(await admin.rpc("subscription_role", {
+        _uid: userId, _subscription_id: subscriptionId, _plan: plan ?? null,
+      }), "subscription_role") as SubscriptionRole;
     }
 
     const { error: markErr } = await admin.from("payment_events").update({ processed: true }).eq("id", eventRowId);
     if (markErr) log.error("payment_event_mark_failed", { message: markErr.message });
   } catch (e) {
-    // O evento fica com processed=false e o erro gravado. Um reenvio da Cakto
-    // cai na idempotência (duplicate); o acerto é manual, pelo runbook
-    // "pagamento não liberado", a partir deste alerta.
+    // O evento fica com processed=false e o erro gravado: um reenvio pela
+    // Cakto processa de novo (runbook "pagamento não liberado").
     log.error("process_error", { message: e instanceof Error ? e.message : String(e) });
     await raiseOpsAlert(admin, {
       kind: "payment_process_error", severity: "critical", dedupeKey: `payment_process_error:${eventRowId}`,
@@ -382,8 +334,7 @@ Deno.serve(async (req) => {
   try {
     await notifyLifecycle({
       admin, userId, eventType: event_type, action, plan: plan ?? null, payload, eventRowId,
-      orderId: cakto_id ?? null, subscriptionId: subscriptionId ?? null,
-      prevPlan, prevWasSubscriber,
+      orderId: cakto_id ?? null, subscriptionId: subscriptionId ?? null, outcome, role, scheduledStart,
     });
   } catch (e) {
     log.error("lifecycle_email_failed", { message: e instanceof Error ? e.message : String(e) });
@@ -410,7 +361,7 @@ const spDate = (d = new Date()) => d.toLocaleDateString("en-CA", { timeZone: "Am
 async function notifyLifecycle(o: {
   admin: any; userId: string; eventType: string; action: string; plan: string | null; payload: any;
   eventRowId: string; orderId: string | null; subscriptionId: string | null;
-  prevPlan: string | null; prevWasSubscriber: boolean;
+  outcome: PaymentOutcome | null; role: SubscriptionRole; scheduledStart: string | null;
 }) {
   const { admin, userId, payload } = o;
   const ev = (o.eventType ?? "").toLowerCase();
@@ -420,12 +371,14 @@ async function notifyLifecycle(o: {
   // 1) Forma de pagamento e próxima cobrança da assinatura.
   const { data: prevBilling } = await admin.from("billing_profiles").select("billing_alert").eq("user_id", userId).maybeSingle();
   const prevAlert: string | null = prevBilling?.billing_alert ?? null;
-  const snap = billingSnapshotFrom(payload);
-  const alert = billingAlertFor(ev, o.action as any);
+  // Só a assinatura atual define cobrança e alertas: a recusa de uma
+  // assinatura já substituída não pode tirar o plano novo do ar.
+  const isCurrent = o.role === "current";
+  const snap = isCurrent ? billingSnapshotFrom(payload) : null;
+  const alert = isCurrent ? billingAlertFor(ev, o.action as any) : undefined;
   const patch: Record<string, unknown> = {};
   if (snap) Object.assign(patch, snap);
-  // Compra avulsa (sem assinatura no payload) não apaga alerta da assinatura.
-  if (alert !== undefined && (alert !== null || snap || o.action === "resumed")) {
+  if (alert !== undefined) {
     patch.billing_alert = alert;
     patch.billing_alert_at = alert ? new Date().toISOString() : null;
   }
@@ -453,25 +406,15 @@ async function notifyLifecycle(o: {
   const inMinutes = (m: number) => new Date(Date.now() + m * 60_000);
 
   // 3) E-mails do evento.
-  if (o.action === "paid" && o.plan) {
-    if (o.plan === "single") {
-      await send("purchase_single", `purchase_single:${ref}`);
-    } else if (isRenewalEvent(ev)) {
-      const wasLate = !!prevAlert;
-      await send(wasLate ? "subscription_reactivated" : "renewal_success", `renewal:${userId}:${spDate()}`);
-    } else {
-      // purchase_approved e subscription_created chegam juntos: a chave por
-      // conta + plano + dia garante um e-mail só.
-      const upgraded = o.prevWasSubscriber && planRank(o.prevPlan) < planRank(o.plan);
-      await send(upgraded ? "subscription_upgraded" : "subscription_created",
-        `subscription_start:${userId}:${o.plan}:${spDate()}`);
-    }
+  if (o.action === "paid" && o.outcome) {
+    const template = paidTemplateFor(o.outcome, !!prevAlert);
+    if (template) await send(template, `${template}:${ref}`, { plan: o.plan, startsAt: o.scheduledStart });
   } else if (o.action === "canceled") {
-    await send("subscription_canceled", `canceled:${userId}:${o.subscriptionId ?? spDate()}`);
+    if (isCurrent) await send("subscription_canceled", `canceled:${userId}:${o.subscriptionId ?? spDate()}`);
   } else if (o.action === "paused") {
-    await send("subscription_paused", `paused:${userId}:${spDate()}`);
+    if (isCurrent) await send("subscription_paused", `paused:${userId}:${spDate()}`);
   } else if (o.action === "resumed") {
-    await send("subscription_reactivated", `resumed:${userId}:${spDate()}`);
+    if (isCurrent) await send("subscription_reactivated", `resumed:${userId}:${spDate()}`);
   } else if (o.action === "refund") {
     await send(ev === "chargeback" ? "chargeback" : "refund_done", `${ev === "chargeback" ? "chargeback" : "refund"}:${ref}`);
   } else if (ev === "refund_requested") {
@@ -479,9 +422,9 @@ async function notifyLifecycle(o: {
   } else if (ev === "purchase_refused") {
     await send("purchase_refused", `purchase_refused:${ref}`, { checkoutUrl });
   } else if (ev === "subscription_renewal_refused") {
-    await send("renewal_refused", `renewal_refused:${userId}:${spDate()}`, { checkoutUrl });
+    if (isCurrent) await send("renewal_refused", `renewal_refused:${userId}:${spDate()}`, { checkoutUrl });
   } else if (ev === "subscription_late") {
-    await send("subscription_late", `late:${userId}:${spDate()}`, { checkoutUrl });
+    if (isCurrent) await send("subscription_late", `late:${userId}:${spDate()}`, { checkoutUrl });
   } else if (pending?.kind === "pix") {
     await schedule("pix_pending", inMinutes(10), `pix_pending:${ref}`, { order_id: o.orderId });
   } else if (pending?.kind === "boleto") {

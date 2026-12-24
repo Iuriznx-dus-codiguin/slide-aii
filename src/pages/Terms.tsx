@@ -4,19 +4,20 @@ import { LEGAL, operatorName, supplierLines } from "@/lib/legal";
 import {
   CREDITS_PER_SLIDE,
   DEPTH_CREDITS,
-  MAX_USAGE_MULTIPLIER,
+  ENTERPRISE_CONTACT_PATH,
+  ENTERPRISE_PRICE_LABEL,
+  PLAN_LABELS,
   PLAN_MONTHLY_CREDITS,
   PLAN_PRICES,
   SINGLE_PURCHASE_CREDITS,
   SPEECHES_CREDITS,
-  estimatedDecks,
+  SUBSCRIPTION_PLANS,
 } from "@/lib/cakto";
 import {
   AI_IMAGES_PER_HOUR,
   CHAT_COMPLEX_EDITS_PER_PRESENTATION,
   CHAT_EDIT_MESSAGES_PER_PRESENTATION,
   FAIR_USE_HOURLY_GENERATIONS,
-  FAIR_USE_MAX_MONTHLY_CREDITS,
   SPEECH_REGENS_PER_PRESENTATION,
 } from "@/lib/fairUse";
 import { HOSTING_GRACE_DAYS, SINGLE_HOSTING_MONTHS } from "@/lib/hosting";
@@ -53,8 +54,6 @@ const TOC: TocItem[] = [
 
 const Terms = () => {
   const supplier = supplierLines();
-  // Mesma referência das estimativas divulgadas: 10 slides, equilibrada, com falas.
-  const maxDecksAtFairUse = estimatedDecks(FAIR_USE_MAX_MONTHLY_CREDITS);
 
   return (
     <LegalLayout
@@ -96,8 +95,8 @@ const Terms = () => {
               <Strong>Direito de arrependimento:</Strong> até 7 dias corridos após a compra, com reembolso integral.
             </li>
             <li>
-              <Strong>O plano MAX é de uso ilimitado dentro da Política de Uso Justo</Strong>: até{" "}
-              {fmt(FAIR_USE_MAX_MONTHLY_CREDITS)} créditos por ciclo mensal e {FAIR_USE_HOURLY_GENERATIONS} gerações por hora.
+              <Strong>Troca de plano:</Strong> um plano maior vale assim que o pagamento é confirmado; um menor começa quando o
+              período já pago terminar. A assinatura anterior precisa ser cancelada para não renovar.
             </li>
             <li>
               <Strong>Conteúdo gerado por IA pode conter erros.</Strong> Revise antes de apresentar ou publicar; o uso que
@@ -175,7 +174,7 @@ const Terms = () => {
           assinatura. Se soubermos que uma Conta pertence a uma criança, ela será encerrada e os dados, eliminados.
         </Clause>
         <Clause n="4.3">
-          A Conta é pessoal. <Strong>Não é permitido compartilhar o acesso, vender ou transferir a Conta</Strong>, nem usar
+          A Conta é pessoal, salvo condição diferente em contrato Enterprise. <Strong>Não é permitido compartilhar o acesso, vender ou transferir a Conta</Strong>, nem usar
           uma única Conta para várias pessoas.
         </Clause>
         <Clause n="4.4">
@@ -241,13 +240,9 @@ const Terms = () => {
         <LegalTable
           head={["Plano", "Preço", "Créditos"]}
           rows={[
-            ["Geração única (avulso)", PLAN_PRICES.single, `${fmt(SINGLE_PURCHASE_CREDITS)} créditos permanentes, sem renovação`],
-            ["PRO mensal", PLAN_PRICES.mensal, `${fmt(PLAN_MONTHLY_CREDITS.mensal)} por mês`],
-            ["PRO trimestral", PLAN_PRICES.trimestral, `${fmt(PLAN_MONTHLY_CREDITS.trimestral)} por mês`],
-            ["PRO anual", PLAN_PRICES.anual, `${fmt(PLAN_MONTHLY_CREDITS.anual)} por mês`],
-            ["MAX mensal", PLAN_PRICES.max_mensal, `Uso ilimitado dentro do uso justo: até ${fmt(PLAN_MONTHLY_CREDITS.max_mensal)} por mês (seção 9)`],
-            ["MAX trimestral", PLAN_PRICES.max_trimestral, `Uso ilimitado dentro do uso justo: até ${fmt(PLAN_MONTHLY_CREDITS.max_trimestral)} por mês (seção 9)`],
-            ["MAX anual", PLAN_PRICES.max_anual, `Uso ilimitado dentro do uso justo: até ${fmt(PLAN_MONTHLY_CREDITS.max_anual)} por mês (seção 9)`],
+            ...SUBSCRIPTION_PLANS.map((p) => [PLAN_LABELS[p], PLAN_PRICES[p], `${fmt(PLAN_MONTHLY_CREDITS[p])} por mês`]),
+            [PLAN_LABELS.enterprise, ENTERPRISE_PRICE_LABEL, "Cota mensal definida em contrato (cláusula 6.10)"],
+            [PLAN_LABELS.single, PLAN_PRICES.single, `${fmt(SINGLE_PURCHASE_CREDITS)} permanentes, sem renovação`],
           ]}
         />
         <Clause n="6.2">
@@ -277,13 +272,21 @@ const Terms = () => {
           trimestral e anual têm desconto no preço em relação ao mensal.
         </Clause>
         <Clause n="6.8">
-          <Strong>Troca de plano.</Strong> Ao contratar outro plano, a cota passa a ser a do novo plano a partir da
-          confirmação do pagamento. <Strong>A assinatura anterior não é cancelada automaticamente</Strong>: cancele-a para
-          evitar uma nova cobrança (seção 7).
+          <Strong>Troca de plano.</Strong> Um plano maior passa a valer na confirmação do pagamento, com a cota mensal completa;
+          ela substitui a cota do plano anterior, e o tempo restante dele não é somado nem reembolsado. Um plano menor, ou de
+          duração menor que a já paga, começa quando o período atual terminar, e só então a cota dele é liberada. Créditos
+          permanentes não mudam. <Strong>A assinatura anterior não é cancelada automaticamente</Strong>: cancele-a para evitar
+          uma nova cobrança (seção 7).
         </Clause>
         <Clause n="6.9">
           O comprovante de pagamento é enviado pela Cakto. A nota fiscal, quando aplicável, é emitida conforme a legislação
           tributária e pode ser solicitada ao suporte.
+        </Clause>
+        <Clause n="6.10">
+          <Strong>Plano Enterprise.</Strong> É contratado por escolas, instituições e equipes pelo{" "}
+          <Link to={ENTERPRISE_CONTACT_PATH} className="text-primary hover:underline">atendimento corporativo</Link>. Preço, cota
+          mensal, contas incluídas, vigência e forma de pagamento são os da proposta aceita, que prevalece sobre estes Termos no
+          que for diferente. O contrato não renova por cobrança automática no site.
         </Clause>
       </LegalSection>
 
@@ -348,17 +351,15 @@ const Terms = () => {
           head={["Recurso", "Limite"]}
           rows={[
             ["Novas gerações", `${FAIR_USE_HOURLY_GENERATIONS} por hora, por Conta`],
-            ["Plano MAX (uso ilimitado)", `Até ${fmt(FAIR_USE_MAX_MONTHLY_CREDITS)} créditos por ciclo mensal, cerca de ${fmt(maxDecksAtFairUse)} apresentações de 10 slides com falas`],
             ["Assistente de edição por IA", `${CHAT_EDIT_MESSAGES_PER_PRESENTATION} mensagens e ${CHAT_COMPLEX_EDITS_PER_PRESENTATION} edições complexas por apresentação`],
             ["Regenerar falas", `${SPEECH_REGENS_PER_PRESENTATION} vezes por apresentação, só em apresentações com falas contratadas`],
             ["Imagens por IA sob demanda, no editor", `${AI_IMAGES_PER_HOUR} por hora, por Conta`],
           ]}
         />
         <Clause n="9.2">
-          <Strong>O plano MAX é de uso ilimitado para uma pessoa</Strong>, dentro do limite de uso justo acima. Ele é{" "}
-          {MAX_USAGE_MULTIPLIER} vezes a cota do PRO e atende o uso profissional frequente. Atingido o limite, novas gerações ficam
-          pausadas até a próxima renovação da cota, e a plataforma mostra a data. Você pode continuar usando créditos
-          avulsos, se tiver. Nunca cobramos valor extra automaticamente.
+          O volume de cada plano é a cota mensal da seção 6. Quando ela acaba, novas gerações ficam pausadas até a próxima
+          renovação da cota, e a plataforma mostra a data. Você pode continuar com créditos avulsos ou mudar de plano. Nunca
+          cobramos valor extra automaticamente.
         </Clause>
         <Clause n="9.3">
           Uso automatizado não autorizado, compartilhamento de Conta ou revenda de acesso violam estes Termos (seção 13) e

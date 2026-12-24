@@ -10,6 +10,7 @@ A liberação é automática e costuma levar segundos. Se não aconteceu:
 2. **Pix:** aguarde a confirmação do banco (normalmente poucos minutos).
 3. **Atualize a página** ou clique em **Já paguei** na janela de pagamento.
 4. Confira em **Perfil → Créditos** e **Perfil → Assinatura**.
+5. **Mudou para um plano menor?** Ele começa quando o período já pago terminar. A data aparece em **Perfil → Assinatura**, e nenhum crédito entra antes dela. Veja [Trocar de plano](/ajuda/trocar-plano).
 
 ## Ainda não liberou?
 

@@ -1,68 +1,197 @@
-// Planos, preços, créditos e custo de geração para as edge functions
-// (e-mails, suporte e a cobrança em generate-presentation).
-// Espelho de src/lib/cakto.ts — o teste src/test/plansParity.test.ts garante
-// que os dois continuam iguais.
+// FONTE ÚNICA dos planos do SlideAI: preços, créditos, links de checkout,
+// nomes e textos comerciais. Todo o resto deriva daqui:
+//
+// • app e landing            src/lib/cakto.ts (reexporta este arquivo)
+// • webhook de pagamento     supabase/functions/cakto-webhook/lib.ts
+// • e-mails, suporte, geração  supabase/functions/*
+// • banco (cota mensal)      função SQL plan_monthly_credits; o teste
+//                            src/test/plansParity.test.ts compara os dois.
+//
+// Módulo puro (sem Deno, sem React), para rodar igual no app e no servidor.
+//
+// Para mudar um preço: altere aqui E a oferta correspondente na Cakto (é ela
+// que cobra). Para mudar uma cota: altere aqui E crie uma migração com a nova
+// plan_monthly_credits. Passo a passo: docs/creditos-e-pagamentos.md.
 
 export type PaidPlan =
   | "single"
-  | "mensal" | "trimestral" | "anual"
-  | "max_mensal" | "max_trimestral" | "max_anual";
+  | "edu_mensal" | "edu_trimestral" | "edu_anual"
+  | "mensal" | "trimestral" | "anual";
 
+/** Assinaturas de autoatendimento (com checkout). O Enterprise é por contrato. */
+export type SubscriptionPlan = Exclude<PaidPlan, "single">;
+export type BillingCycle = "mensal" | "trimestral" | "anual";
+/** Famílias com assinatura de autoatendimento. */
+export type SubscriptionFamily = "edu" | "pro";
+export type PlanFamily = "free" | "single" | SubscriptionFamily | "enterprise";
+
+// ───────────────────────── Links de checkout ─────────────────────────
+//
+// ÚNICO lugar onde os links da Cakto são colados. Um plano com link vazio
+// aparece no site com o botão "Em breve" e nunca abre cobrança; ao colar o
+// link, o botão, os e-mails e o reconhecimento do pagamento no webhook passam
+// a funcionar juntos (o webhook identifica o plano por este mesmo link).
 export const CHECKOUT_URLS: Record<PaidPlan, string> = {
   single:         "https://pay.cakto.com.br/qw6rzxx_856330",
+  // EDU: crie as três ofertas na Cakto com os preços de PLAN_PRICE_CENTS e
+  // cole os links aqui.
+  edu_mensal:     "",
+  edu_trimestral: "",
+  edu_anual:      "",
   mensal:         "https://pay.cakto.com.br/yw7ej87_856334",
   trimestral:     "https://pay.cakto.com.br/dvbmjwr",
   anual:          "https://pay.cakto.com.br/m6z7n3k_856339",
-  max_mensal:     "https://pay.cakto.com.br/8hk6vba_996784",
-  max_trimestral: "https://pay.cakto.com.br/aubz6ai",
-  max_anual:      "https://pay.cakto.com.br/57bwznr_996791",
 };
 
-export const PLAN_LABELS: Record<string, string> = {
-  free: "Gratuito",
-  single: "Geração única",
-  mensal: "PRO Mensal",
-  trimestral: "PRO Trimestral",
-  anual: "PRO Anual",
-  max_mensal: "MAX Mensal",
-  max_trimestral: "MAX Trimestral",
-  max_anual: "MAX Anual",
-  dev: "Desenvolvedor",
-};
+/** Link de checkout do plano, ou null enquanto a oferta não existir. */
+export const checkoutUrlFor = (plan: PaidPlan): string | null => CHECKOUT_URLS[plan]?.trim() || null;
 
-/** Preço de cada plano em centavos (os textos de PLAN_PRICES são derivados). */
+// ─────────────────────────── Preço e crédito ───────────────────────────
+
+/** Preço de cada plano em centavos; os textos são derivados. */
 export const PLAN_PRICE_CENTS: Record<PaidPlan, number> = {
   single:         1490,
+  edu_mensal:     1990,
+  edu_trimestral: 5090,
+  edu_anual:      15790,
   mensal:         3490,
   trimestral:     8890,
   anual:          27690,
-  max_mensal:     14700,
-  max_trimestral: 37500,
-  max_anual:      116400,
 };
 
+/** Cota mensal por família. Não acumula: é redefinida a cada ciclo mensal. */
+export const FAMILY_MONTHLY_CREDITS: Record<SubscriptionFamily, number> = { edu: 1000, pro: 2000 };
+
+/** Créditos permanentes de uma compra avulsa. */
+export const SINGLE_PURCHASE_CREDITS = 500;
+
+export const SUBSCRIPTION_PLANS: readonly SubscriptionPlan[] = [
+  "edu_mensal", "edu_trimestral", "edu_anual", "mensal", "trimestral", "anual",
+];
+
+/** Contrato corporativo: preço e cota definidos caso a caso (enterprise_contracts). */
+export const ENTERPRISE_PLAN = "enterprise";
+/** Atendimento corporativo dentro do suporte ("Fale conosco"). */
+export const ENTERPRISE_CONTACT_PATH = "/suporte/corporativo";
+
+/** Cota mensal por plano. O Enterprise não entra: a cota é a do contrato. */
+export const PLAN_MONTHLY_CREDITS: Record<string, number> = Object.fromEntries(
+  SUBSCRIPTION_PLANS.map((p) => [p, FAMILY_MONTHLY_CREDITS[p.startsWith("edu_") ? "edu" : "pro"]]),
+);
+
+/** Meses cobertos por um pagamento de cada ciclo. */
+export const CYCLE_MONTHS: Record<BillingCycle, number> = { mensal: 1, trimestral: 3, anual: 12 };
+export const BILLING_CYCLES: readonly BillingCycle[] = ["mensal", "trimestral", "anual"];
+
+// ─────────────────────────── Identificação ───────────────────────────
+
+export const familyOf = (plan?: string | null): PlanFamily => {
+  if (plan === "single") return "single";
+  if (plan === ENTERPRISE_PLAN) return "enterprise";
+  if (plan === "edu_mensal" || plan === "edu_trimestral" || plan === "edu_anual") return "edu";
+  if (plan === "mensal" || plan === "trimestral" || plan === "anual") return "pro";
+  return "free";
+};
+
+export const isEduPlan = (p?: string | null): boolean => familyOf(p) === "edu";
+export const isProPlan = (p?: string | null): boolean => familyOf(p) === "pro";
+export const isEnterprisePlan = (p?: string | null): boolean => p === ENTERPRISE_PLAN;
+/** Plano com cota mensal: EDU, PRO ou contrato Enterprise. */
+export const isSubscriptionPlan = (p?: string | null): boolean => isEduPlan(p) || isProPlan(p) || isEnterprisePlan(p);
+
+/** Ordem de tamanho do plano (igual a plan_rank no banco): diferencia upgrade de downgrade. */
+export const planRank = (p?: string | null): number =>
+  ({ free: 0, single: 0, edu: 1, pro: 2, enterprise: 3 })[familyOf(p)];
+
+export const cycleOf = (p?: string | null): BillingCycle =>
+  p?.endsWith("anual") ? "anual" : p?.endsWith("trimestral") ? "trimestral" : "mensal";
+
+/** Id do plano de uma família no ciclo escolhido. */
+export const planFor = (family: SubscriptionFamily, cycle: BillingCycle): SubscriptionPlan =>
+  (family === "edu" ? `edu_${cycle}` : cycle) as SubscriptionPlan;
+
+// ─────────────────────────── Textos comerciais ───────────────────────────
+
+export const FAMILY_NAMES: Record<PlanFamily, string> = {
+  free: "Gratuito",
+  single: "Créditos avulsos",
+  edu: "EDU",
+  pro: "PRO",
+  enterprise: "Enterprise",
+};
+
+const CYCLE_NAMES: Record<BillingCycle, string> = { mensal: "Mensal", trimestral: "Trimestral", anual: "Anual" };
+
+export const PLAN_LABELS: Record<string, string> = {
+  free: FAMILY_NAMES.free,
+  single: FAMILY_NAMES.single,
+  ...Object.fromEntries(SUBSCRIPTION_PLANS.map((p) => [p, `${FAMILY_NAMES[familyOf(p)]} ${CYCLE_NAMES[cycleOf(p)]}`])),
+  enterprise: FAMILY_NAMES.enterprise,
+  dev: "Desenvolvedor",
+};
+
+/** Para quem é cada plano, em uma frase (cartões, modal e atendimento). */
+export const FAMILY_AUDIENCE: Record<"edu" | "pro" | "enterprise", string> = {
+  edu: "Para estudantes e professores que criam trabalhos, seminários e aulas.",
+  pro: "Para uso frequente, como professores que preparam aulas toda semana.",
+  enterprise: "Para escolas, instituições e equipes, com condições sob medida.",
+};
+
+/**
+ * O que cada cartão destaca. A plataforma é a mesma em todos os planos: o que
+ * muda é o volume, então nada aqui sugere que um recurso falta no EDU.
+ */
+export const FAMILY_FEATURES: Record<"edu" | "pro" | "enterprise", readonly string[]> = {
+  edu: [
+    "Editor completo e assistente de IA",
+    "Exportação em PPTX e PDF",
+    "Gráficos e imagens nos slides",
+    "Apresentações escolares e acadêmicas",
+  ],
+  pro: [
+    "Todos os recursos da plataforma",
+    "O dobro de créditos do EDU",
+    "Fôlego para produzir aulas toda semana",
+    "Exportação em PPTX e PDF",
+  ],
+  enterprise: [
+    "Todos os recursos da plataforma",
+    "Volume de créditos personalizado",
+    "Condições comerciais sob medida",
+    "Atendimento corporativo dedicado",
+  ],
+};
+
+/** "1.164,00" a partir de 116400 centavos. */
 export const formatBRL = (cents: number): string =>
   (cents / 100).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-const PRICE_SUFFIX: Record<PaidPlan, string> = {
-  single: "",
-  mensal: "/mês", trimestral: "/trimestre", anual: "/ano",
-  max_mensal: "/mês", max_trimestral: "/trimestre", max_anual: "/ano",
-};
+const PRICE_SUFFIX: Record<BillingCycle, string> = { mensal: "/mês", trimestral: "/trimestre", anual: "/ano" };
 
+/** "R$ 34,90/mês" */
 export const PLAN_PRICES = Object.fromEntries(
-  (Object.keys(PLAN_PRICE_CENTS) as PaidPlan[]).map((p) => [p, `R$ ${formatBRL(PLAN_PRICE_CENTS[p])}${PRICE_SUFFIX[p]}`]),
+  (Object.keys(PLAN_PRICE_CENTS) as PaidPlan[]).map((p) => [
+    p, `R$ ${formatBRL(PLAN_PRICE_CENTS[p])}${p === "single" ? "" : PRICE_SUFFIX[cycleOf(p)]}`,
+  ]),
 ) as Record<PaidPlan, string>;
 
-export const PLAN_MONTHLY_CREDITS: Record<string, number> = {
-  mensal: 1700, trimestral: 1700, anual: 1700,
-  max_mensal: 8500, max_trimestral: 8500, max_anual: 8500,
-};
+/** Preço do Enterprise, sempre por texto: não há valor de tabela. */
+export const ENTERPRISE_PRICE_LABEL = "Sob consulta";
 
-/** O teto de uso justo do MAX em múltiplos da cota do PRO ("5x mais uso"). */
-export const MAX_USAGE_MULTIPLIER = PLAN_MONTHLY_CREDITS.max_mensal / PLAN_MONTHLY_CREDITS.mensal;
+const monthlyPriceOf = (plan: SubscriptionPlan): number =>
+  PLAN_PRICE_CENTS[planFor(isEduPlan(plan) ? "edu" : "pro", "mensal")];
 
-export const SINGLE_PURCHASE_CREDITS = 500;
+/** Desconto do trimestral/anual sobre o mensal do mesmo plano, em % inteiro. */
+export const cycleDiscountPct = (plan: SubscriptionPlan): number =>
+  Math.round((1 - PLAN_PRICE_CENTS[plan] / (monthlyPriceOf(plan) * CYCLE_MONTHS[cycleOf(plan)])) * 100);
+
+/** Quanto o ciclo economiza em relação a pagar o mensal pelo mesmo tempo ("15,80"). */
+export const cycleSavings = (plan: SubscriptionPlan): string =>
+  formatBRL(monthlyPriceOf(plan) * CYCLE_MONTHS[cycleOf(plan)] - PLAN_PRICE_CENTS[plan]);
+
+/** Preço por mês de um ciclo ("29,63"). */
+export const monthlyEquivalent = (plan: SubscriptionPlan): string =>
+  formatBRL(Math.round(PLAN_PRICE_CENTS[plan] / CYCLE_MONTHS[cycleOf(plan)]));
 
 // ── Custo de uma geração (cobrado em generate-presentation) ──
 export const MIN_SLIDES = 5;
@@ -87,31 +216,35 @@ export const TYPICAL_DECK_CREDITS = computeCreditsCost({ slidesCount: 10, textDe
 
 /**
  * Apresentação de referência das estimativas de volume divulgadas: 10 slides,
- * equilibrada, com falas (170). Avulso ≈ 3, PRO ≈ 10 por mês, MAX ≈ 50.
+ * equilibrada, com falas (170). Avulso ≈ 3, EDU ≈ 6 por mês, PRO ≈ 12.
  */
 export const REFERENCE_DECK_CREDITS = computeCreditsCost({ slidesCount: 10, textDepth: "balanced", includeSpeeches: true });
 export const estimatedDecks = (credits: number): number => Math.round(Math.max(0, credits) / REFERENCE_DECK_CREDITS);
 
-export const SUBSCRIPTION_PLANS = ["mensal", "trimestral", "anual", "max_mensal", "max_trimestral", "max_anual"] as const;
-
-export const isSubscriptionPlan = (p?: string | null): boolean =>
-  !!p && (SUBSCRIPTION_PLANS as readonly string[]).includes(p);
-
-export const isMaxPlan = (p?: string | null): boolean => !!p && p.startsWith("max_");
-
-/** Desconto do trimestral/anual sobre o mensal do mesmo plano, em % inteiro. */
-export const cycleDiscountPct = (p: PaidPlan): number => {
-  const months = p.endsWith("anual") ? 12 : p.endsWith("trimestral") ? 3 : 1;
-  const monthly = PLAN_PRICE_CENTS[isMaxPlan(p) ? "max_mensal" : "mensal"];
-  return Math.round((1 - PLAN_PRICE_CENTS[p] / (monthly * months)) * 100);
+/**
+ * A cota mensal renova 1 mês depois do início do ciclo (credits_cycle_anchor).
+ * Igual a monthly_cycle_due no banco:
+ *
+ * • só renova sozinha DENTRO do período pago. Na data em que a assinatura
+ *   termina quem recarrega é o pagamento da renovação; antes, a cota também
+ *   recarregava sozinha na madrugada desse dia e o cliente recebia duas;
+ * • a folga de 5 dias cobre o corte do fim do mês (31/01 + 1 mês = 28/02),
+ *   que faria um trimestre render uma cota a mais.
+ *
+ * `anchor` é uma data "AAAA-MM-DD" (UTC).
+ */
+export const CYCLE_END_MARGIN_DAYS = 5;
+export const isMonthlyCycleDue = (
+  anchor: string | null | undefined,
+  now: Date = new Date(),
+  periodEnd: string | null = null,
+): boolean => {
+  if (!anchor) return true;
+  const [y, m, d] = anchor.slice(0, 10).split("-").map(Number);
+  if (!y || !m || !d) return true;
+  const lastDayNext = new Date(Date.UTC(y, m + 1, 0)).getUTCDate(); // último dia do mês seguinte
+  const due = Date.UTC(y, m, Math.min(d, lastDayNext));
+  if (now.getTime() < due) return false;
+  const end = periodEnd ? new Date(periodEnd).getTime() : NaN;
+  return Number.isNaN(end) || due + CYCLE_END_MARGIN_DAYS * 86_400_000 <= end;
 };
-
-/** Plano MAX do mesmo ciclo (para upgrade). */
-export const maxPlanFor = (p?: string | null): PaidPlan => {
-  if (p === "trimestral" || p === "max_trimestral") return "max_trimestral";
-  if (p === "anual" || p === "max_anual") return "max_anual";
-  return "max_mensal";
-};
-
-/** Ordem de "tamanho" do plano, para reconhecer upgrade. */
-export const planRank = (p?: string | null): number => (isMaxPlan(p) ? 2 : isSubscriptionPlan(p) ? 1 : 0);

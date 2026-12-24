@@ -1,3 +1,12 @@
+# Plans: EDU, PRO and Enterprise
+- [x] Single source of plan data in `supabase/functions/_shared/plans.ts`; parity tests against the database.
+- [x] Database: idempotent payments (`plan_payments`), immediate upgrade, downgrade at period end, cancel, failure, refund, Enterprise contracts.
+- [x] Webhook rewritten on top of the database functions; failed events can be redelivered.
+- [x] Landing, plan modal, account, FAQ, Terms, e-mails, help center, SEO and support assistant on the new table.
+- [x] Corporate chat in `/suporte/corporativo` and contract management in `/admin/suporte`.
+- [ ] Create the three EDU offers in Cakto and paste the links in `CHECKOUT_URLS` (blocked: Cakto account owner).
+- [ ] Apply migrations 0021 and 0022, then deploy the edge functions and publish.
+
 # Presentation hosting retention (cost reduction)
 - [x] Database: hosting rules, offline marking, restore on purchase, purge after 30 days, access checks (shared link, portfolio, slides, views).
 - [x] Payment events: refund takes decks offline now; credit purchase restores; renewal failure / cancel end-of-period / pause follow the rule.
@@ -34,7 +43,7 @@
 - [x] Prepare directory outreach without sending; check advertising connection availability.
 - [x] Validate code/live credit rules and authenticated modal; 456 unit tests and 11 integration checks passed, 2 skipped.
 - [x] Update the saved marketing plan with verified outcomes and external blockers.
-- [ ] Align five Cakto offers and confirm service fee (blocked: external Cakto offer management access).
+- [ ] Align Cakto offers (EDU and PRO) and confirm service fee (blocked: external Cakto offer management access).
 - [ ] Verify real customer payment, debit, renewal and refund (blocked: corrected offers and authorized transaction/test account).
 - [ ] Publish frontend and request guide indexing (blocked: publishing approval and manual Search Console indexing request).
 - [ ] Send editorial pitch / review ads (blocked: sending approval / advertising account connection).

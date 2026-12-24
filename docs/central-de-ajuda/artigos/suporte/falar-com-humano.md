@@ -2,7 +2,7 @@
 slug: falar-com-humano
 title: Quando e como falar com um atendente
 category: suporte
-keywords: humano, atendente, equipe, suporte, contato, e-mail, prazo de resposta
+keywords: corporativo, humano, atendente, equipe, suporte, contato, e-mail, prazo de resposta
 ---
 ## Primeiro, o assistente
 
@@ -18,6 +18,10 @@ O assistente encaminha para uma pessoa da equipe quando:
 
 Você também pode pedir o encaminhamento. A conversa fica registrada, e a resposta da equipe aparece no mesmo atendimento.
 
+## Escolas, instituições e empresas
+
+Para pedir uma proposta do plano Enterprise, use o [atendimento corporativo](/suporte/corporativo), dentro do suporte. Ele reúne os dados da instituição e encaminha direto à equipe responsável.
+
 ## Prazos
 
 Respondemos em **até 1 dia útil**, dentro do prazo legal de 5 dias.
@@ -32,4 +36,5 @@ Se um bloqueio, limite ou resposta automática afetou você, peça a revisão po
 
 ## Relacionados
 
+- [Enterprise: planos para escolas e empresas](/ajuda/plano-enterprise)
 - [Usar o histórico de atendimentos](/ajuda/historico-de-suporte)

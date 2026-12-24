@@ -4,7 +4,7 @@ import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it } from "vitest";
 import { Pricing } from "@/components/landing/Pricing";
 import { render as renderPage } from "@/entry-server";
-import { PLAN_MONTHLY_CREDITS, SINGLE_PURCHASE_CREDITS } from "@/lib/cakto";
+import { PLAN_MONTHLY_CREDITS, SINGLE_PURCHASE_CREDITS, checkoutUrlFor } from "@/lib/cakto";
 
 // whileInView (framer-motion) usa IntersectionObserver, que o jsdom não tem.
 globalThis.IntersectionObserver ??= class {
@@ -33,51 +33,68 @@ describe("home — metadados e promessas", () => {
 
   it("estimativa do PRO derivada da cota mensal e do avulso, sem bônus de ativação (AGENTS.md)", () => {
     render(<MemoryRouter><Pricing /></MemoryRouter>);
-    const expected = Math.floor((PLAN_MONTHLY_CREDITS.trimestral * 3) / SINGLE_PURCHASE_CREDITS);
-    expect(expected).toBe(10);
-    expect(screen.getByText(`≈ ${expected} apresentações por mês`)).toBeInTheDocument();
+    const card = (name: string) => screen.getByRole("heading", { name: `Plano ${name}` }).closest("article")!;
+    for (const [name, plan, decks] of [["EDU", "edu_trimestral", 6], ["PRO", "trimestral", 12]] as const) {
+      const expected = Math.floor((PLAN_MONTHLY_CREDITS[plan] * 3) / SINGLE_PURCHASE_CREDITS);
+      expect(expected).toBe(decks);
+      expect(card(name)).toHaveTextContent(`≈ ${expected} apresentações por mês`);
+      expect(card(name)).toHaveTextContent(`${PLAN_MONTHLY_CREDITS[plan].toLocaleString("pt-BR")} créditos por mês`);
+    }
     expect(screen.queryByText(/Suporte prioritário/)).toBeNull();
-    // Assinaturas sem bônus de ativação; o "100 Bônus" que resta é o do avulso, intacto.
-    expect(screen.getByText(/1\.700 créditos por mês/)).toBeInTheDocument();
-    expect(screen.getAllByText(/Bônus/).map((el) => el.textContent?.trim())).toEqual(["400 créditos + 100 Bônus"]);
+    expect(screen.queryByText(/Bônus/)).toBeNull();
   });
 
-  it("o cartão do MAX diz só quanto rende em relação ao PRO, com o uso justo a um clique", () => {
-    render(<MemoryRouter><Pricing /></MemoryRouter>);
-    const max = screen.getByRole("heading", { name: "Plano MAX" }).closest("article")!;
-    expect(max).toHaveTextContent("Até 5x mais uso que o plano PRO");
-    expect(max.textContent).not.toMatch(/crédito|8\.500|ilimitad/i);
-    expect(within(max).getByRole("link", { name: /uso justo/ })).toHaveAttribute("href", "/termos#uso-justo");
+  it("três planos, na ordem EDU, PRO e Enterprise, sem nada da tabela antiga", () => {
+    const { container } = render(<MemoryRouter><Pricing /></MemoryRouter>);
+    expect(screen.getAllByRole("heading", { name: /^Plano / }).map((h) => h.textContent)).toEqual(["Plano EDU", "Plano PRO", "Plano Enterprise"]);
+    expect(container.textContent).not.toMatch(/\bMAX\b|1\.700|8\.500|147,00|375,00|1\.164|49,90|ilimitad/i);
+    expect(screen.queryByLabelText(/Preço anterior/)).toBeNull();
   });
 
-  it("cards mostram o preço anterior riscado e os descontos derivados da tabela", () => {
+  it("o Enterprise não mostra preço e leva ao atendimento corporativo", () => {
     render(<MemoryRouter><Pricing /></MemoryRouter>);
-    // Trimestral (predefinido): PRO de 127,90 por 88,90; MAX de 377,90 por 375,00.
-    expect(screen.getByLabelText("Preço anterior: R$ 127,90")).toBeInTheDocument();
+    const card = screen.getByRole("heading", { name: "Plano Enterprise" }).closest("article")!;
+    expect(card).toHaveTextContent("Sob consulta");
+    expect(card.textContent).not.toMatch(/R\$/);
+    expect(within(card).getByRole("link", { name: "Fale conosco" })).toHaveAttribute("href", "/suporte/corporativo");
+  });
+
+  it("EDU sem oferta na Cakto avisa que ainda não abriu, sem levar a outro checkout", () => {
+    render(<MemoryRouter><Pricing /></MemoryRouter>);
+    const card = screen.getByRole("heading", { name: "Plano EDU" }).closest("article")!;
+    if (checkoutUrlFor("edu_trimestral")) {
+      expect(within(card).getByRole("link", { name: "Assinar EDU trimestral" })).toBeInTheDocument();
+    } else {
+      expect(within(card).getByRole("button", { name: "Assinaturas em breve" })).toBeDisabled();
+      expect(within(card).queryByRole("link")).toBeNull();
+    }
+  });
+
+  it("preços e descontos de cada período vêm da tabela", () => {
+    render(<MemoryRouter><Pricing /></MemoryRouter>);
+    // Trimestral (predefinido).
+    expect(screen.getByText("50,90")).toBeInTheDocument();
     expect(screen.getByText("88,90")).toBeInTheDocument();
-    expect(screen.getByLabelText("Preço anterior: R$ 377,90")).toBeInTheDocument();
-    expect(screen.getByText("375,00")).toBeInTheDocument();
-    expect(screen.getByText("-30%")).toBeInTheDocument();
-    // O desconto do período aparece no seletor e em destaque nos dois cartões.
+    // O desconto aparece no seletor e nos dois cartões de assinatura.
     expect(screen.getAllByText("-15%")).toHaveLength(3);
     expect(screen.getAllByText("-34%")).toHaveLength(1);
-    // 3 × 34,90 − 88,90 e 3 × 147,00 − 375,00.
+    // 3 × 19,90 − 50,90 e 3 × 34,90 − 88,90.
+    expect(screen.getByText(/Economize R\$\s8,80/)).toBeInTheDocument();
     expect(screen.getByText(/Economize R\$\s15,80/)).toBeInTheDocument();
-    expect(screen.getByText(/Economize R\$\s66,00/)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: /Anual/ }));
-    expect(screen.getAllByText("-34%")).toHaveLength(3);
-    // 12 × 34,90 − 276,90 e 12 × 147,00 − 1.164,00.
+    expect(screen.getByText("157,90")).toBeInTheDocument();
+    expect(screen.getByText("276,90")).toBeInTheDocument();
+    // 12 × 19,90 − 157,90 e 12 × 34,90 − 276,90.
+    expect(screen.getByText(/Economize R\$\s80,90/)).toBeInTheDocument();
     expect(screen.getByText(/Economize R\$\s141,90/)).toBeInTheDocument();
-    expect(screen.getByText(/Economize R\$\s600,00/)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: /Mensal/ }));
     expect(screen.queryByText(/Economize/)).toBeNull();
-    expect(screen.getByLabelText("Preço anterior: R$ 49,90")).toBeInTheDocument();
+    expect(screen.getByText("19,90")).toBeInTheDocument();
     expect(screen.getByText("34,90")).toBeInTheDocument();
-    expect(screen.getByText("147,00")).toBeInTheDocument();
-    // Avulso intacto.
-    expect(screen.getByText("14,90")).toBeInTheDocument();
-    expect(screen.getByText("≈ 3 apresentações")).toBeInTheDocument();
+    // Avulso: extra discreto, fora dos cartões.
+    expect(screen.getByRole("link", { name: "Comprar 500 créditos" })).toBeInTheDocument();
+    expect(screen.getByText(/500 créditos por R\$ 14,90/)).toBeInTheDocument();
   });
 });

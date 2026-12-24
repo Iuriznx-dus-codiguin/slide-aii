@@ -9,7 +9,10 @@ import {
 } from "./lifecycleTemplates.ts";
 import { isSubscriptionCurrent, type RuleContext, shouldSend } from "./lifecycleRules.ts";
 
-const PURCHASE_TYPES = ["single_purchase", "subscription_monthly", "subscription_renewal", "subscription_signup_bonus"];
+const PURCHASE_TYPES = [
+  "single_purchase", "subscription_monthly", "subscription_renewal", "subscription_upgrade", "subscription_change",
+  "subscription_signup_bonus", "enterprise_activation",
+];
 
 /** Situação atual da conta, usada nos modelos e nas regras de envio. */
 export const loadLifecycleContext = async (admin: SupabaseClient, userId: string): Promise<RuleContext | null> => {

@@ -6,59 +6,86 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
-  classifyEvent,
-  escapeLike,
-  extractCaktoId,
-  isActiveSubscriber,
-  extractEventType,
-  refundScopeFor,
-  SINGLE_PURCHASE_CREDITS,
+  checkoutMaps, classifyEvent, escapeLike, extractBasePrice, extractCaktoId, extractEventType, orderKeyFor,
+  paidTemplateFor, priceMatchesPlan, resolvePlan, shouldReprocess,
 } from "../../supabase/functions/cakto-webhook/lib.ts";
-import * as client from "../lib/cakto";
-import {
-  PLAN_MONTHLY_CREDITS as CLIENT_MONTHLY,
-  SINGLE_PURCHASE_CREDITS as CLIENT_SINGLE,
-} from "../lib/cakto";
-import * as webhook from "../../supabase/functions/cakto-webhook/lib.ts";
-import { PLAN_MONTHLY_CREDITS } from "../../supabase/functions/cakto-webhook/lib.ts";
-import { isMonthlyCycleDue } from "../lib/cakto";
+import { CHECKOUT_URLS, PLAN_PRICE_CENTS, isMonthlyCycleDue, type PaidPlan } from "../lib/cakto";
 
-describe("refundScopeFor — reembolso desfaz só o que o pedido concedeu", () => {
-  it("compra avulsa: retira até os créditos daquela compra e mantém o plano", () => {
-    const s = refundScopeFor({ plan: "single", payloadSubscriptionId: null, profileSubscriptionId: "sub_ativa" });
-    expect(s.kind).toBe("single");
-    expect(s.revokeBonus).toBe(SINGLE_PURCHASE_CREDITS);
-    expect(s.zeroMonthly).toBe(false);
-    // Assinante que reembolsa uma compra avulsa NÃO perde a assinatura.
-    expect(s.cancelSubscription).toBe(false);
-  });
+const PLANS = Object.keys(PLAN_PRICE_CENTS) as PaidPlan[];
+const order = (data: Record<string, unknown>) => ({ event: "purchase_approved", data });
 
-  it("assinatura vigente: cancela e zera a cota mensal; não há bônus de ativação a retirar", () => {
-    for (const plan of ["mensal", "anual", "max_trimestral"] as const) {
-      const s = refundScopeFor({ plan, payloadSubscriptionId: "sub_1", profileSubscriptionId: "sub_1" });
-      expect(s.kind, plan).toBe("subscription");
-      expect(s.cancelSubscription, plan).toBe(true);
-      expect(s.zeroMonthly, plan).toBe(true);
-      // Um bônus permanente que a pessoa tenha (de avulsos) não é tocado.
-      expect(s.revokeBonus, plan).toBe(0);
+describe("resolvePlan — cada oferta credita o seu plano", () => {
+  it("todo link preenchido em CHECKOUT_URLS é reconhecido", () => {
+    for (const plan of PLANS.filter((p) => CHECKOUT_URLS[p])) {
+      expect(resolvePlan(order({ checkoutUrl: CHECKOUT_URLS[plan] })), plan).toBe(plan);
     }
   });
 
-  it("assinatura vigente sem id registrado no perfil também é tratada como a vigente", () => {
-    expect(refundScopeFor({ plan: "mensal", payloadSubscriptionId: "sub_9", profileSubscriptionId: null }).kind).toBe("subscription");
+  it("colar o link do EDU basta para o webhook reconhecer o plano", () => {
+    const urls = { ...CHECKOUT_URLS, edu_mensal: "https://pay.cakto.com.br/abc1234_111222", edu_anual: "https://pay.cakto.com.br/xyz9876" };
+    expect(checkoutMaps(urls).byOffer.abc1234).toBe("edu_mensal");
+    expect(resolvePlan(order({ checkoutUrl: urls.edu_mensal }), urls)).toBe("edu_mensal");
+    expect(resolvePlan(order({ offer: { id: "xyz9876" }, product: { id: "856334" } }), urls)).toBe("edu_anual");
   });
 
-  it("reembolso de OUTRA assinatura: nada automático, vai para revisão", () => {
-    const s = refundScopeFor({ plan: "mensal", payloadSubscriptionId: "sub_antiga", profileSubscriptionId: "sub_nova" });
-    expect(s.kind).toBe("review");
-    expect(s.revokeBonus).toBe(0);
-    expect(s.cancelSubscription).toBe(false);
+  it("oferta desconhecida num produto conhecido só vale se o preço for o do plano", () => {
+    // EDU criado na Cakto dentro do produto do PRO, com o link ainda não colado:
+    // R$ 19,90 nunca pode virar 2.000 créditos.
+    const product = { id: "856334" };
+    expect(resolvePlan(order({ product, offer: { id: "nova" }, baseAmount: 19.9 }))).toBeUndefined();
+    expect(resolvePlan(order({ product, offer: { id: "nova" } }))).toBeUndefined();
+    expect(resolvePlan(order({ product, offer: { id: "nova" }, baseAmount: 34.9 }))).toBe("mensal");
+    // Sem oferta no pedido (renovação antiga), o produto identifica o plano.
+    expect(resolvePlan(order({ product }))).toBe("mensal");
   });
 
-  it("plano não identificado: nada automático, vai para revisão", () => {
-    const s = refundScopeFor({ plan: undefined });
-    expect(s.kind).toBe("review");
-    expect(s.zeroMonthly).toBe(false);
+  it("preço em reais ou em centavos", () => {
+    expect(priceMatchesPlan("mensal", 34.9)).toBe(true);
+    expect(priceMatchesPlan("mensal", 3490)).toBe(true);
+    expect(priceMatchesPlan("mensal", 19.9)).toBe(false);
+    expect(extractBasePrice({ data: { amount: "88.90" } })).toBe(88.9);
+    expect(extractBasePrice({ data: {} })).toBeNull();
+  });
+});
+
+describe("orderKeyFor / shouldReprocess — cada pedido uma vez, sem perder pagamento", () => {
+  it("usa o id do pedido; sem ele, o hash do corpo (reentrega idêntica = mesma chave)", async () => {
+    expect(await orderKeyFor(" ord_1 ", "{}")).toBe("ord_1");
+    expect(await orderKeyFor(undefined, '{"a":1}')).toBe(await orderKeyFor("", '{"a":1}'));
+    expect(await orderKeyFor(undefined, '{"a":1}')).not.toBe(await orderKeyFor(undefined, '{"a":2}'));
+  });
+
+  it("evento já processado não repete; o que falhou ou ficou sem conta/plano é refeito no reenvio", () => {
+    expect(shouldReprocess({ processed: true, error_message: null })).toBe(false);
+    expect(shouldReprocess({ processed: true, error_message: "refund_needs_review:other" })).toBe(false);
+    expect(shouldReprocess({ processed: false, error_message: "timeout" })).toBe(true);
+    expect(shouldReprocess({ processed: true, error_message: "user not found by email" })).toBe(true);
+    expect(shouldReprocess({ processed: true, error_message: "plan not resolved" })).toBe(true);
+    expect(shouldReprocess(null)).toBe(false);
+  });
+
+  it("todo crédito passa pelo banco: o webhook não escreve saldo nem plano direto", () => {
+    const handler = readFileSync("supabase/functions/cakto-webhook/index.ts", "utf8");
+    for (const rpc of ["apply_subscription_payment", "apply_single_purchase", "apply_subscription_cancel", "apply_subscription_pause", "apply_order_refund"]) {
+      expect(handler, rpc).toContain(`"${rpc}"`);
+    }
+    expect(handler).not.toMatch(/credits_(monthly|bonus)\s*:/);
+    expect(handler).not.toContain("grant_bonus_credits_once");
+  });
+});
+
+describe("paidTemplateFor — o e-mail conta o que o banco fez", () => {
+  it.each([
+    ["credited", false, "purchase_single"],
+    ["activated", false, "subscription_created"],
+    ["renewed", false, "renewal_success"],
+    ["renewed", true, "subscription_reactivated"],
+    ["upgraded", false, "subscription_upgraded"],
+    ["changed", false, "subscription_created"],
+    ["scheduled", false, "plan_change_scheduled"],
+    ["duplicate", false, null],
+  ] as const)("%s (alerta: %s) → %s", (outcome, alert, template) => {
+    expect(paidTemplateFor(outcome, alert)).toBe(template);
   });
 });
 
@@ -81,25 +108,6 @@ describe("escapeLike — e-mail não vira padrão curinga", () => {
     expect(escapeLike("100%@x.com")).toBe("100\\%@x.com");
     expect(escapeLike("a\\b@x.com")).toBe("a\\\\b@x.com");
     expect(escapeLike("simples@x.com")).toBe("simples@x.com");
-  });
-});
-
-describe("paridade de créditos: webhook × tela de planos", () => {
-  it("mesmos valores de cota mensal e compra avulsa", () => {
-    expect(CLIENT_SINGLE).toBe(SINGLE_PURCHASE_CREDITS);
-    expect(Object.keys(PLAN_MONTHLY_CREDITS).sort()).toEqual(Object.keys(CLIENT_MONTHLY).sort());
-    for (const plan of Object.keys(PLAN_MONTHLY_CREDITS)) {
-      expect(CLIENT_MONTHLY[plan], plan).toBe(PLAN_MONTHLY_CREDITS[plan]);
-    }
-  });
-
-  it("o bônus de ativação das assinaturas foi removido de ponta a ponta", () => {
-    expect("PLAN_SIGNUP_BONUS" in client).toBe(false);
-    expect("PLAN_SIGNUP_BONUS" in webhook).toBe(false);
-    // O webhook concede só a cota; o bônus permanente vem só do avulso.
-    const handler = readFileSync("supabase/functions/cakto-webhook/index.ts", "utf8");
-    expect(handler).not.toContain("grant_bonus_credits_once");
-    expect(handler).not.toContain("subscription_signup_bonus");
   });
 });
 
@@ -127,28 +135,6 @@ describe("classifyEvent — recusas e cobranças apenas geradas nunca contam com
   });
 });
 
-describe("isActiveSubscriber — assinatura que ainda dá acesso", () => {
-  const now = new Date("2026-09-27T12:00:00Z");
-  it("ativa e dentro do período", () => {
-    expect(isActiveSubscriber({ plan: "mensal", subscription_status: "active", subscription_renews_at: "2026-10-10T00:00:00Z" }, now)).toBe(true);
-  });
-  it("vencida (renovação passou) não conta — o avulso comprado depois precisa valer", () => {
-    expect(isActiveSubscriber({ plan: "mensal", subscription_status: "active", subscription_renews_at: "2026-09-01T00:00:00Z" }, now)).toBe(false);
-  });
-  it("cancelada dentro do período pago continua assinante (Termos, seção 7)", () => {
-    expect(isActiveSubscriber({ plan: "anual", subscription_status: "canceled", subscription_renews_at: "2027-01-01T00:00:00Z" }, now)).toBe(true);
-  });
-  it("cancelada com o período encerrado ou sem data de fim não conta", () => {
-    expect(isActiveSubscriber({ plan: "anual", subscription_status: "canceled", subscription_renews_at: "2026-09-01T00:00:00Z" }, now)).toBe(false);
-    expect(isActiveSubscriber({ plan: "anual", subscription_status: "canceled", subscription_renews_at: null }, now)).toBe(false);
-  });
-  it("avulso, sem plano ou status inadimplente não contam", () => {
-    expect(isActiveSubscriber({ plan: "single" }, now)).toBe(false);
-    expect(isActiveSubscriber(null, now)).toBe(false);
-    expect(isActiveSubscriber({ plan: "mensal", subscription_status: "past_due", subscription_renews_at: "2026-10-10T00:00:00Z" }, now)).toBe(false);
-  });
-});
-
 describe("isMonthlyCycleDue — cota renova 1 mês após o início do ciclo (igual ao banco)", () => {
   it("renova exatamente um mês depois da âncora, não no dia 1º", () => {
     expect(isMonthlyCycleDue("2026-09-25", new Date("2026-10-01T00:00:00Z"))).toBe(false);
@@ -165,6 +151,13 @@ describe("isMonthlyCycleDue — cota renova 1 mês após o início do ciclo (igu
   });
   it("sem âncora, a cota está disponível", () => {
     expect(isMonthlyCycleDue(null)).toBe(true);
+  });
+  it("no fim do período pago a cota não renova sozinha: espera o pagamento", () => {
+    const end = "2026-10-25T10:00:00Z";
+    // O ciclo venceria no dia 25, dentro da margem do fim do período: só o pagamento libera.
+    expect(isMonthlyCycleDue("2026-09-25", new Date("2026-10-25T09:00:00Z"), end)).toBe(false);
+    // No meio de um trimestre, renova normalmente.
+    expect(isMonthlyCycleDue("2026-09-25", new Date("2026-10-25T09:00:00Z"), "2026-12-25T10:00:00Z")).toBe(true);
   });
 });
 

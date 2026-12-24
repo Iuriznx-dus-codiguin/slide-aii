@@ -2,17 +2,23 @@
 slug: planos-e-precos
 title: Planos e preços
 category: planos
-keywords: plano, preço, assinatura, mensal, trimestral, anual, avulso, pagar, comprar, pricing
+keywords: plano, preço, assinatura, edu, pro, enterprise, mensal, trimestral, anual, avulso, pagar, comprar, pricing
 ---
-## Compra avulsa
+São dois planos de assinatura, EDU e PRO, e o Enterprise, por contrato. Os recursos são os mesmos em todos: o que muda é o volume de créditos.
 
-| Plano | Preço | Créditos |
-| --- | --- | --- |
-| Geração única | R$ 14,90 | 500 créditos permanentes, sem renovação |
+## EDU — 1.000 créditos por mês
 
-## PRO — 1.700 créditos por mês
+Para estudantes e professores. Rende cerca de 6 apresentações de 10 slides com falas por mês (ou 8 sem falas).
 
-Cerca de 10 apresentações de 10 slides com falas por mês (ou 14 sem falas).
+| Ciclo | Preço | Equivale a | Desconto |
+| --- | --- | --- | --- |
+| Mensal | R$ 19,90/mês | — | — |
+| Trimestral | R$ 50,90/trimestre | R$ 16,97/mês | 15% |
+| Anual | R$ 157,90/ano | R$ 13,16/mês | 34% |
+
+## PRO — 2.000 créditos por mês
+
+Para uso frequente, como professores que produzem aulas toda semana. Rende cerca de 12 apresentações de 10 slides com falas por mês (ou 16 sem falas).
 
 | Ciclo | Preço | Equivale a | Desconto |
 | --- | --- | --- | --- |
@@ -20,30 +26,32 @@ Cerca de 10 apresentações de 10 slides com falas por mês (ou 14 sem falas).
 | Trimestral | R$ 88,90/trimestre | R$ 29,63/mês | 15% |
 | Anual | R$ 276,90/ano | R$ 23,08/mês | 34% |
 
-## MAX — uso ilimitado*
+## Enterprise — sob consulta
 
-| Ciclo | Preço | Equivale a | Desconto |
-| --- | --- | --- | --- |
-| Mensal | R$ 147,00/mês | — | — |
-| Trimestral | R$ 375,00/trimestre | R$ 125,00/mês | 15% |
-| Anual | R$ 1.164,00/ano | R$ 97,00/mês | 34% |
+Para escolas, instituições e equipes. Volume de créditos, preço e condições são definidos em contrato. Fale com o [atendimento corporativo](/suporte/corporativo) e veja [Enterprise: planos para escolas e empresas](/ajuda/plano-enterprise).
 
-\* Uso ilimitado para uma pessoa, dentro da Política de Uso Justo: até 8.500 créditos por ciclo mensal (5 vezes o PRO, cerca de 50 apresentações de 10 slides com falas) e 12 gerações por hora. Veja [Limites de uso](/ajuda/limites-de-uso).
+## Créditos avulsos
+
+| Opção | Preço | Créditos |
+| --- | --- | --- |
+| Pagamento único | R$ 14,90 | 500 créditos permanentes, sem assinatura |
+
+Servem para uma entrega pontual ou como reforço de quem já assina.
 
 ## Todos os planos incluem
 
-Editor completo, assistente de edição por IA, exportação em PowerPoint, PDF e imagem, link público e suporte.
+Editor completo, assistente de IA, gráficos, imagens, falas dos apresentadores, exportação em PowerPoint, PDF e imagem, link público e suporte.
 
 ## Condições
 
-- Assinaturas renovam automaticamente ao fim de cada período.
+- Assinaturas renovam automaticamente ao fim de cada período. O Enterprise segue a vigência do contrato.
+- Nos ciclos trimestral e anual, a cota de créditos também renova todo mês.
 - Você pode cancelar quando quiser e mantém o acesso até o fim do período pago.
 - Direito de arrependimento: 7 dias após a compra, com reembolso integral.
-- Assinaturas não têm bônus de ativação: o trimestral e o anual têm desconto no preço.
 
 Condições completas nos [Termos de Uso](/termos#planos).
 
 ## Relacionados
 
-- [Diferenças entre avulso, PRO e MAX](/ajuda/planos-pro-e-max)
+- [EDU, PRO ou Enterprise: qual escolher](/ajuda/qual-plano-escolher)
 - [Formas de pagamento](/ajuda/formas-de-pagamento)

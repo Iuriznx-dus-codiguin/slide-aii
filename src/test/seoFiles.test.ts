@@ -36,7 +36,9 @@ describe("llms.txt", () => {
     expect(llms.startsWith("# SlideAI\n\n> ")).toBe(true);
     expect(llms).toContain(PLAN_PRICES.single.replace("R$ ", "R$ "));
     expect(llms).toContain(`PRO a partir de ${PLAN_PRICES.mensal}`);
-    expect(llms).toContain(`MAX a partir de ${PLAN_PRICES.max_mensal}`);
+    expect(llms).toContain(`EDU a partir de ${PLAN_PRICES.edu_mensal}`);
+    expect(llms).toContain("Enterprise sob consulta");
+    expect(llms).not.toMatch(/\bMAX\b|1\.700|ilimitad/i);
   });
 
   it("linka todos os guias de template", () => {

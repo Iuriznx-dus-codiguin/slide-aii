@@ -3,13 +3,13 @@
 // página e dados estruturados nunca divergem; os números vêm das constantes
 // de cobrança.
 import {
-  CREDITS_PER_SLIDE, DEPTH_CREDITS, MAX_USAGE_MULTIPLIER, PLAN_MONTHLY_CREDITS, PLAN_PRICES, SINGLE_PURCHASE_CREDITS,
-  SPEECHES_CREDITS, estimatedDecks,
+  CREDITS_PER_SLIDE, DEPTH_CREDITS, PLAN_MONTHLY_CREDITS, PLAN_PRICES, SINGLE_PURCHASE_CREDITS, SPEECHES_CREDITS,
+  estimatedDecks,
 } from "@/lib/cakto";
-import { FAIR_USE_HOURLY_GENERATIONS } from "@/lib/fairUse";
 
 const fmt = (n: number) => n.toLocaleString("pt-BR");
-const MAX_CREDITS = PLAN_MONTHLY_CREDITS.max_mensal;
+const EDU = PLAN_MONTHLY_CREDITS.edu_mensal;
+const PRO = PLAN_MONTHLY_CREDITS.mensal;
 
 export interface Faq { q: string; a: string }
 
@@ -50,7 +50,11 @@ export const FAQ_GROUPS: { title: string; /** Nome curto, no seletor do celular.
     items: [
       {
         q: "Existe plano gratuito?",
-        a: `Não. Criar a conta é grátis, e você configura a apresentação e vê o custo em créditos antes de pagar. Para gerar é preciso ter créditos: o pagamento único custa ${PLAN_PRICES.single}, dá ${SINGLE_PURCHASE_CREDITS} créditos que não expiram e não vira assinatura.`,
+        a: `Não. Criar a conta é grátis, e você configura a apresentação e vê o custo em créditos antes de pagar. Para gerar é preciso ter créditos: assine a partir de ${PLAN_PRICES.edu_mensal} ou compre ${SINGLE_PURCHASE_CREDITS} créditos avulsos por ${PLAN_PRICES.single}, sem assinatura.`,
+      },
+      {
+        q: "Qual é a diferença entre EDU, PRO e Enterprise?",
+        a: `Os recursos são os mesmos; muda o volume. O EDU dá ${fmt(EDU)} créditos por mês (cerca de ${estimatedDecks(EDU)} apresentações de 10 slides com falas) e atende estudantes e professores. O PRO dá ${fmt(PRO)} (cerca de ${estimatedDecks(PRO)}), para quem produz aulas e apresentações toda semana. O Enterprise é para escolas, instituições e equipes, com volume, preço e condições definidos em contrato.`,
       },
       {
         q: "Como funcionam os créditos?",
@@ -62,19 +66,23 @@ export const FAQ_GROUPS: { title: string; /** Nome curto, no seletor do celular.
       },
       {
         q: "Posso cancelar a assinatura quando quiser?",
-        a: "Sim, sem multa. Os planos PRO e MAX podem ser cancelados a qualquer momento: a renovação para e você mantém o acesso até o fim do período já pago. Depois disso, suas apresentações saem do ar e podem ser restauradas por 30 dias, reativando um plano ou comprando créditos.",
+        a: "Sim, sem multa. Os planos EDU e PRO podem ser cancelados a qualquer momento: a renovação para e você mantém o acesso até o fim do período já pago. Depois disso, suas apresentações saem do ar e podem ser restauradas por 30 dias, reativando um plano ou comprando créditos.",
       },
       {
         q: "Por quanto tempo minhas apresentações ficam no ar?",
-        a: "Com um plano PRO ou MAX ativo, todas ficam no ar enquanto o plano durar. Com créditos avulsos, cada apresentação fica no ar por 3 meses depois de gerada, e cada nova compra renova o prazo de todas. Se o plano terminar, for reembolsado ou a renovação não for paga, elas saem do ar (links e portfólio deixam de abrir) e podem ser restauradas por 30 dias; depois disso, são excluídas de vez.",
+        a: "Com um plano ativo, todas ficam no ar enquanto o plano durar. Com créditos avulsos, cada apresentação fica no ar por 3 meses depois de gerada, e cada nova compra renova o prazo de todas. Se o plano terminar, for reembolsado ou a renovação não for paga, elas saem do ar (links e portfólio deixam de abrir) e podem ser restauradas por 30 dias; depois disso, são excluídas de vez.",
       },
       {
         q: "E se eu me arrepender da compra?",
         a: "Você tem 7 dias corridos, contados da compra, para desistir e receber o reembolso integral, como prevê o Código de Defesa do Consumidor. Basta falar com o suporte; os créditos daquela compra são cancelados.",
       },
       {
-        q: "Quanto posso usar no plano MAX?",
-        a: `Até ${MAX_USAGE_MULTIPLIER}x mais que no PRO, para uma pessoa. Pela Política de Uso Justo, o teto é de ${fmt(MAX_CREDITS)} créditos por ciclo mensal (cerca de ${estimatedDecks(MAX_CREDITS)} apresentações de 10 slides com falas) e ${FAIR_USE_HOURLY_GENERATIONS} gerações por hora. Os detalhes estão nos Termos de Uso.`,
+        q: "Posso trocar de plano?",
+        a: "Sim. O upgrade vale assim que o pagamento é confirmado, com a cota completa do novo plano. Ao mudar para um plano menor, o atual segue até o fim do período já pago e o novo começa em seguida, sem perder dias. Cada plano é uma assinatura separada: cancele a renovação da anterior para não ser cobrado pelas duas.",
+      },
+      {
+        q: "Como contratar para a minha escola ou empresa?",
+        a: "Clique em Fale conosco, no plano Enterprise, e conte quantas pessoas vão usar e o que elas precisam. O atendimento corporativo recebe o pedido e responde com uma proposta de volume, preço e prazo.",
       },
     ],
   },

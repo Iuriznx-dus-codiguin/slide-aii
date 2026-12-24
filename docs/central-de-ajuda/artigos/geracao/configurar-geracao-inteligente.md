@@ -26,7 +26,7 @@ Referência completa de cada campo da tela **Criar apresentação** e do que ele
 
 Antes de gerar, o formulário mostra a soma dos créditos e o saldo que vai sobrar. Se o saldo não cobrir, o botão vira **Continuar para pagamento** — sua configuração fica salva.
 
-No plano MAX o custo não aparece, porque o uso é ilimitado dentro da Política de Uso Justo. Veja [Limites de uso e uso justo](/ajuda/limites-de-uso).
+Os créditos saem primeiro da cota mensal e depois do bônus. Veja [Quanto custa cada apresentação](/ajuda/custo-por-apresentacao).
 
 ## Pré-preenchimento
 

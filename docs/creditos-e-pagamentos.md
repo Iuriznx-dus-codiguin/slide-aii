@@ -2,65 +2,109 @@
 
 Referência do comportamento atual. Os textos para o cliente estão nos [Termos de Uso](../src/pages/Terms.tsx) (seções 5 a 9) e na Central de Ajuda (categoria `planos`). Qualquer mudança aqui exige atualizar os dois e o `LEGAL.termsVersion`.
 
-## Constantes
+## Onde os planos são definidos
+
+**Fonte única: [`supabase/functions/_shared/plans.ts`](../supabase/functions/_shared/plans.ts).** Nomes, preços, cotas, descontos, recursos de cada cartão, links de checkout e custo da geração saem dali para o app (`src/lib/cakto.ts` só reexporta), o webhook, os e-mails, o suporte com IA, os Termos, o FAQ e os dados estruturados da home.
+
+O banco precisa da cota para renovar e cobrar sem depender do app, por isso repete os números em `plan_monthly_credits` e `single_purchase_credits` (migração 0021). O teste `src/test/plansParity.test.ts` falha se os dois lados divergirem; `helpCenterContent.test.ts` e `seoFiles.test.ts` fazem o mesmo com os artigos de ajuda e o `llms.txt`.
+
+### Abrir as vendas do EDU (ou trocar um link)
+
+1. Crie a oferta na Cakto com o preço da tabela abaixo.
+2. Cole o link em `CHECKOUT_URLS`, em `_shared/plans.ts`. É o único lugar: o botão deixa de mostrar "Assinaturas em breve" e o webhook passa a reconhecer a oferta.
+3. Rode `npm run build` e `npm test`, publique o site e as funções `cakto-webhook`, `email-dispatcher` e `support-chat`.
+
+Enquanto o link estiver vazio, o botão fica desativado. Se um pagamento chegar por uma oferta que não está no mapa, ninguém é creditado com o plano errado: a equipe recebe o alerta `payment_plan_not_resolved`.
+
+## Tabela de preços
+
+**O valor cobrado é o da oferta no painel da Cakto**: mudar um preço aqui exige mudar a oferta lá. O webhook avisa a equipe (`payment_price_mismatch`) quando o valor recebido é diferente do anunciado.
+
+| Plano | Preço | Equivale a | Desconto sobre o mensal | Créditos |
+| --- | --- | --- | --- | --- |
+| EDU mensal | R$ 19,90/mês | — | — | 1.000/mês |
+| EDU trimestral | R$ 50,90/trimestre | R$ 16,97/mês | 15% | 1.000/mês |
+| EDU anual | R$ 157,90/ano | R$ 13,16/mês | 34% | 1.000/mês |
+| PRO mensal | R$ 34,90/mês | — | — | 2.000/mês |
+| PRO trimestral | R$ 88,90/trimestre | R$ 29,63/mês | 15% | 2.000/mês |
+| PRO anual | R$ 276,90/ano | R$ 23,08/mês | 34% | 2.000/mês |
+| Enterprise | Sob consulta | — | — | Definidos em contrato |
+| Créditos avulsos | R$ 14,90 | — | — | 500 permanentes |
+
+Não há plano gratuito. Os recursos são os mesmos em todos os planos: muda o volume.
+
+## Limites e custos
 
 | Constante | Valor | Fonte |
 | --- | --- | --- |
-| Créditos por slide | 10 (5 a 20 slides) | `src/lib/cakto.ts`, `generate-presentation` |
+| Créditos por slide | 10 (5 a 20 slides) | `_shared/plans.ts` |
 | Profundidade | curto 10 · equilibrado 20 · longo 30 | idem |
 | Falas dos apresentadores | 50 | idem |
-| Compra avulsa | R$ 14,90 → 500 créditos de bônus | `cakto-webhook/lib.ts` |
-| Cota PRO | 1.700 por ciclo mensal (≈ 10 apresentações de 10 slides com falas) | `plan_monthly_credits` |
-| Teto MAX (uso justo) | 8.500 por ciclo mensal (5x o PRO, ≈ 50 apresentações) | `plan_monthly_credits` |
-| Bônus de ativação | Não há (removido na tabela de 10/2026) | — |
 | Apresentação de referência das estimativas | 170 (10 slides, equilibrada, com falas) | `REFERENCE_DECK_CREDITS` |
 | Gerações por hora | 12 (dev: 5/h e 5/dia) | `generate-presentation` |
 | Assistente de edição | 10 mensagens e 3 edições complexas por apresentação | `chat-editor` |
 | Regenerar falas | 5 por apresentação | `regenerate-speeches` |
 | Imagens por IA no editor | 15/h | `fetch-image` |
 
-`src/lib/fairUse.ts` reúne os limites citados nos Termos. Os testes de paridade (`src/test/plansParity.test.ts`) conferem preços, créditos e custo da geração entre o front, as edge functions, o webhook e a função `plan_monthly_credits` da migração mais recente.
-
-## Tabela de preços (10/2026)
-
-Fonte: `PLAN_PRICE_CENTS` em `src/lib/cakto.ts` (espelhado em `supabase/functions/_shared/plans.ts`). **O valor cobrado é o da oferta no painel da Cakto**: mudar um preço aqui exige mudar a oferta lá.
-
-| Plano | Preço | Equivale a | Desconto sobre o mensal | Antes (exibido riscado) | Créditos |
-| --- | --- | --- | --- | --- | --- |
-| Avulso | R$ 14,90 | — | — | — | 500 permanentes |
-| PRO mensal | R$ 34,90/mês | — | — | R$ 49,90 | 1.700/mês |
-| PRO trimestral | R$ 88,90/trimestre | R$ 29,63/mês | 15% | R$ 127,90 | 1.700/mês |
-| PRO anual | R$ 276,90/ano | R$ 23,08/mês | 34% | R$ 397,90 | 1.700/mês |
-| MAX mensal | R$ 147,00/mês | — | — | R$ 147,90 | 8.500/mês (uso justo) |
-| MAX trimestral | R$ 375,00/trimestre | R$ 125,00/mês | 15% | R$ 377,90 | 8.500/mês (uso justo) |
-| MAX anual | R$ 1.164,00/ano | R$ 97,00/mês | 34% | R$ 1.175,00 | 8.500/mês (uso justo) |
-
-O anual tem 34% (e não 33%) para que o MAX anual fique abaixo do preço anterior. Os cards só mostram o selo de redução sobre o preço anterior a partir de 5% (o MAX caiu cerca de 1%; ele aparece só riscado).
+`src/lib/fairUse.ts` reúne os limites citados nos Termos.
 
 ## Acesso (`can_user_generate` / `decideEntitlement`)
 
 | Situação | Resultado |
 | --- | --- |
 | Desenvolvedor/admin | Liberado (`dev`) |
-| Assinatura vigente (ativa, ou cancelada antes de `subscription_renews_at`) | Saldo = bônus + cota do ciclo. Faltou saldo: PRO → `insufficient_credits`; MAX → `fair_use_limit` (com `resets_at`) |
+| Assinatura ou contrato vigente (ativo, ou cancelado antes de `subscription_renews_at`) | Saldo = bônus + cota do ciclo. Faltou saldo: `insufficient_credits`, com a data da próxima cota |
 | Avulso | Saldo = bônus (+ mensal residual, normalmente 0) |
 | Sem assinatura vigente (vencida, cancelada após o período, inadimplente, sem plano) | **Bônus continua valendo** (`bonus_only`); sem bônus suficiente → `subscription_canceled` / `subscription_expired` / `insufficient_credits` / `no_plan` |
 
-Com a assinatura encerrada, a sobra da cota mensal não vale mais (`consume_credits` ignora a cota e `ensure_monthly_credits` não renova).
+Quem autoriza e cobra é o banco; o app só espelha a regra para mostrar saldo e avisos.
 
 ## Eventos de pagamento (`cakto-webhook`)
 
-| Evento | Efeito |
-| --- | --- |
-| Compra avulsa | +500 de bônus. Sem assinatura vigente: plano vira `single` e a sobra mensal é zerada |
-| Assinatura criada ou renovada | Plano ativo, `renews_at` = agora + período, cota redefinida (reancora o ciclo). Sem bônus de ativação |
-| Cancelamento | `subscription_status = canceled`; acesso e cota até `renews_at` |
-| Reembolso / chargeback | Estorna só o que o pedido concedeu (idempotente por pedido): avulso, até 500 de bônus. Assinatura: encerra na hora (`plan = free`) e zera a cota. Caso ambíguo: vai para revisão manual (`webhook_refund_review`) |
-| Recusa, Pix/boleto gerado, abandono | Ignorado |
+O webhook identifica a conta, o plano e o pedido. O efeito é decidido no banco, numa transação com o perfil travado.
+
+| Evento | Função | Efeito |
+| --- | --- | --- |
+| Créditos avulsos | `apply_single_purchase` | +500 de bônus, com ou sem assinatura |
+| Primeira assinatura | `apply_subscription_payment` → `activated` | Plano ativo e cota completa |
+| Renovação | → `renewed` | Cota volta ao valor do plano (não acumula) e o período é estendido |
+| Plano maior, ou o mesmo plano num período maior | → `upgraded` / `changed` | Vale na hora, com a cota completa. A sobra do plano anterior não é somada |
+| Plano menor, ou período menor que o já pago | → `scheduled` | Fica em `profiles.scheduled_plan` e começa quando o período pago terminar. Nenhum crédito entra antes |
+| Cancelamento | `apply_subscription_cancel` | Acesso e cota até `subscription_renews_at` |
+| Pausa / retomada | `apply_subscription_pause` | Suspende ou devolve a vigência |
+| Reembolso / chargeback | `apply_order_refund` | Desfaz só o que aquele pedido concedeu. Caso ambíguo: revisão manual (`refund_needs_review`) |
+| Recusa, atraso, Pix/boleto gerado, abandono | — | Nenhum crédito. Recusa e atraso ligam o alerta de cobrança, que tira as apresentações do ar |
+
+Cada plano é uma assinatura separada na Cakto. Na troca, a anterior precisa ser cancelada lá: a equipe recebe o alerta `subscription_overlap`, e o cliente, a orientação por e-mail.
+
+### Proteção contra créditos duplicados
+
+1. `payment_events` recusa o mesmo evento repetido (`event_type` + pedido).
+2. `plan_payments.order_key` é único: um pedido credita uma vez, mesmo que a Cakto mande `purchase_approved`, `subscription_created` e reentregas do mesmo pagamento, inclusive ao mesmo tempo.
+3. Um evento que falhou no meio, ou que chegou sem conta ou plano reconhecido, é processado de novo quando reenviado.
+4. `protect_billing_columns` impede que o cliente altere plano, saldo, cota ou troca agendada; as funções de cobrança só podem ser chamadas pelo servidor.
 
 ## Ciclo mensal
 
-A cota renova um mês depois de `credits_cycle_anchor` (data da ativação ou da última renovação). A renovação é preguiçosa: acontece no próximo débito. A interface calcula o mesmo valor (`isMonthlyCycleDue`).
+A cota renova um mês depois de `credits_cycle_anchor` (data da ativação ou da última renovação), inclusive no trimestral, no anual e no Enterprise. A renovação é preguiçosa: acontece no próximo débito, e a interface calcula o mesmo valor (`isMonthlyCycleDue`).
+
+**Sem pagamento, sem cota nova:** no fim do período pago a cota não renova sozinha (`CYCLE_END_MARGIN_DAYS`). Quem libera é o pagamento da renovação. Assim, um atraso não gera um mês grátis, e um trimestre rende exatamente três cotas.
+
+## Enterprise
+
+1. O cliente chega por **Fale conosco** (`/suporte/corporativo`), um atendimento com IA própria que reúne os dados da instituição e nunca informa preço (`supabase/functions/support-chat/enterprise.ts`).
+2. Com o pedido completo, a equipe recebe o alerta `enterprise_lead`. Os pedidos ficam em **/admin/suporte → Corporativo**.
+3. Fechada a proposta, a equipe cria o contrato na mesma tela: conta, cota mensal e vigência (`admin_save_enterprise_contract`). A cota entra na hora e renova todo mês até o fim.
+4. Ajuste de cota vale no ciclo atual (só a diferença). Encerrar tira a cota na hora. O contrato não renova por cobrança automática.
+
+O contrato vale para **uma conta**. Várias contas da mesma instituição pedem um contrato para cada uma.
+
+## Testes
+
+| O que | Como rodar |
+| --- | --- |
+| Regras no banco: contratação, renovação, upgrade, downgrade, cancelamento, falha, reembolso, duplicidade, Enterprise e permissões | `scripts/billing-db-test/run.sh` (Postgres local; veja o cabeçalho do arquivo) |
+| Webhook, planos, acesso, telas e atendimento corporativo | `npm test` |
 
 ## Pontos de atenção
 

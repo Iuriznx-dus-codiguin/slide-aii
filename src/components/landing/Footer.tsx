@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import { BrandLogo } from "@/components/BrandLogo";
+import { ENTERPRISE_CONTACT_PATH } from "@/lib/cakto";
 import { LEGAL, supplierLines } from "@/lib/legal";
 
 // Links para os guias de modelo mais buscados: ajudam visitantes e buscadores
@@ -40,6 +41,7 @@ export const Footer = () => {
               <li><a href="/#pricing" className="hover:text-foreground transition-colors">Preços</a></li>
               <li><Link to="/gerar" className="hover:text-foreground transition-colors">Criar apresentação</Link></li>
               <li><Link to="/templates" className="hover:text-foreground transition-colors">Templates</Link></li>
+              <li><Link to={ENTERPRISE_CONTACT_PATH} className="hover:text-foreground transition-colors">Escolas e empresas</Link></li>
             </ul>
           </div>
 

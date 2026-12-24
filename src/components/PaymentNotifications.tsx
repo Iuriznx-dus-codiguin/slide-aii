@@ -4,7 +4,7 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { useEntitlement } from "@/hooks/useEntitlement";
-import { isSubscriptionPlan, PLAN_LABELS } from "@/lib/cakto";
+import { isEnterprisePlan, isSubscriptionPlan, PLAN_LABELS } from "@/lib/cakto";
 
 const PAYMENT_SUCCESS_MESSAGE = "🎉 Compra realizada com sucesso! SlideAI agradece a sua contribuição 🎉";
 
@@ -86,7 +86,9 @@ export const PaymentNotifications = () => {
   }, []);
 
   useEffect(() => {
-    if (!user || ent.loading || !isSubscriptionPlan(ent.plan) || ent.subscription_status !== "active") return;
+    // Contrato Enterprise e plano com troca agendada não renovam por cobrança automática.
+    if (!user || ent.loading || !isSubscriptionPlan(ent.plan) || isEnterprisePlan(ent.plan) || ent.scheduled_plan) return;
+    if (ent.subscription_status !== "active") return;
     if (renewalDays === null || renewalDays < 0 || renewalDays > 5) return;
 
     const today = new Date().toISOString().slice(0, 10);
@@ -96,7 +98,23 @@ export const PaymentNotifications = () => {
     const label = renewalDays === 0 ? "hoje" : `em ${renewalDays} dia${renewalDays === 1 ? "" : "s"}`;
     toast.info(`Sua assinatura ${PLAN_LABELS[ent.plan] ?? "SlideAI"} renova ${label}.`);
     window.localStorage.setItem(key, "shown");
-  }, [user, ent.loading, ent.plan, ent.subscription_status, ent.subscription_renews_at, renewalDays]);
+  }, [user, ent.loading, ent.plan, ent.subscription_status, ent.subscription_renews_at, ent.scheduled_plan, renewalDays]);
+
+  // Plano menor pago durante um período vigente: nenhum crédito entra agora,
+  // então o aviso vem do próprio agendamento.
+  const scheduledUntil = ent.scheduled_plan?.renews_at ?? null;
+  const knownSchedule = useRef<string | null | undefined>(undefined);
+  useEffect(() => {
+    if (ent.loading) return;
+    const before = knownSchedule.current;
+    knownSchedule.current = scheduledUntil;
+    if (before === undefined || before === scheduledUntil || !ent.scheduled_plan) return;
+    const { plan, starts_at } = ent.scheduled_plan;
+    toast.success(
+      `Pagamento confirmado! O ${PLAN_LABELS[plan] ?? "novo plano"} começa em ${new Date(starts_at).toLocaleDateString("pt-BR")}, quando o período atual terminar.`,
+      { id: "plan-scheduled", duration: 10_000 },
+    );
+  }, [ent.loading, ent.scheduled_plan, scheduledUntil]);
 
   // Cada evento da Cakto vira uma transação de créditos (ou mudança de status);
   // a animação reage ao que de fato aconteceu, sem depender de refresh.
@@ -122,6 +140,15 @@ export const PaymentNotifications = () => {
               break;
             case "subscription_renewal":
               celebratePayment(`🔄 Assinatura renovada! Seus ${fmt(tx.amount)} créditos do mês foram recarregados.`);
+              break;
+            case "subscription_upgrade":
+              celebratePayment(`⚡ Upgrade feito! ${fmt(tx.amount)} créditos do novo plano liberados.`);
+              break;
+            case "enterprise_activation":
+              celebratePayment(`🎉 Contrato Enterprise ativo! ${fmt(tx.amount)} créditos do mês liberados.`);
+              break;
+            case "subscription_change":
+              toast.success(`Seu novo plano começou: ${fmt(tx.amount)} créditos do mês liberados.`);
               break;
             case "refund_revoke":
               toast.info("Reembolso processado. Os créditos daquela compra foram retirados.");

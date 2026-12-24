@@ -171,7 +171,7 @@ Para quando qualquer compra for reconhecida. Só com consentimento.
 Base para "quanto rende cada opção" (`creditos-e-pagamentos.md`):
 - uma apresentação de 10 slides custa 120 créditos (com falas, 170);
 - as estimativas de volume usam a de 170: o avulso (500 créditos) rende cerca de 3;
-- o PRO tem 1.700 créditos por mês, cerca de 10 apresentações; o MAX, até 8.500 (5x o PRO), cerca de 50;
+- o EDU tem 1.000 créditos por mês, cerca de 6 apresentações; o PRO, 2.000, cerca de 12; o Enterprise, o volume do contrato;
 - assinaturas não têm bônus de ativação (desde a tabela de 10/2026).
 
 ### 6.3 Checkout e pagamento pendente
@@ -188,9 +188,9 @@ Base para "quanto rende cada opção" (`creditos-e-pagamentos.md`):
 | ID | E-mail | Gatilho (Cakto) | Cat. | Conteúdo-chave | Botão | Prior. |
 | --- | --- | --- | --- | --- | --- | --- |
 | `purchase_single` | "500 créditos liberados" | `purchase_approved` (avulso) | T | Saldo atual; quantas apresentações cabem; dica de tema do perfil | Criar apresentação | 1 |
-| `subscription_created` | "Boas-vindas ao PRO" (ou MAX) | `subscription_created` / primeira `purchase_approved` | T | Plano, créditos do mês, data da próxima renovação, forma de pagamento, se renova sozinho | Criar apresentação | 1 |
-| `subscription_upgraded` | "Agora você é MAX" | Troca para um plano superior | T | O que mudou (8.500 créditos por mês, uso justo) | Criar apresentação | 1 |
-| `subscription_downgraded` | "Seu plano foi alterado" | Troca para um plano inferior | T | Nova cota a partir de quando | Ver plano | 3 |
+| `subscription_created` | "Boas-vindas ao PRO" (ou EDU) | `subscription_created` / primeira `purchase_approved` | T | Plano, créditos do mês, data da próxima renovação, forma de pagamento, se renova sozinho | Criar apresentação | 1 |
+| `subscription_upgraded` | "Agora você é PRO" | Troca para um plano superior | T | O que mudou (2.000 créditos por mês) | Criar apresentação | 1 |
+| `plan_change_scheduled` | "Sua troca de plano está agendada" | Troca para um plano inferior | T | Nova cota a partir de quando | Ver plano | 3 |
 | `renewal_reminder_d5` / `_d3` / `_d1` | Lembrete de renovação | `next_payment_date` (ou `subscription_renews_at`) − 5, 3 e 1 dias | A | **Automática:** data, valor, cartão final; "não precisa fazer nada". **Manual:** data, valor, link de pagamento. **Cancelada:** "seu acesso termina em X" | Automática: Ver plano. Manual: Renovar agora. Cancelada: Reativar | 1 |
 | `renewal_success` | "Renovado! Seus créditos do mês chegaram" | `subscription_renewed` / `subscription_late_recovered` | T | Créditos renovados, próxima data, resumo do mês anterior (apresentações criadas) | Criar apresentação | 1 |
 | `renewal_refused` | "Não conseguimos renovar seu plano" | `subscription_renewal_refused` | A | Motivo genérico; o acesso continua até o fim do período; quando a Cakto tenta de novo (`retry_interval`, `max_retries`) | Atualizar pagamento ou pagar agora | 1 |
@@ -215,10 +215,9 @@ Base para "quanto rende cada opção" (`creditos-e-pagamentos.md`):
 | ID | E-mail | Gatilho | Cat. | Conteúdo-chave | Prior. |
 | --- | --- | --- | --- | --- | --- |
 | `credits_low` | "Seus créditos estão acabando" | Depois de uma geração, saldo abaixo de 120 (uma apresentação de 10 slides) | A | Saldo; quanto falta. Avulso: comprar mais ou assinar. Assinante: data da renovação ou upgrade | 2 |
-| `credits_monthly_renewed` | "Seus 1.700 créditos do mês chegaram" | Novo ciclo da cota (`ensure_monthly_credits`) | A | Ideias de tema do perfil | 2 |
+| `credits_monthly_renewed` | "Seus créditos do mês chegaram" | Novo ciclo da cota (`ensure_monthly_credits`) | A | Ideias de tema do perfil | 2 |
 | `bonus_granted` | "+500 créditos de bônus" | Bônus concedido pelo suporte ou em promoção | T | Permanentes; saldo total | 2 |
 | `generation_refunded` | "Tivemos um problema e seus créditos voltaram" | Estorno automático (`stale_timeout` ou falha) | T | Quanto voltou; tentar de novo | 2 |
-| `fair_use_80` | "Você já usou 80% do uso justo deste mês" | MAX com 80% da cota | A | Data da renovação | 3 |
 
 ### 6.7 Já existentes
 
@@ -233,10 +232,10 @@ Ganham o novo padrão visual e a saudação adaptada:
 
 | Situação | Link |
 | --- | --- |
-| Primeira compra | Checkout do plano sugerido (`CHECKOUT_URLS` em `src/lib/cakto.ts`), ou a página de planos do app para escolher |
+| Primeira compra | Checkout do plano sugerido (`CHECKOUT_URLS` em `supabase/functions/_shared/plans.ts`), ou a página de planos do app para escolher |
 | Renovação manual | 1º: cobrança pendente da Cakto (Pix ou boleto do evento mais recente da mesma assinatura). 2º: `checkoutUrl` da assinatura. 3º: checkout do mesmo plano |
 | Recusa e atraso | Portal da Cakto para atualizar o cartão (se houver) ou `checkoutUrl` da assinatura |
-| Upgrade | Checkout do MAX no mesmo ciclo (`max_mensal`, `max_trimestral`, `max_anual`) |
+| Upgrade | Do EDU para o PRO no mesmo ciclo; do PRO, atendimento corporativo (Enterprise) |
 | Reativação após cancelamento | Checkout do mesmo plano e ciclo |
 | Carrinho abandonado | `checkoutUrl` do próprio evento |
 
@@ -257,7 +256,7 @@ Parte da base já publicada (`supabase/functions/_shared/emailTemplates.ts`): ca
 | **Cartão do plano** | Plano, valor, próxima data, forma de pagamento ("Visa final 4323" ou "Pix") e se renova sozinho |
 | **Medidor de créditos** | Barra com saldo e "dá para ~4 apresentações" |
 | **Ideias para você** | 2 ou 3 temas do perfil da pessoa, cada um com link para `/gerar?tema=…` (parâmetro novo, que preenche o tema no formulário) |
-| **Comparador** | Mini-tabela avulso × PRO × MAX (nutrição D3) |
+| **Comparador** | Mini-tabela EDU × PRO × Enterprise × avulso (nutrição D3) |
 | **Faixa de garantia** | "Pagamento seguro · Cancele quando quiser · 7 dias para desistir" |
 | **Cor de destaque por situação** | Roxo (padrão), verde `#16A34A` (sucesso), âmbar `#D97706` (atenção), vermelho `#DC2626` (recusa ou atraso), sempre com texto, nunca só cor |
 | **Rodapé de marketing** | "Você recebe estes e-mails porque aceitou receber dicas do SlideAI. Gerenciar preferências · Descadastrar" |
@@ -276,7 +275,7 @@ Todos continuam com versão em texto puro, pré-visualização (`npm run email:p
 >
 > **Para começar, escolha como quer usar:**
 > - **Avulso, R$ 14,90:** 500 créditos, cerca de 3 apresentações, sem assinatura.
-> - **PRO, R$ 34,90/mês:** 1.700 créditos por mês, cerca de 10 apresentações.
+> - **PRO, R$ 34,90/mês:** 2.000 créditos por mês, cerca de 12 apresentações.
 >
 > [Escolher meu plano]
 >
@@ -292,7 +291,7 @@ Todos continuam com versão em texto puro, pré-visualização (`npm run email:p
 >
 > **[ 5 dias ]** · PRO Mensal · R$ 34,90 · Pix
 >
-> Renovando até 12/11, os 1.700 créditos do próximo mês chegam na hora, e seu bônus continua guardado.
+> Renovando até 12/11, os 2.000 créditos do próximo mês chegam na hora, e seu bônus continua guardado.
 >
 > [Renovar com Pix]
 
@@ -312,7 +311,7 @@ Todos continuam com versão em texto puro, pré-visualização (`npm run email:p
 
 > Assunto: Não conseguimos renovar seu plano
 >
-> Oi, Lucas. A renovação do seu **MAX Mensal** não passou no cartão final 1188. Acontece: limite, cartão vencido ou bloqueio do banco.
+> Oi, Lucas. A renovação do seu **EDU Mensal** não passou no cartão final 1188. Acontece: limite, cartão vencido ou bloqueio do banco.
 >
 > Seu acesso continua até **20/11**, e a Cakto tenta de novo em 1 dia. Se preferir resolver agora, leva um minuto:
 >
@@ -327,7 +326,8 @@ Todos continuam com versão em texto puro, pré-visualização (`npm run email:p
 > | Opção | Preço | Rende |
 > | --- | --- | --- |
 > | Avulso | R$ 14,90 | ~3 apresentações |
-> | PRO Mensal | R$ 34,90/mês | ~10 por mês |
+> | EDU Mensal | R$ 19,90/mês | ~6 por mês |
+> | PRO Mensal | R$ 34,90/mês | ~12 por mês |
 >
 > Seminário, TCC ou trabalho em grupo: tem opção para cada fase do semestre.
 >
@@ -386,7 +386,7 @@ Os eventos da Resend (`email_events`) entram no painel `/__dev`, junto com a con
 | --- | --- | --- |
 | **1. Receita e confiança** | Campos de pagamento no perfil; `email_schedule` + `email-dispatcher` + cron; novos componentes visuais; `welcome` com escolha de plano; compra avulsa; assinatura criada; upgrade; lembretes D-5/3/1 (automática, manual e cancelada); renovação feita; recusa; atraso; reativação; cancelamento; pedido de reembolso; reembolso; contestação; recusa na primeira compra | Toda mudança de dinheiro tem e-mail, e toda renovação manual tem link |
 | **2. Conversão** | Consentimento no cadastro + preferências + descadastro (`List-Unsubscribe`) + Política atualizada; nutrição D1–D30; Pix e boleto pendentes; carrinho abandonado; saldo baixo; créditos do mês; bônus; primeira apresentação; estorno de geração; fim de acesso D-3; webhook da Resend e painel | Quem cadastrou e não comprou é acompanhado com respeito |
-| **3. Retenção** | Reconquista D+7/D+30; onboarding incompleto; uso justo 80%; downgrade; pausa; Termos atualizados; testes A/B de assunto | Menos cancelamento, base reativada |
+| **3. Retenção** | Reconquista D+7/D+30; onboarding incompleto; downgrade; pausa; Termos atualizados; testes A/B de assunto | Menos cancelamento, base reativada |
 
 Cada fase vira um PR, com pré-visualização de todos os modelos e testes de: escolha do texto por situação, datas, deduplicação e respeito às preferências.
 

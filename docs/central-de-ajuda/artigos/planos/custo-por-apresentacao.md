@@ -37,9 +37,10 @@ As estimativas dos planos contam apresentações de 10 slides, equilibradas, **c
 
 | Plano | Créditos | Com falas | Sem falas |
 | --- | --- | --- | --- |
-| Compra avulsa | 500 | cerca de 3 | 4 |
-| PRO | 1.700 por mês | 10 por mês | 14 por mês |
-| MAX (uso justo) | 8.500 por mês | 50 por mês | 70 por mês |
+| EDU | 1.000 por mês | cerca de 6 por mês | 8 por mês |
+| PRO | 2.000 por mês | cerca de 12 por mês | 16 por mês |
+| Enterprise | Definidos em contrato | Conforme a cota | Conforme a cota |
+| Créditos avulsos | 500 | cerca de 3 | 4 |
 
 ## O que não é cobrado
 

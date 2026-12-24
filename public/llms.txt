@@ -10,7 +10,7 @@
 - Editor visual com assistente de edição por IA em linguagem natural.
 - Link público com modo tela cheia e contagem de visualizações; portfólio público opcional.
 - Créditos: 10 por slide, mais 10, 20 ou 30 pela profundidade do texto e 50 pelas falas. O custo aparece antes de gerar e volta se a geração falhar por problema da plataforma.
-- Preços (BRL): geração única R$ 14,90 (500 créditos permanentes); PRO a partir de R$ 34,90/mês (1.700 créditos por mês); MAX a partir de R$ 147,00/mês (uso ilimitado para uma pessoa, dentro da Política de Uso Justo). Cancelamento a qualquer momento e 7 dias para desistir com reembolso integral.
+- Preços (BRL): EDU a partir de R$ 19,90/mês (1.000 créditos por mês, para estudantes e professores); PRO a partir de R$ 34,90/mês (2.000 créditos por mês, para uso frequente); Enterprise sob consulta (escolas, instituições e equipes, com volume e condições em contrato); créditos avulsos R$ 14,90 (500 créditos permanentes, sem assinatura). Cancelamento a qualquer momento e 7 dias para desistir com reembolso integral.
 - Privacidade: dados tratados conforme a LGPD; as apresentações não são usadas para treinar modelos de IA e ficam privadas até o usuário publicar.
 
 ## Páginas principais

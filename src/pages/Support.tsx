@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { ArrowLeft, BookOpen, CheckCircle2, Clock3, LifeBuoy, Menu, MessageSquarePlus, PanelLeftClose } from "lucide-react";
+import { ArrowLeft, BookOpen, Building2, CheckCircle2, Clock3, LifeBuoy, Menu, MessageSquarePlus, PanelLeftClose } from "lucide-react";
 import type { ChatStatus, UIMessage } from "ai";
 import { BrandLogo } from "@/components/BrandLogo";
 import { Conversation, ConversationContent, ConversationEmptyState, ConversationScrollButton } from "@/components/ai-elements/conversation";
@@ -10,24 +10,40 @@ import { Shimmer } from "@/components/ai-elements/shimmer";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import { ENTERPRISE_CONTACT_PATH } from "@/lib/cakto";
 import { supabase } from "@/integrations/supabase/client";
 import { getSessionId } from "@/lib/errorCapture";
 import { toast } from "sonner";
 
-type Thread = { id: string; ticket_id: string | null; subject: string | null; state: string; updated_at: string };
+type Channel = "support" | "enterprise";
+type Thread = { channel: Channel; id: string; ticket_id: string | null; subject: string | null; state: string; updated_at: string };
 type StoredMessage = { id: string; role: "user" | "assistant" | "system"; content: string; created_at: string };
 
-const welcomeMessage = (id = "welcome"): UIMessage => ({
+const WELCOME: Record<Channel, string> = {
+  support: "Olá! Sou o suporte inteligente do SlideAI. Posso orientar sobre geração, edição, animações, imagens, exportação, planos, pagamentos, conta e portfólio. Como posso ajudar?",
+  enterprise: "Olá! Este é o atendimento corporativo do SlideAI, para escolas, instituições e equipes.\n\nPara a nossa equipe preparar uma proposta, me conte: qual é a instituição e quantas pessoas devem usar a plataforma?",
+};
+const welcomeMessage = (channel: Channel = "support", id = `welcome-${channel}`): UIMessage => ({
   id,
   role: "assistant",
-  parts: [{ type: "text", text: "Olá! Sou o suporte inteligente do SlideAI. Posso orientar sobre geração, edição, animações, imagens, exportação, planos, pagamentos, conta e portfólio. Como posso ajudar?" }],
+  parts: [{ type: "text", text: WELCOME[channel] }],
 });
+
+/** Atalhos para quem não sabe por onde começar: preenchem a caixa, sem enviar. */
+const ENTERPRISE_STARTERS = [
+  { label: "Sou de uma escola", text: "Represento a escola [nome] e temos cerca de [número] professores interessados em usar o SlideAI." },
+  { label: "Sou de uma faculdade ou curso", text: "Represento a instituição [nome], com cerca de [número] alunos e professores que usariam o SlideAI." },
+  { label: "É para uma equipe ou empresa", text: "Represento a empresa [nome] e somos uma equipe de [número] pessoas que faz apresentações com frequência." },
+];
 
 const toUIMessage = (message: StoredMessage): UIMessage => ({
   id: message.id,
   role: message.role === "system" ? "assistant" : message.role,
   parts: [{ type: "text", text: message.content }],
 });
+
+/** Endereço do atendimento corporativo: /suporte/corporativo (ENTERPRISE_CONTACT_PATH). */
+const ENTERPRISE_SLUG = ENTERPRISE_CONTACT_PATH.split("/").pop();
 
 export default function Support() {
   const { conversationId } = useParams<{ conversationId?: string }>();
@@ -37,25 +53,42 @@ export default function Support() {
   const [status, setStatus] = useState<ChatStatus>("ready");
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
-  const isNew = !conversationId || conversationId === "nova";
+  const enterprise = conversationId === ENTERPRISE_SLUG;
+  const isNew = !conversationId || conversationId === "nova" || enterprise;
+  const thread = threads.find((t) => t.id === conversationId);
+  const channel: Channel = isNew ? (enterprise ? "enterprise" : "support") : thread?.channel ?? "support";
+  const corporate = channel === "enterprise";
 
   const focusComposer = useCallback(() => window.setTimeout(() => textareaRef.current?.focus(), 80), []);
 
+  // Deixa o primeiro [campo] selecionado: basta digitar por cima.
+  const fillComposer = (text: string) => {
+    const el = textareaRef.current;
+    if (!el) return;
+    el.value = text;
+    el.dispatchEvent(new Event("input", { bubbles: true }));
+    el.focus();
+    const start = text.indexOf("[");
+    if (start >= 0) el.setSelectionRange(start, text.indexOf("]") + 1);
+  };
+
   const loadThreads = useCallback(async () => {
     const { data, error } = await supabase.from("support_conversations")
-      .select("id,ticket_id,subject,state,updated_at").order("updated_at", { ascending: false });
+      .select("id,ticket_id,subject,state,updated_at,channel").order("updated_at", { ascending: false });
     if (error) return toast.error("Não foi possível carregar os atendimentos.");
     setThreads((data as Thread[]) ?? []);
   }, []);
 
   useEffect(() => {
-    document.title = "Suporte — SlideAI";
-    loadThreads();
-  }, [loadThreads]);
+    document.title = corporate ? "Atendimento corporativo — SlideAI" : "Suporte — SlideAI";
+  }, [corporate]);
+
+  useEffect(() => { void loadThreads(); }, [loadThreads]);
 
   useEffect(() => {
     if (isNew) {
-      setMessages([welcomeMessage()]);
+      setMessages([welcomeMessage(enterprise ? "enterprise" : "support")]);
+      setStatus("ready");
       focusComposer();
       return;
     }
@@ -68,12 +101,12 @@ export default function Support() {
           navigate("/suporte/nova", { replace: true });
         } else {
           const restored = ((data as StoredMessage[]) ?? []).filter((m) => m.role !== "system").map(toUIMessage);
-          setMessages(restored.length ? restored : [welcomeMessage(`welcome-${conversationId}`)]);
+          setMessages(restored.length ? restored : [welcomeMessage("support", `welcome-${conversationId}`)]);
         }
         setStatus("ready");
         focusComposer();
       });
-  }, [conversationId, focusComposer, isNew, navigate]);
+  }, [conversationId, enterprise, focusComposer, isNew, navigate]);
 
   const send = async ({ text }: PromptInputMessage) => {
     const value = text.trim();
@@ -83,7 +116,7 @@ export default function Support() {
     setStatus("submitted");
     try {
       const { data, error } = await supabase.functions.invoke("support-chat", {
-        body: { message: value, conversation_id: isNew ? null : conversationId },
+        body: { message: value, conversation_id: isNew ? null : conversationId, channel },
         headers: { "x-slideai-session": getSessionId() },
       });
       if (error || data?.error) throw error ?? new Error(data.error);
@@ -108,24 +141,27 @@ export default function Support() {
 
   const threadList = (
     <div className="flex h-full flex-col bg-muted/30">
-      <div className="border-b border-border p-4">
+      <div className="space-y-2 border-b border-border p-4">
         <Button className="w-full" onClick={() => navigate("/suporte/nova")}>
           <MessageSquarePlus className="h-4 w-4" /> Novo atendimento
+        </Button>
+        <Button variant="outline" className="w-full" onClick={() => navigate(ENTERPRISE_CONTACT_PATH)}>
+          <Building2 className="h-4 w-4" /> Escolas e empresas
         </Button>
       </div>
       <div className="flex-1 overflow-y-auto p-2">
         {threads.length === 0 ? (
           <p className="px-3 py-8 text-center text-xs text-muted-foreground">Seus atendimentos aparecerão aqui.</p>
-        ) : threads.map((thread) => (
-          <button key={thread.id} onClick={() => navigate(`/suporte/${thread.id}`)}
-            className={`mb-1 w-full rounded-md px-3 py-3 text-left transition-colors ${conversationId === thread.id ? "bg-background shadow-sm" : "hover:bg-background/70"}`}>
+        ) : threads.map((item) => (
+          <button key={item.id} onClick={() => navigate(`/suporte/${item.id}`)}
+            className={`mb-1 w-full rounded-md px-3 py-3 text-left transition-colors ${conversationId === item.id ? "bg-background shadow-sm" : "hover:bg-background/70"}`}>
             <div className="flex items-center justify-between gap-2">
-              <span className="truncate text-sm font-semibold">{thread.subject || "Atendimento"}</span>
-              {thread.state === "resolved" || thread.state === "closed" ? <CheckCircle2 className="h-3.5 w-3.5 text-success" /> : <Clock3 className="h-3.5 w-3.5 text-primary" />}
+              <span className="truncate text-sm font-semibold">{item.subject || "Atendimento"}</span>
+              {item.state === "resolved" || item.state === "closed" ? <CheckCircle2 className="h-3.5 w-3.5 text-success" /> : <Clock3 className="h-3.5 w-3.5 text-primary" />}
             </div>
             <div className="mt-1 flex items-center justify-between text-[11px] text-muted-foreground">
-              <span>{thread.ticket_id ?? "Suporte"}</span>
-              <span>{new Date(thread.updated_at).toLocaleDateString("pt-BR")}</span>
+              <span>{item.ticket_id ?? "Suporte"}{item.channel === "enterprise" ? " · Corporativo" : ""}</span>
+              <span>{new Date(item.updated_at).toLocaleDateString("pt-BR")}</span>
             </div>
           </button>
         ))}
@@ -140,7 +176,7 @@ export default function Support() {
         <div className="flex min-w-0 items-center gap-1 sm:gap-3">
           <Link to="/dashboard" aria-label="Voltar ao dashboard" className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"><ArrowLeft className="h-5 w-5 text-muted-foreground" /></Link>
           <BrandLogo size={34} wordmarkClassName="hidden min-[400px]:inline" />
-          <Badge variant="secondary" className="hidden sm:inline-flex">Suporte</Badge>
+          <Badge variant="secondary" className="hidden sm:inline-flex">{corporate ? "Atendimento corporativo" : "Suporte"}</Badge>
         </div>
         <div className="flex shrink-0 items-center gap-2">
           {/* No celular só o ícone: o texto empurrava o cabeçalho para fora da tela em 320px. */}
@@ -159,9 +195,13 @@ export default function Support() {
         {sidebarOpen && <aside className="hidden w-72 shrink-0 border-r border-border md:block">{threadList}</aside>}
         <main className="relative flex min-w-0 flex-1 flex-col">
           <div className="flex h-14 items-center justify-between border-b border-border px-4 md:px-6">
-            <div>
-              <h1 className="text-sm font-bold">{isNew ? "Novo atendimento" : threads.find((t) => t.id === conversationId)?.subject || "Atendimento"}</h1>
-              <p className="text-[11px] text-muted-foreground">Histórico sincronizado com sua conta</p>
+            <div className="min-w-0">
+              <h1 className="truncate text-sm font-bold">{isNew ? (corporate ? "Plano Enterprise: fale conosco" : "Novo atendimento") : thread?.subject || "Atendimento"}</h1>
+              <p className="text-[11px] text-muted-foreground">
+                {corporate
+                  ? thread?.state === "escalated" ? "Com a nossa equipe. Respondemos aqui e por e-mail, em até 1 dia útil." : "Proposta com volume, preço e condições para a sua instituição"
+                  : "Histórico sincronizado com sua conta"}
+              </p>
             </div>
             <Button variant="ghost" size="icon" className="hidden md:inline-flex" onClick={() => setSidebarOpen((value) => !value)} title="Alternar histórico" aria-label={sidebarOpen ? "Ocultar histórico" : "Mostrar histórico"}>
               <PanelLeftClose className={`h-4 w-4 ${sidebarOpen ? "" : "rotate-180"}`} />
@@ -177,14 +217,21 @@ export default function Support() {
                   </MessageContent>
                 </Message>
               ))}
-              {status === "submitted" && <Message from="assistant"><MessageContent><Shimmer>Pensando e consultando a central de ajuda...</Shimmer></MessageContent></Message>}
+              {status === "submitted" && <Message from="assistant"><MessageContent><Shimmer>{corporate ? "Lendo sua mensagem..." : "Pensando e consultando a central de ajuda..."}</Shimmer></MessageContent></Message>}
+              {corporate && isNew && status !== "submitted" && messages.length === 1 && (
+                <div className="flex flex-wrap gap-2">
+                  {ENTERPRISE_STARTERS.map((s) => (
+                    <Button key={s.label} type="button" variant="outline" size="sm" onClick={() => fillComposer(s.text)}>{s.label}</Button>
+                  ))}
+                </div>
+              )}
             </ConversationContent>
             <ConversationScrollButton />
           </Conversation>
 
           <div className="border-t border-border bg-background p-3 md:p-4">
             <PromptInput onSubmit={send} className="mx-auto max-w-3xl">
-              <PromptInputTextarea ref={textareaRef} aria-label="Mensagem para o suporte" placeholder="Descreva sua dúvida sobre o SlideAI..." disabled={status === "submitted"} />
+              <PromptInputTextarea ref={textareaRef} aria-label="Mensagem para o suporte" placeholder={corporate ? "Conte sobre a sua instituição e o que ela precisa..." : "Descreva sua dúvida sobre o SlideAI..."} disabled={status === "submitted"} />
               <PromptInputFooter className="justify-end">
                 <PromptInputSubmit status={status} disabled={status === "submitted"} />
               </PromptInputFooter>
