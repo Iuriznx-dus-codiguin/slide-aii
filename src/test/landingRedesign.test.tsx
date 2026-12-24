@@ -168,7 +168,7 @@ describe("landing — trocas automáticas", () => {
   afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
   /** O tempo real controla a troca, mesmo sem eventos de animação CSS. */
   const tick = () => act(() => { vi.advanceTimersByTime(7000); });
-  const cycle = () => screen.getAllByRole("button", { pressed: true }).map((b) => b.textContent?.replace(/-\d+%/, ""));
+  const cycle = () => screen.getAllByRole("button", { pressed: true }).map((b) => b.textContent?.replace(/(-|até )\d+%/, ""));
   const tab = () => screen.getByRole("tab", { selected: true }).textContent;
 
   it("os planos passam por trimestral, anual e mensal, e o botão de assinar acompanha", () => {

@@ -72,7 +72,7 @@ describe("Central de Ajuda", () => {
   });
 
   it("nenhum artigo cita valores da tabela antiga nem o bônus de ativação como vigente", () => {
-    const stale = /\bMAX\b|ilimitad|1\.700|8\.500|147,00|375,00|1\.164|3\.200|16\.000|49,90|127,90|397,90|147,90|377,90|1\.175|dez vezes|bônus de ativação (do|de \d|vale)/;
+    const stale = /\bMAX\b|ilimitad|1\.700|8\.500|147,00|375,00|1\.164|3\.200|16\.000|49,90\/mês|127,90|397,90|147,90|377,90|1\.175|dez vezes|bônus de ativação (do|de \d|vale)/;
     const hits = articles.filter((a) => stale.test(a.content)).map((a) => `${a.slug}: ${a.content.match(stale)?.[0]}`);
     expect(hits).toEqual([]);
   });

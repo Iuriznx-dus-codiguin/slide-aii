@@ -7,7 +7,7 @@
 // scripts/email-preview.ts. O envio e a reavaliação ficam em lifecycle.ts.
 import { type Block, type EmailContent, type EmailKind, SITE_URL } from "./emailTemplates.ts";
 import {
-  CHECKOUT_URLS, checkoutUrlFor, cycleDiscountPct, cycleOf, ENTERPRISE_CONTACT_PATH, ENTERPRISE_PRICE_LABEL,
+  CHECKOUT_URLS, checkoutUrlFor, cycleDiscountLabel, cycleOf, ENTERPRISE_CONTACT_PATH, ENTERPRISE_PRICE_LABEL,
   estimatedDecks, isEduPlan, isEnterprisePlan, isSubscriptionPlan, type PaidPlan, PLAN_LABELS, PLAN_MONTHLY_CREDITS,
   PLAN_PRICES, planFor, REFERENCE_DECK_CREDITS, SINGLE_PURCHASE_CREDITS, TYPICAL_DECK_CREDITS,
 } from "./plans.ts";
@@ -398,7 +398,7 @@ const B: Record<LifecycleTemplate, Builder> = {
           blocks: [
             { p: `Fiz as contas para você: uma apresentação de 10 slides usa **${TYPICAL_DECK_CREDITS} créditos** (com falas do apresentador, ${REFERENCE_DECK_CREDITS}). As estimativas abaixo contam apresentações com falas.` },
             compareBlock,
-            { p: `No EDU e no PRO, o trimestral sai **${cycleDiscountPct("trimestral")}%** e o anual **${cycleDiscountPct("anual")}%** mais barato que o mensal. Para quem cria toda semana, é o que mais compensa.` },
+            { p: `No EDU e no PRO, o trimestral sai **${cycleDiscountLabel("trimestral")}** e o anual **${cycleDiscountLabel("anual")}** mais barato que o mensal. Para quem cria toda semana, é o que mais compensa.` },
             { guarantee: true },
           ],
           cta: { label: "Comparar e escolher", url: l.plans() },

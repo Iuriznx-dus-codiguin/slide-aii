@@ -23,7 +23,7 @@ As estimativas contam apresentações de 10 slides com falas (170 créditos). Se
 - **Várias pessoas ou um volume maior que o do PRO:** Enterprise.
 - **Só uma entrega, sem assinatura:** 500 créditos avulsos por R$ 14,90, cerca de 3 apresentações com falas ou 4 sem.
 
-O trimestral sai 15% mais barato que o mensal, e o anual, 34%.
+O trimestral sai até 16% mais barato que o mensal (16% no EDU e 15% no PRO), e o anual, 34%.
 
 ## Posso combinar?
 

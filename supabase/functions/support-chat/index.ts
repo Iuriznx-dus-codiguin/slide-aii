@@ -9,7 +9,7 @@ import { sendPlatformEmail } from "../_shared/email.ts";
 import { hourBucket, raiseOpsAlert } from "../_shared/opsAlerts.ts";
 import {
   ENTERPRISE_CONTACT_PATH, PLAN_MONTHLY_CREDITS, PLAN_PRICES, REFERENCE_DECK_CREDITS, SINGLE_PURCHASE_CREDITS,
-  TYPICAL_DECK_CREDITS, cycleDiscountPct, estimatedDecks,
+  TYPICAL_DECK_CREDITS, cycleDiscountLabel, estimatedDecks,
 } from "../_shared/plans.ts";
 import {
   type EnterpriseLead, LEAD_LABELS, PRICE_BY_TEAM_REPLY, enterpriseSystemPrompt, inventsPrice, leadIsReady, mergeLead,
@@ -247,7 +247,7 @@ CONTEXTO OPERACIONAL DO PRODUTO:
 - Após gerar, o usuário é levado ao editor manual; também pode visualizar, compartilhar e exportar em PDF/PPTX.
 - O dashboard organiza apresentações, edições, links, exportações, visualizações e lixeira.
 - O perfil possui dados pessoais, assinatura, segurança e portfólio público em /u/usuario com apresentações publicadas.
-- Planos atuais: ${PLANS_CONTEXT}. O trimestral e o anual saem ${cycleDiscountPct("trimestral")}% e ${cycleDiscountPct("anual")}% mais baratos que o mensal. ${PLAN_CHANGE_CONTEXT}. Uma apresentação de 10 slides equilibrada usa ${TYPICAL_DECK_CREDITS} créditos (com falas, ${REFERENCE_DECK_CREDITS}); as estimativas de "apresentações" usam a de ${REFERENCE_DECK_CREDITS}. Pagamentos aprovados atualizam a conta automaticamente.
+- Planos atuais: ${PLANS_CONTEXT}. O trimestral e o anual saem ${cycleDiscountLabel("trimestral")} e ${cycleDiscountLabel("anual")} mais baratos que o mensal. ${PLAN_CHANGE_CONTEXT}. Uma apresentação de 10 slides equilibrada usa ${TYPICAL_DECK_CREDITS} créditos (com falas, ${REFERENCE_DECK_CREDITS}); as estimativas de "apresentações" usam a de ${REFERENCE_DECK_CREDITS}. Pagamentos aprovados atualizam a conta automaticamente.
 - Para perguntas legítimas sobre esses fluxos que não tenham artigo exato, dê uma orientação útil baseada somente neste contexto e faça no máximo uma pergunta objetiva se faltar um dado essencial.
 
 ESCOPO ESTRITO:

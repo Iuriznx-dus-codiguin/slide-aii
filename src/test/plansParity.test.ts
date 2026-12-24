@@ -66,17 +66,21 @@ describe("tabela de planos", () => {
     expect(app.PLAN_PRICES).toEqual({
       single: "R$ 14,90",
       edu_mensal: "R$ 19,90/mês",
-      edu_trimestral: "R$ 50,90/trimestre",
+      edu_trimestral: "R$ 49,90/trimestre",
       edu_anual: "R$ 157,90/ano",
       mensal: "R$ 34,90/mês",
       trimestral: "R$ 88,90/trimestre",
       anual: "R$ 276,90/ano",
     });
-    expect((["edu_trimestral", "edu_anual", "trimestral", "anual"] as const).map(app.monthlyEquivalent)).toEqual(["16,97", "13,16", "29,63", "23,08"]);
+    expect((["edu_trimestral", "edu_anual", "trimestral", "anual"] as const).map(app.monthlyEquivalent)).toEqual(["16,63", "13,16", "29,63", "23,08"]);
   });
 
-  it("EDU e PRO têm o mesmo desconto em cada período: o seletor mostra um selo só", () => {
-    for (const plan of ["trimestral", "edu_trimestral"] as const) expect(app.cycleDiscountPct(plan), plan).toBe(15);
+  it("descontos por período; quando EDU e PRO diferem, o selo comum diz \"até\"", () => {
+    expect(app.cycleDiscountPct("edu_trimestral")).toBe(16);
+    expect(app.cycleDiscountPct("trimestral")).toBe(15);
+    expect(app.cycleDiscountLabel("trimestral")).toBe("até 16%");
+    expect(app.cycleDiscountLabel("anual")).toBe("34%");
+    expect(app.MAX_DISCOUNT_PCT).toBe(34);
     for (const plan of ["anual", "edu_anual"] as const) expect(app.cycleDiscountPct(plan), plan).toBe(34);
     expect(app.cycleDiscountPct("mensal")).toBe(0);
   });

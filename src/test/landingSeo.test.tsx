@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it } from "vitest";
+import { OFFER_ITEMS } from "@/components/landing/pricingOffers";
 import { Pricing } from "@/components/landing/Pricing";
 import { render as renderPage } from "@/entry-server";
 import { PLAN_MONTHLY_CREDITS, SINGLE_PURCHASE_CREDITS, checkoutUrlFor } from "@/lib/cakto";
@@ -47,7 +48,7 @@ describe("home — metadados e promessas", () => {
   it("três planos, na ordem EDU, PRO e Enterprise, sem nada da tabela antiga", () => {
     const { container } = render(<MemoryRouter><Pricing /></MemoryRouter>);
     expect(screen.getAllByRole("heading", { name: /^Plano / }).map((h) => h.textContent)).toEqual(["Plano EDU", "Plano PRO", "Plano Enterprise"]);
-    expect(container.textContent).not.toMatch(/\bMAX\b|1\.700|8\.500|147,00|375,00|1\.164|49,90|ilimitad/i);
+    expect(container.textContent).not.toMatch(/\bMAX\b|1\.700|8\.500|147,00|375,00|1\.164|ilimitad/i);
     expect(screen.queryByLabelText(/Preço anterior/)).toBeNull();
   });
 
@@ -73,13 +74,15 @@ describe("home — metadados e promessas", () => {
   it("preços e descontos de cada período vêm da tabela", () => {
     render(<MemoryRouter><Pricing /></MemoryRouter>);
     // Trimestral (predefinido).
-    expect(screen.getByText("50,90")).toBeInTheDocument();
+    expect(screen.getByText("49,90")).toBeInTheDocument();
     expect(screen.getByText("88,90")).toBeInTheDocument();
-    // O desconto aparece no seletor e nos dois cartões de assinatura.
-    expect(screen.getAllByText("-15%")).toHaveLength(3);
+    // Cada cartão mostra o próprio desconto; o seletor vale para os dois.
+    expect(screen.getAllByText("-16%")).toHaveLength(1);
+    expect(screen.getAllByText("-15%")).toHaveLength(1);
+    expect(screen.getAllByText("até 16%")).toHaveLength(1);
     expect(screen.getAllByText("-34%")).toHaveLength(1);
-    // 3 × 19,90 − 50,90 e 3 × 34,90 − 88,90.
-    expect(screen.getByText(/Economize R\$\s8,80/)).toBeInTheDocument();
+    // 3 × 19,90 − 49,90 e 3 × 34,90 − 88,90.
+    expect(screen.getByText(/Economize R\$\s9,80/)).toBeInTheDocument();
     expect(screen.getByText(/Economize R\$\s15,80/)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: /Anual/ }));
@@ -87,14 +90,36 @@ describe("home — metadados e promessas", () => {
     expect(screen.getByText("276,90")).toBeInTheDocument();
     // 12 × 19,90 − 157,90 e 12 × 34,90 − 276,90.
     expect(screen.getByText(/Economize R\$\s80,90/)).toBeInTheDocument();
-    expect(screen.getByText(/Economize R\$\s141,90/)).toBeInTheDocument();
+    expect(screen.getByText(/^Economize R\$\s141,90$/)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: /Mensal/ }));
-    expect(screen.queryByText(/Economize/)).toBeNull();
+    expect(screen.queryByText(/^Economize R\$\s[\d,]+$/)).toBeNull();
     expect(screen.getByText("19,90")).toBeInTheDocument();
     expect(screen.getByText("34,90")).toBeInTheDocument();
-    // Avulso: extra discreto, fora dos cartões.
-    expect(screen.getByRole("link", { name: "Comprar 500 créditos" })).toBeInTheDocument();
-    expect(screen.getByText(/500 créditos por R\$ 14,90/)).toBeInTheDocument();
+    // Avulso: porta de entrada sem assinatura, fora dos três cartões.
+    const single = screen.getByRole("heading", { name: "Não quer começar com uma assinatura?" }).closest(".ticket") as HTMLElement;
+    expect(single).toHaveTextContent("14,90");
+    expect(single).toHaveTextContent("500 créditos que não expiram");
+    expect(within(single).getByRole("link", { name: "Comprar 500 créditos" })).toBeInTheDocument();
+  });
+
+  it("destaca o EDU para estudantes e professores e o PRO como recomendado", () => {
+    render(<MemoryRouter><Pricing /></MemoryRouter>);
+    const slot = (name: string) => screen.getByRole("heading", { name }).closest("article")!.parentElement!;
+    expect(slot("Plano EDU")).toHaveTextContent("Ideal para estudantes e professores");
+    expect(slot("Plano PRO")).toHaveTextContent("Recomendado");
+  });
+
+  it("o letreiro só promete o que a tabela cobre e pode ser pausado", () => {
+    const { container } = render(<MemoryRouter><Pricing /></MemoryRouter>);
+    const text = OFFER_ITEMS.join(" | ");
+    const discounts = [...text.matchAll(/(\d+)%/g)].map((m) => Number(m[1]));
+    expect(discounts).toEqual([34]);
+    expect(text).toContain("EDU por R$ 13,16/mês no plano anual");
+    expect(text).toContain("Economize R$ 141,90 no PRO anual");
+    // A cópia que emenda o letreiro não é lida duas vezes.
+    expect(container.querySelectorAll(".tape-front ul:not([aria-hidden])")).toHaveLength(1);
+    fireEvent.click(screen.getByRole("button", { name: "Pausar animações dos planos" }));
+    expect(screen.getByRole("button", { name: "Retomar animações dos planos" })).toBeInTheDocument();
   });
 });

@@ -23,7 +23,7 @@ Enquanto o link estiver vazio, o botão fica desativado. Se um pagamento chegar 
 | Plano | Preço | Equivale a | Desconto sobre o mensal | Créditos |
 | --- | --- | --- | --- | --- |
 | EDU mensal | R$ 19,90/mês | — | — | 1.000/mês |
-| EDU trimestral | R$ 50,90/trimestre | R$ 16,97/mês | 15% | 1.000/mês |
+| EDU trimestral | R$ 49,90/trimestre | R$ 16,63/mês | 16% | 1.000/mês |
 | EDU anual | R$ 157,90/ano | R$ 13,16/mês | 34% | 1.000/mês |
 | PRO mensal | R$ 34,90/mês | — | — | 2.000/mês |
 | PRO trimestral | R$ 88,90/trimestre | R$ 29,63/mês | 15% | 2.000/mês |

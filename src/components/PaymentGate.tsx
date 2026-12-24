@@ -4,9 +4,9 @@ import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import {
-  BILLING_CYCLES, ENTERPRISE_CONTACT_PATH, ENTERPRISE_PRICE_LABEL, FAMILY_AUDIENCE, FAMILY_FEATURES, FAMILY_NAMES,
+  BILLING_CYCLES, ENTERPRISE_CONTACT_PATH, ENTERPRISE_PRICE_LABEL, FAMILY_AUDIENCE, FAMILY_BADGES, FAMILY_FEATURES, FAMILY_NAMES,
   PLAN_LABELS, PLAN_MONTHLY_CREDITS, PLAN_PRICES, PLAN_PRICE_CENTS, SINGLE_PURCHASE_CREDITS, checkoutUrlFor,
-  cycleDiscountPct, estimatedDecks, familyOf, formatBRL, monthlyEquivalent, planFor, planRank,
+  cycleDiscountLabel, estimatedDecks, formatBRL, monthlyEquivalent, planFor, planRank,
   type BillingCycle, type PaidPlan, type SubscriptionFamily,
 } from "@/lib/cakto";
 import { useEntitlement } from "@/hooks/useEntitlement";
@@ -24,14 +24,17 @@ const CYCLE_LABELS: Record<BillingCycle, string> = { mensal: "Mensal", trimestra
 const CYCLE_PERIOD: Record<BillingCycle, string> = { mensal: "/mês", trimestral: "/trimestre", anual: "/ano" };
 const fmt = (n: number) => n.toLocaleString("pt-BR");
 
-const PlanColumn = ({ icon, name, audience, price, detail, volume, features, cta, highlight, badge }: {
+const PlanColumn = ({ icon, name, audience, price, detail, volume, features, cta, highlight, badge, ribbon }: {
   icon: ReactNode; name: string; audience: string; price: ReactNode; detail: ReactNode; volume: ReactNode;
-  features: readonly string[]; cta: ReactNode; highlight?: boolean; badge?: string;
+  features: readonly string[]; cta: ReactNode; highlight?: boolean; badge?: string; ribbon?: string;
 }) => (
   <section aria-label={`Plano ${name}`} className={cn(
     "relative flex flex-col rounded-2xl p-4 sm:p-5",
-    highlight ? "border-2 border-primary bg-primary/[0.04] shadow-elegant max-md:order-first" : "border border-border bg-card",
+    highlight ? "border-2 border-primary bg-primary/[0.04] shadow-elegant max-md:order-first" : ribbon ? "border-2 border-[hsl(42_100%_62%)] bg-card" : "border border-border bg-card",
   )}>
+    {ribbon && (
+      <p className="absolute left-1/2 top-0 -translate-x-1/2 -translate-y-1/2 whitespace-nowrap rounded-lg bg-[hsl(42_100%_62%)] px-2.5 py-1.5 text-[11px] font-bold leading-none text-[hsl(252_40%_12%)]">{ribbon}</p>
+    )}
     <div className="flex min-h-6 items-center justify-between gap-2">
       <h3 className="flex items-center gap-2 font-display text-lg font-bold">
         <span className="text-primary" aria-hidden>{icon}</span>{name}
@@ -151,7 +154,8 @@ export const PaymentGate = ({ open, onClose, onUnlocked }: Props) => {
         name={FAMILY_NAMES[family]}
         audience={FAMILY_AUDIENCE[family]}
         highlight={highlight}
-        badge={isCurrent ? "Seu plano" : highlight ? "Recomendado" : undefined}
+        ribbon={highlight ? undefined : FAMILY_BADGES[family]}
+        badge={isCurrent ? "Seu plano" : highlight ? FAMILY_BADGES.pro : undefined}
         price={<>R$ {formatBRL(PLAN_PRICE_CENTS[plan])}<span className="text-sm font-medium text-muted-foreground">{CYCLE_PERIOD[cycle]}</span></>}
         detail={cycle === "mensal" ? "Cancele quando quiser" : `Equivalente a R$ ${monthlyEquivalent(plan)}/mês`}
         volume={<>
@@ -199,7 +203,7 @@ export const PaymentGate = ({ open, onClose, onUnlocked }: Props) => {
         {/* Toggle para assinaturas — trimestral é o predefinido */}
         <div className="flex justify-center mb-5">
           <div className="inline-flex items-center gap-1 p-1 rounded-full bg-muted border border-border">
-            {BILLING_CYCLES.map((c) => cycleButton(c, CYCLE_LABELS[c], c === "mensal" ? undefined : `-${cycleDiscountPct(c)}%`))}
+            {BILLING_CYCLES.map((c) => cycleButton(c, CYCLE_LABELS[c], c === "mensal" ? undefined : cycleDiscountLabel(c).replace(/^(?=\d)/, "-")))}
           </div>
         </div>
 
@@ -214,7 +218,7 @@ export const PaymentGate = ({ open, onClose, onUnlocked }: Props) => {
           </div>
         )}
 
-        <div className="grid gap-3 md:grid-cols-3">
+        <div className="grid gap-5 pt-2 md:grid-cols-3 md:gap-3">
           {subscription("edu")}
           {subscription("pro")}
           <PlanColumn
@@ -236,11 +240,14 @@ export const PaymentGate = ({ open, onClose, onUnlocked }: Props) => {
           />
         </div>
 
-        <div className="mt-3 flex flex-col gap-3 rounded-2xl border border-border bg-muted/30 p-4 sm:flex-row sm:items-center">
-          <Coins className="hidden h-5 w-5 shrink-0 text-primary sm:block" aria-hidden />
+        <div className="mt-4 flex flex-col gap-3 rounded-2xl bg-[hsl(42_100%_62%/0.18)] p-4 sm:flex-row sm:items-center sm:gap-4 sm:px-5">
+          <span className="hidden h-11 w-11 shrink-0 place-items-center rounded-full bg-[hsl(42_100%_62%)] text-[hsl(252_40%_12%)] sm:grid" aria-hidden><Coins className="h-5 w-5" /></span>
           <p className="flex-1 text-xs leading-relaxed text-muted-foreground">
-            <strong className="block text-sm text-foreground">{familyOf(ent.plan) === "free" ? "Só uma entrega?" : "Precisa de créditos extras?"} {PLAN_PRICES.single}</strong>
-            {SINGLE_PURCHASE_CREDITS} créditos em pagamento único, ≈ {estimatedDecks(SINGLE_PURCHASE_CREDITS)} apresentações. Não expiram e não viram assinatura.
+            <strong className="block text-sm text-foreground">
+              {ent.subscription_current ? "Precisa de créditos extras?" : "Não quer começar com uma assinatura?"}
+            </strong>
+            {ent.subscription_current ? "Reforce o saldo" : "Experimente"} com {SINGLE_PURCHASE_CREDITS} créditos avulsos por {PLAN_PRICES.single}: ≈ {estimatedDecks(SINGLE_PURCHASE_CREDITS)} apresentações,
+            em pagamento único. Não expiram e não viram assinatura.
           </p>
           <Button size="sm" variant="outline" className="gap-1.5" onClick={() => startCheckout("single")}>
             Comprar {SINGLE_PURCHASE_CREDITS} créditos <ExternalLink className="h-3 w-3" />

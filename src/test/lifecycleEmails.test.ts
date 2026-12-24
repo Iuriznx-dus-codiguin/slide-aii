@@ -120,7 +120,7 @@ describe("todos os modelos", () => {
   });
 
   it("nenhum e-mail promete bônus de ativação nem cita a tabela antiga", () => {
-    const stale = /bônus de ativação|bônus na primeira|3\.200|16\.000|49,90|147,90|\b800\b|1\.700|8\.500|147,00|375,00|1\.164|ilimitad/i;
+    const stale = /bônus de ativação|bônus na primeira|3\.200|16\.000|49,90\/mês|147,90|\b800\b|1\.700|8\.500|147,00|375,00|1\.164|ilimitad/i;
     expect(rendered.filter((r) => stale.test(`${r.e.subject} ${r.e.preheader} ${r.text}`)).map((r) => r.name)).toEqual([]);
     const d3 = rendered.find((r) => r.name === "ciclo-nutricao-d3-profissional")!.text;
     expect(d3).toContain("R$ 19,90/mês | 1.000 créditos/mês · ~6 por mês");

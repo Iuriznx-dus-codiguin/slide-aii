@@ -13,7 +13,7 @@ Para estudantes e professores. Rende cerca de 6 apresentações de 10 slides com
 | Ciclo | Preço | Equivale a | Desconto |
 | --- | --- | --- | --- |
 | Mensal | R$ 19,90/mês | — | — |
-| Trimestral | R$ 50,90/trimestre | R$ 16,97/mês | 15% |
+| Trimestral | R$ 49,90/trimestre | R$ 16,63/mês | 16% |
 | Anual | R$ 157,90/ano | R$ 13,16/mês | 34% |
 
 ## PRO — 2.000 créditos por mês

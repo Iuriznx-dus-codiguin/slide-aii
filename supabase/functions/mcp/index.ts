@@ -135,7 +135,7 @@ import { z as z3 } from "npm:zod@^3.25.76";
 var PLAN_PRICE_CENTS = {
   single: 1490,
   edu_mensal: 1990,
-  edu_trimestral: 5090,
+  edu_trimestral: 4990,
   edu_anual: 15790,
   mensal: 3490,
   trimestral: 8890,
@@ -154,6 +154,7 @@ var ENTERPRISE_PLAN = "enterprise";
 var PLAN_MONTHLY_CREDITS = Object.fromEntries(
   SUBSCRIPTION_PLANS.map((p) => [p, FAMILY_MONTHLY_CREDITS[p.startsWith("edu_") ? "edu" : "pro"]])
 );
+var CYCLE_MONTHS = { mensal: 1, trimestral: 3, anual: 12 };
 var familyOf = (plan) => {
   if (plan === "single") return "single";
   if (plan === ENTERPRISE_PLAN) return "enterprise";
@@ -166,6 +167,7 @@ var isProPlan = (p) => familyOf(p) === "pro";
 var isEnterprisePlan = (p) => p === ENTERPRISE_PLAN;
 var isSubscriptionPlan = (p) => isEduPlan(p) || isProPlan(p) || isEnterprisePlan(p);
 var cycleOf = (p) => p?.endsWith("anual") ? "anual" : p?.endsWith("trimestral") ? "trimestral" : "mensal";
+var planFor = (family, cycle) => family === "edu" ? `edu_${cycle}` : cycle;
 var FAMILY_NAMES = {
   free: "Gratuito",
   single: "Cr\xE9ditos avulsos",
@@ -189,6 +191,9 @@ var PLAN_PRICES = Object.fromEntries(
     `R$ ${formatBRL(PLAN_PRICE_CENTS[p])}${p === "single" ? "" : PRICE_SUFFIX[cycleOf(p)]}`
   ])
 );
+var monthlyPriceOf = (plan) => PLAN_PRICE_CENTS[planFor(isEduPlan(plan) ? "edu" : "pro", "mensal")];
+var cycleDiscountPct = (plan) => Math.round((1 - PLAN_PRICE_CENTS[plan] / (monthlyPriceOf(plan) * CYCLE_MONTHS[cycleOf(plan)])) * 100);
+var MAX_DISCOUNT_PCT = Math.max(...SUBSCRIPTION_PLANS.map(cycleDiscountPct));
 var MIN_SLIDES = 5;
 var MAX_SLIDES = 20;
 var CREDITS_PER_SLIDE = 10;

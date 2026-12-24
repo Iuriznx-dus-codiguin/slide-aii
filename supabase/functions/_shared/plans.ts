@@ -52,7 +52,7 @@ export const checkoutUrlFor = (plan: PaidPlan): string | null => CHECKOUT_URLS[p
 export const PLAN_PRICE_CENTS: Record<PaidPlan, number> = {
   single:         1490,
   edu_mensal:     1990,
-  edu_trimestral: 5090,
+  edu_trimestral: 4990,
   edu_anual:      15790,
   mensal:         3490,
   trimestral:     8890,
@@ -132,9 +132,15 @@ export const PLAN_LABELS: Record<string, string> = {
 
 /** Para quem é cada plano, em uma frase (cartões, modal e atendimento). */
 export const FAMILY_AUDIENCE: Record<"edu" | "pro" | "enterprise", string> = {
-  edu: "Para estudantes e professores que criam trabalhos, seminários e aulas.",
+  edu: "Para criar trabalhos, seminários e aulas no ritmo do semestre.",
   pro: "Para uso frequente, como professores que preparam aulas toda semana.",
   enterprise: "Para escolas, instituições e equipes, com condições sob medida.",
+};
+
+/** Selo que destaca cada plano nos cartões e no modal. */
+export const FAMILY_BADGES: Record<SubscriptionFamily, string> = {
+  edu: "Ideal para estudantes e professores",
+  pro: "Recomendado",
 };
 
 /**
@@ -184,6 +190,16 @@ const monthlyPriceOf = (plan: SubscriptionPlan): number =>
 /** Desconto do trimestral/anual sobre o mensal do mesmo plano, em % inteiro. */
 export const cycleDiscountPct = (plan: SubscriptionPlan): number =>
   Math.round((1 - PLAN_PRICE_CENTS[plan] / (monthlyPriceOf(plan) * CYCLE_MONTHS[cycleOf(plan)])) * 100);
+
+/** Desconto de um período para todos os planos: "34%", ou "até 16%" quando EDU e PRO diferem. */
+export const cycleDiscountLabel = (cycle: BillingCycle): string => {
+  const all = (["edu", "pro"] as const).map((f) => cycleDiscountPct(planFor(f, cycle)));
+  const max = Math.max(...all);
+  return all.every((pct) => pct === max) ? `${max}%` : `até ${max}%`;
+};
+
+/** Maior desconto da tabela, para as chamadas ("Até 34% de desconto"). */
+export const MAX_DISCOUNT_PCT = Math.max(...SUBSCRIPTION_PLANS.map(cycleDiscountPct));
 
 /** Quanto o ciclo economiza em relação a pagar o mensal pelo mesmo tempo ("15,80"). */
 export const cycleSavings = (plan: SubscriptionPlan): string =>

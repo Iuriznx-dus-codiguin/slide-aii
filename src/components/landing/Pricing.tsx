@@ -1,20 +1,21 @@
-import { useRef, useState, type ReactNode } from "react";
+import { useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { motion } from "framer-motion";
-import { Check, Coins, CreditCard, Eye, MessagesSquare, RotateCcw, ShieldCheck } from "lucide-react";
+import { Check, CreditCard, Eye, GraduationCap, MessagesSquare, RotateCcw, ShieldCheck, Star } from "lucide-react";
 import { Link } from "react-router-dom";
 import { AutoProgress, AutoToggle } from "@/components/landing/AutoRotateControls";
 import { CreateCta } from "@/components/landing/CreateCta";
+import { PricingRibbons } from "@/components/landing/PricingRibbons";
 import { Reveal } from "@/components/landing/Reveal";
+import { SingleCreditsOffer } from "@/components/landing/SingleCreditsOffer";
 import { Button } from "@/components/ui/button";
 import { useAutoRotate } from "@/components/landing/useAutoRotate";
 import { cn } from "@/lib/utils";
 import {
-  ENTERPRISE_CONTACT_PATH, ENTERPRISE_PRICE_LABEL, FAMILY_AUDIENCE, FAMILY_FEATURES, FAMILY_NAMES, PLAN_MONTHLY_CREDITS,
-  PLAN_PRICE_CENTS, SINGLE_PURCHASE_CREDITS, checkoutUrlFor, cycleDiscountPct, cycleSavings, estimatedDecks, formatBRL,
+  ENTERPRISE_CONTACT_PATH, ENTERPRISE_PRICE_LABEL, FAMILY_AUDIENCE, FAMILY_BADGES, FAMILY_FEATURES, FAMILY_NAMES, PLAN_MONTHLY_CREDITS,
+  PLAN_PRICE_CENTS, SINGLE_PURCHASE_CREDITS, checkoutUrlFor, cycleDiscountLabel, cycleDiscountPct, cycleSavings, estimatedDecks, formatBRL,
   monthlyEquivalent, planFor, type BillingCycle, type SubscriptionFamily, type SubscriptionPlan,
 } from "@/lib/cakto";
 import { trackEvent } from "@/lib/analytics";
-import { SINGLE_HOSTING_MONTHS } from "@/lib/hosting";
 
 const GUARANTEES = [
   { icon: Eye, title: "Custo à vista", text: "O total em créditos aparece antes de cada criação." },
@@ -35,10 +36,20 @@ const CYCLES: { id: BillingCycle; label: string; period: string }[] = [
 /** Tempo de cada período na troca automática. */
 const ROTATE_MS = 7000;
 
+/** Preço que rola dígito a dígito na troca de período. O texto fica inteiro para leitores e buscadores. */
+const RollingValue = ({ value }: { value: string }) => (
+  <span key={value} className="font-display text-[2.75rem] font-extrabold leading-none tracking-tight xl:text-5xl">
+    <span className="sr-only">{value}</span>
+    <span aria-hidden className="inline-flex">
+      {[...value].map((char, i) => <span key={i} data-char={char} className="roll-char" style={{ "--i": i } as CSSProperties} />)}
+    </span>
+  </span>
+);
+
 const Price = ({ value, period, strong }: { value: string; period?: string; strong?: boolean }) => (
   <p className="flex flex-wrap items-baseline gap-x-1.5">
     <span className={cn("text-lg font-semibold", strong ? "text-white" : "text-muted-foreground")}>R$</span>
-    <span key={value} className="price-swap font-display text-[2.75rem] font-extrabold leading-none tracking-tight xl:text-5xl">{value}</span>
+    <RollingValue value={value} />
     {period && <span className={cn("text-[15px]", strong ? "text-white" : "text-muted-foreground")}>{period}</span>}
   </p>
 );
@@ -49,6 +60,22 @@ const Price = ({ value, period, strong }: { value: string; period?: string; stro
  */
 const monthlyDecks = (plan: SubscriptionPlan) =>
   Math.floor((PLAN_MONTHLY_CREDITS[plan] * SINGLE_PURCHASE_DECKS) / SINGLE_PURCHASE_CREDITS);
+
+/** Uma telinha por apresentação do mês: a diferença de volume se vê antes de ler. */
+const DeckMeter = ({ count, strong, open }: { count: number; strong?: boolean; open?: boolean }) => (
+  <span aria-hidden className={cn("mt-2.5 grid grid-cols-12 gap-1", open && "deck-meter-open")}>
+    {Array.from({ length: count }, (_, i) => (
+      <span key={i} className="pop" style={{ "--pop-index": i } as CSSProperties}>
+        <span className={cn("deck-tile block aspect-[16/11] rounded-[3px]", strong ? "bg-[hsl(42_100%_62%)]" : "bg-primary")} style={{ "--i": i } as CSSProperties} />
+      </span>
+    ))}
+  </span>
+);
+
+/** Confete curto quando o desconto do período aparece. */
+const Burst = () => (
+  <span aria-hidden className="burst">{Array.from({ length: 10 }, (_, i) => <i key={i} style={{ "--i": i } as CSSProperties} />)}</span>
+);
 
 /** Faixa logo abaixo do preço: neutra por padrão, amarela quando há desconto do período. */
 const Strip = ({ children, className }: { children: ReactNode; className: string }) => (
@@ -66,13 +93,16 @@ const CycleDeal = ({ plan, cycle, strong }: { plan: SubscriptionPlan; cycle: Bil
   }
   return (
     // key: a faixa entra de novo a cada troca de período.
-    <Strip key={cycle} className="deal-pop bg-[hsl(42_100%_62%)] text-foreground">
-      <span className="font-display text-[2rem] font-extrabold leading-none tracking-tight sm:text-4xl">-{cycleDiscountPct(plan)}%</span>
+    <div key={cycle} className="relative">
+    <Burst />
+    <Strip className={cn("deal-pop cta-shine text-foreground max-[359px]:gap-2 max-[359px]:px-3 lg:max-xl:gap-2 lg:max-xl:px-3", strong ? "bg-[hsl(42_100%_62%)]" : "bg-[hsl(42_100%_62%/0.55)]")}>
+      <span className="font-display text-[2rem] font-extrabold leading-none tracking-tight max-[359px]:text-2xl sm:text-4xl lg:max-xl:text-2xl">-{cycleDiscountPct(plan)}%</span>
       <span>
         <strong className="block whitespace-nowrap text-[15px] font-bold sm:text-base">Economize R${"\u00a0"}{cycleSavings(plan)}</strong>
         em relação ao mensal
       </span>
     </Strip>
+    </div>
   );
 };
 
@@ -87,25 +117,31 @@ interface PlanCardProps {
   cta: ReactNode;
   features: readonly string[];
   strong?: boolean;
-  badge?: string;
+  /** Selo sobre a borda de cima. */
+  badge?: { text: string; icon: ReactNode; className: string };
+  accent?: boolean;
   index: number;
   className?: string;
 }
 
-const PlanCard = ({ name, description, price, deal, volume, cta, features, strong, badge, index, className }: PlanCardProps) => (
+const PlanCard = ({ name, description, price, deal, volume, cta, features, strong, badge, accent, index, className }: PlanCardProps) => (
   <Reveal index={index} className={cn("h-full", strong && "lg:-my-4 lg:h-[calc(100%+2rem)]", className)}>
-    <article className={cn(
-      "lift flex h-full flex-col rounded-3xl p-5 sm:p-8",
-      strong ? "bg-primary text-primary-foreground shadow-elegant lg:py-12" : "border border-border bg-card",
-    )}>
-      <div className="flex min-h-8 items-center justify-between gap-3">
-        <h3 className="font-display text-2xl font-bold">Plano {name}</h3>
-        {badge && <span className="rounded-lg bg-white px-2.5 py-1 text-[13px] font-bold text-[hsl(var(--primary-deep))]">{badge}</span>}
+    <div className="lift relative isolate h-full rounded-3xl">
+    {strong && <span aria-hidden className="pro-ring" />}
+    {badge && (
+      <div className={cn("absolute left-1/2 top-0 z-10 flex -translate-x-1/2 -translate-y-1/2 items-center gap-1.5 whitespace-nowrap rounded-xl px-3 py-2 text-[13px] font-bold leading-none shadow-md sm:px-3.5 lg:max-xl:px-2.5 xl:text-sm", badge.className)}>
+        {badge.icon}{badge.text}
       </div>
+    )}
+    <article className={cn(
+      "flex h-full flex-col rounded-3xl p-5 pt-8 sm:p-8 sm:pt-9",
+      strong ? "bg-primary text-primary-foreground shadow-elegant lg:py-[3.25rem]" : accent ? "border-2 border-[hsl(42_100%_62%)] bg-card" : "border-2 border-border bg-card",
+    )}>
+      <h3 className="font-display text-2xl font-bold">Plano {name}</h3>
       <p className={cn("mt-1 text-[15px] leading-relaxed sm:mt-2 lg:min-h-[4.5rem] xl:min-h-[3.25rem]", strong ? "text-white" : "text-muted-foreground")}>{description}</p>
-      <div className="mt-3 sm:mt-5 lg:min-h-[7rem]">{price}</div>
+      <div className="mt-3 sm:mt-5 lg:min-h-[7rem] xl:min-h-[5.5rem]">{price}</div>
       <div className="mt-3 lg:mt-4">{deal}</div>
-      <div className={cn("mt-3 flex flex-col justify-center rounded-2xl px-4 py-3 lg:mt-4 lg:min-h-[7.75rem]", strong ? "bg-[hsl(250_80%_20%/0.28)]" : "bg-secondary")}>{volume}</div>
+      <div className={cn("mt-3 flex flex-col justify-center rounded-2xl px-4 py-3 lg:mt-4 lg:min-h-[9.25rem]", strong ? "bg-[hsl(250_80%_20%/0.28)]" : "bg-secondary")}>{volume}</div>
       <div className="mt-4 lg:mt-6">{cta}</div>
       <ul className={cn("mt-5 space-y-2.5 border-t pt-5 text-[15px] lg:mt-6 lg:space-y-3 lg:pt-6", strong ? "border-white/25" : "border-border")}>
         {features.map((f) => (
@@ -116,13 +152,14 @@ const PlanCard = ({ name, description, price, deal, volume, cta, features, stron
         ))}
       </ul>
     </article>
+    </div>
   </Reveal>
 );
 
 /** Cartão de assinatura (EDU ou PRO): tudo vem da tabela de planos. */
 const SubscriptionCard = ({ family, cycle, period, ...card }: {
   family: SubscriptionFamily; cycle: BillingCycle; period: string;
-} & Pick<PlanCardProps, "strong" | "badge" | "index" | "className">) => {
+} & Pick<PlanCardProps, "strong" | "badge" | "accent" | "index" | "className">) => {
   const plan = planFor(family, cycle);
   const { strong } = card;
   const name = FAMILY_NAMES[family];
@@ -142,7 +179,8 @@ const SubscriptionCard = ({ family, cycle, period, ...card }: {
       deal={<CycleDeal plan={plan} cycle={cycle} strong={strong} />}
       volume={<>
         <p className="font-display text-xl font-bold">{PLAN_MONTHLY_CREDITS[plan].toLocaleString("pt-BR")} créditos por mês</p>
-        <p className={cn("mt-1 text-[15px]", sub)}>≈ {monthlyDecks(plan)} apresentações por mês</p>
+        <DeckMeter count={monthlyDecks(plan)} strong={strong} />
+        <p className={cn("mt-2 text-[15px] font-medium", sub)}>≈ {monthlyDecks(plan)} apresentações por mês</p>
         <p className={cn("mt-1 text-[15px]", sub)}>Renovam todo mês, sem acumular</p>
       </>}
       // Sem oferta na Cakto não há o que abrir: o botão avisa em vez de levar a outro preço.
@@ -166,17 +204,17 @@ export const Pricing = () => {
   const auto = useAutoRotate(toggle, { margin: "-64px 0px 0px 0px", threshold: 0.9 });
   const next = CYCLES[(CYCLES.findIndex((c) => c.id === cycle) + 1) % CYCLES.length].id;
   const { period } = CYCLES.find((c) => c.id === cycle)!;
-  // EDU e PRO têm o mesmo desconto por período (src/test/plansParity.test.ts).
-  const off: Partial<Record<BillingCycle, number>> = {
-    trimestral: cycleDiscountPct("trimestral"),
-    anual: cycleDiscountPct("anual"),
+  const off: Partial<Record<BillingCycle, string>> = {
+    trimestral: cycleDiscountLabel("trimestral"),
+    anual: cycleDiscountLabel("anual"),
   };
 
   return (
-    <section id="pricing" className="bg-secondary py-12 sm:py-20 lg:py-28">
-      <div className="container mx-auto px-5 sm:px-6">
+    <section id="pricing" className="bg-secondary pb-12 pt-4 sm:pb-20 lg:pb-28 lg:pt-8">
+      <PricingRibbons />
+      <div className="container mx-auto px-5 pt-6 sm:px-6 sm:pt-8 lg:pt-10">
         <Reveal className="mx-auto max-w-2xl text-center">
-          <h2 className="font-display text-[1.75rem] font-extrabold leading-tight sm:text-4xl lg:text-5xl">Um plano para cada ritmo de criação</h2>
+          <h2 className="font-display text-[1.75rem] font-extrabold leading-tight sm:text-4xl lg:text-5xl">Um plano para cada <span className="mark">ritmo de criação</span></h2>
           <p className="mt-3 text-base leading-relaxed text-muted-foreground sm:mt-4 sm:text-lg">
             Do trabalho da faculdade às aulas da semana e à escola inteira. Escolha pelo quanto você cria.
           </p>
@@ -184,7 +222,7 @@ export const Pricing = () => {
 
         <div {...auto.guard}>
         <div ref={toggle} className="mt-5 sm:mt-8 flex items-center justify-center gap-2">
-          <div role="group" aria-label="Período da assinatura" className="grid min-w-0 flex-1 grid-cols-3 rounded-2xl bg-card p-1.5 shadow-sm sm:max-w-[30rem]">
+          <div role="group" aria-label="Período da assinatura" className="grid min-w-0 flex-1 grid-cols-3 rounded-2xl bg-card p-1.5 shadow-sm sm:max-w-[34rem]">
             {CYCLES.map((c) => (
               <button
                 key={c.id}
@@ -192,7 +230,7 @@ export const Pricing = () => {
                 aria-pressed={cycle === c.id}
                 onClick={() => { auto.stop(); setCycle(c.id); }}
                 className={cn(
-                  "press relative flex h-[4.25rem] flex-col items-center justify-center gap-1 rounded-xl text-[15px] font-semibold leading-tight transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 sm:h-14 sm:flex-row sm:gap-2 sm:text-base",
+                  "press relative flex h-[4.25rem] flex-col items-center justify-center gap-1 rounded-xl text-[15px] font-semibold leading-tight transition-colors max-[359px]:text-[13px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 sm:h-14 sm:flex-row sm:gap-2 sm:text-base",
                   cycle === c.id ? "text-primary-foreground" : "text-foreground/75 hover:text-foreground",
                 )}
               >
@@ -200,7 +238,7 @@ export const Pricing = () => {
                   <motion.span layoutId="billing-cycle" aria-hidden className="absolute inset-0 rounded-xl bg-primary" transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }} />
                 )}
                 <span className="relative">{c.label}</span>
-                {off[c.id] && <span className="relative rounded-md bg-[hsl(42_100%_62%)] px-1.5 py-0.5 text-[13px] font-bold leading-none text-foreground sm:py-1">-{off[c.id]}%</span>}
+                {off[c.id] && <span className="relative rounded-md bg-[hsl(42_100%_62%)] px-1.5 py-0.5 text-[13px] font-bold leading-none text-foreground sm:py-1">{off[c.id]!.startsWith("até") ? off[c.id] : `-${off[c.id]}`}</span>}
                 {cycle === c.id && <AutoProgress key={c.id} auto={auto} ms={ROTATE_MS} onDone={() => setCycle(next)} className="inset-x-3 bottom-1 bg-primary-foreground" />}
               </button>
             ))}
@@ -208,10 +246,14 @@ export const Pricing = () => {
           <AutoToggle auto={auto} what="do período" />
         </div>
 
-        <div className="mx-auto mt-4 grid max-w-xl grid-cols-[minmax(0,1fr)] gap-4 lg:mt-14 lg:max-w-none lg:grid-cols-3 lg:items-stretch lg:gap-6">
-          <SubscriptionCard index={0} family="edu" cycle={cycle} period={period} />
+        <div className="mx-auto mt-9 grid max-w-xl grid-cols-[minmax(0,1fr)] gap-9 lg:mt-16 lg:max-w-none lg:grid-cols-3 lg:items-stretch lg:gap-6">
+          <SubscriptionCard index={0} family="edu" cycle={cycle} period={period} accent badge={{
+            text: FAMILY_BADGES.edu, icon: <GraduationCap className="badge-cap h-[18px] w-[18px] shrink-0" aria-hidden />, className: "bg-[hsl(42_100%_62%)] text-foreground",
+          }} />
           {/* No celular o recomendado vem primeiro, junto do seletor de período que muda o preço dele. */}
-          <SubscriptionCard index={1} family="pro" cycle={cycle} period={period} strong badge="Recomendado" className="max-lg:order-first" />
+          <SubscriptionCard index={1} family="pro" cycle={cycle} period={period} strong className="max-lg:order-first" badge={{
+            text: FAMILY_BADGES.pro, icon: <Star className="badge-star h-4 w-4 shrink-0 fill-current" aria-hidden />, className: "bg-white text-[hsl(var(--primary-deep))]",
+          }} />
           <PlanCard
             index={2}
             name={FAMILY_NAMES.enterprise}
@@ -224,7 +266,8 @@ export const Pricing = () => {
             deal={<Strip className="border border-border text-muted-foreground">Conte o que a sua equipe precisa e receba uma proposta.</Strip>}
             volume={<>
               <p className="font-display text-xl font-bold">Créditos sob medida</p>
-              <p className="mt-1 text-[15px] text-foreground/75">Cota mensal definida no contrato</p>
+              <DeckMeter count={12} open />
+              <p className="mt-2 text-[15px] font-medium text-foreground/75">Cota mensal definida no contrato</p>
               <p className="mt-1 text-[15px] text-foreground/75">Vigência e pagamento combinados</p>
             </>}
             cta={
@@ -239,24 +282,12 @@ export const Pricing = () => {
 
         </div>
 
-        {/* Avulso: um extra para quem já assina ou só tem uma entrega, fora da disputa entre os planos. */}
-        <Reveal className="mx-auto mt-4 max-w-xl lg:mt-12 lg:max-w-none">
-          <div className="flex flex-col gap-4 rounded-3xl border border-border bg-card p-5 sm:p-6 lg:flex-row lg:items-center lg:gap-6 lg:px-8">
-            <span className="hidden h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-primary lg:flex"><Coins className="h-6 w-6" aria-hidden /></span>
-            <div className="min-w-0 flex-1">
-              <h3 className="font-display text-lg font-bold">Precisa de créditos extras?</h3>
-              <p className="mt-1 text-[15px] leading-relaxed text-muted-foreground">
-                {SINGLE_PURCHASE_CREDITS} créditos por R$ {formatBRL(PLAN_PRICE_CENTS.single)}, em pagamento único: ≈ {SINGLE_PURCHASE_DECKS} apresentações,
-                sem assinatura. Os créditos não expiram, e cada apresentação fica {SINGLE_HOSTING_MONTHS} meses no ar.
-              </p>
-            </div>
-            <CreateCta to="/gerar?planos=1" location="plano_avulso" variant="outline" size="lg" arrow={false} className="w-full shrink-0 border-2 border-primary/40 px-5 text-[hsl(var(--primary-deep))] lg:w-auto">Comprar {SINGLE_PURCHASE_CREDITS} créditos</CreateCta>
-          </div>
-        </Reveal>
+        <SingleCreditsOffer />
 
-        <ul className="mt-8 grid grid-cols-2 gap-x-5 gap-y-6 sm:gap-x-8 lg:mt-16 lg:grid-cols-4">
-          {GUARANTEES.map((g) => (
-            <li key={g.title} className="flex flex-col gap-2 sm:flex-row sm:gap-3.5">
+        <Reveal className="mt-10 lg:mt-16">
+        <ul className="grid grid-cols-2 gap-x-5 gap-y-6 sm:gap-x-8 lg:grid-cols-4">
+          {GUARANTEES.map((g, i) => (
+            <li key={g.title} style={{ "--pop-index": i } as CSSProperties} className="pop flex flex-col gap-2 sm:flex-row sm:gap-3.5">
               <g.icon className="mt-0.5 h-6 w-6 shrink-0 text-primary" aria-hidden />
               <div>
                 <p className="font-display text-base font-bold">{g.title}</p>
@@ -265,6 +296,7 @@ export const Pricing = () => {
             </li>
           ))}
         </ul>
+        </Reveal>
 
         {/* Decreto 7.962/2013, art. 5º: o arrependimento é informado na oferta. */}
         <p className="mt-8 max-w-4xl text-[13px] leading-relaxed sm:mt-10 sm:text-sm text-muted-foreground">

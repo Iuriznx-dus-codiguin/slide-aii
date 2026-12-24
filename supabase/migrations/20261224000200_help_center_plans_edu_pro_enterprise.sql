@@ -2015,7 +2015,7 @@ Para estudantes e professores. Rende cerca de 6 apresentações de 10 slides com
 | Ciclo | Preço | Equivale a | Desconto |
 | --- | --- | --- | --- |
 | Mensal | R$ 19,90/mês | — | — |
-| Trimestral | R$ 50,90/trimestre | R$ 16,97/mês | 15% |
+| Trimestral | R$ 49,90/trimestre | R$ 16,63/mês | 16% |
 | Anual | R$ 157,90/ano | R$ 13,16/mês | 34% |
 
 ## PRO — 2.000 créditos por mês
@@ -2083,7 +2083,7 @@ As estimativas contam apresentações de 10 slides com falas (170 créditos). Se
 - **Várias pessoas ou um volume maior que o do PRO:** Enterprise.
 - **Só uma entrega, sem assinatura:** 500 créditos avulsos por R$ 14,90, cerca de 3 apresentações com falas ou 4 sem.
 
-O trimestral sai 15% mais barato que o mensal, e o anual, 34%.
+O trimestral sai até 16% mais barato que o mensal (16% no EDU e 15% no PRO), e o anual, 34%.
 
 ## Posso combinar?
 
