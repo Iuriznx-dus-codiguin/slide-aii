@@ -291,6 +291,52 @@ export type Database = {
         }
         Relationships: []
       }
+      enterprise_contracts: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          ended_at: string | null
+          ends_at: string
+          id: string
+          monthly_credits: number
+          notes: string | null
+          organization: string
+          starts_at: string
+          status: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          ended_at?: string | null
+          ends_at: string
+          id?: string
+          monthly_credits: number
+          notes?: string | null
+          organization: string
+          starts_at?: string
+          status?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          ended_at?: string | null
+          ends_at?: string
+          id?: string
+          monthly_credits?: number
+          notes?: string | null
+          organization?: string
+          starts_at?: string
+          status?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       error_catalog: {
         Row: {
           ai_can_resolve: boolean
@@ -752,6 +798,52 @@ export type Database = {
         }
         Relationships: []
       }
+      plan_payments: {
+        Row: {
+          created_at: string
+          credits: number
+          event_type: string | null
+          id: string
+          order_key: string
+          outcome: string
+          period_end: string | null
+          period_start: string | null
+          plan: string
+          refunded_at: string | null
+          subscription_id: string | null
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          credits?: number
+          event_type?: string | null
+          id?: string
+          order_key: string
+          outcome: string
+          period_end?: string | null
+          period_start?: string | null
+          plan: string
+          refunded_at?: string | null
+          subscription_id?: string | null
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          credits?: number
+          event_type?: string | null
+          id?: string
+          order_key?: string
+          outcome?: string
+          period_end?: string | null
+          period_start?: string | null
+          plan?: string
+          refunded_at?: string | null
+          subscription_id?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
       presentation_asset_quotas: {
         Row: {
           ai_consumed: number
@@ -939,6 +1031,7 @@ export type Database = {
           credits_bonus: number
           credits_cycle_anchor: string | null
           credits_monthly: number
+          credits_monthly_quota: number | null
           email: string | null
           full_name: string | null
           generations_count: number
@@ -947,6 +1040,7 @@ export type Database = {
           location: string | null
           plan: string
           role: string | null
+          scheduled_plan: Json | null
           social_links: NonNullable<Json>
           subscription_period_start: string | null
           subscription_renews_at: string | null
@@ -955,8 +1049,38 @@ export type Database = {
           updated_at: string
           username: string | null
           website: string | null
+          profile_monthly_quota: number | null
+          with_due_plan_change: {
+            allow_access_requests: boolean
+            avatar_url: string | null
+            bio: string | null
+            cakto_customer_id: string | null
+            cakto_subscription_id: string | null
+            created_at: string
+            credits_bonus: number
+            credits_cycle_anchor: string | null
+            credits_monthly: number
+            credits_monthly_quota: number | null
+            email: string | null
+            full_name: string | null
+            generations_count: number
+            id: string
+            is_public: boolean
+            location: string | null
+            plan: string
+            role: string | null
+            scheduled_plan: Json | null
+            social_links: NonNullable<Json>
+            subscription_period_start: string | null
+            subscription_renews_at: string | null
+            subscription_status: string | null
+            total_views: number
+            updated_at: string
+            username: string | null
+            website: string | null
+          } | null
         }
-        ComputedFields: never
+        ComputedFields: "profile_monthly_quota" | "with_due_plan_change"
         Insert: {
           allow_access_requests?: boolean
           avatar_url?: string | null
@@ -967,6 +1091,7 @@ export type Database = {
           credits_bonus?: number
           credits_cycle_anchor?: string | null
           credits_monthly?: number
+          credits_monthly_quota?: number | null
           email?: string | null
           full_name?: string | null
           generations_count?: number
@@ -975,6 +1100,7 @@ export type Database = {
           location?: string | null
           plan?: string
           role?: string | null
+          scheduled_plan?: Json | null
           social_links?: NonNullable<Json>
           subscription_period_start?: string | null
           subscription_renews_at?: string | null
@@ -994,6 +1120,7 @@ export type Database = {
           credits_bonus?: number
           credits_cycle_anchor?: string | null
           credits_monthly?: number
+          credits_monthly_quota?: number | null
           email?: string | null
           full_name?: string | null
           generations_count?: number
@@ -1002,6 +1129,7 @@ export type Database = {
           location?: string | null
           plan?: string
           role?: string | null
+          scheduled_plan?: Json | null
           social_links?: NonNullable<Json>
           subscription_period_start?: string | null
           subscription_renews_at?: string | null
@@ -1147,8 +1275,10 @@ export type Database = {
         Row: {
           auto_closed: boolean
           awaiting_confirmation_at: string | null
+          channel: string
           closed_at: string | null
           created_at: string
+          enterprise_lead: Json | null
           escalated_at: string | null
           escalation_reason: string | null
           id: string
@@ -1168,8 +1298,10 @@ export type Database = {
         Insert: {
           auto_closed?: boolean
           awaiting_confirmation_at?: string | null
+          channel?: string
           closed_at?: string | null
           created_at?: string
+          enterprise_lead?: Json | null
           escalated_at?: string | null
           escalation_reason?: string | null
           id?: string
@@ -1188,8 +1320,10 @@ export type Database = {
         Update: {
           auto_closed?: boolean
           awaiting_confirmation_at?: string | null
+          channel?: string
           closed_at?: string | null
           created_at?: string
+          enterprise_lead?: Json | null
           escalated_at?: string | null
           escalation_reason?: string | null
           id?: string
@@ -1350,6 +1484,80 @@ export type Database = {
         Args: { _cost_usd: number; _presentation_id: string; _uid: string }
         Returns: undefined
       }
+      admin_end_enterprise_contract: {
+        Args: { _contract_id: string }
+        Returns: Json
+      }
+      admin_list_enterprise_contracts: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          created_at: string
+          credits_monthly: number
+          email: string
+          ends_at: string
+          id: string
+          monthly_credits: number
+          notes: string
+          organization: string
+          starts_at: string
+          status: string
+          user_id: string
+        }[]
+      }
+      admin_save_enterprise_contract: {
+        Args: {
+          _email: string
+          _ends_at: string
+          _monthly_credits: number
+          _notes?: string
+          _organization: string
+        }
+        Returns: Json
+      }
+      apply_due_plan_change: { Args: { _uid: string }; Returns: boolean }
+      apply_order_refund: {
+        Args: {
+          _order_key: string
+          _plan?: string
+          _subscription_id?: string
+          _uid: string
+        }
+        Returns: Json
+      }
+      apply_single_purchase: {
+        Args: {
+          _customer_id?: string
+          _event?: string
+          _order_key: string
+          _uid: string
+        }
+        Returns: Json
+      }
+      apply_subscription_cancel: {
+        Args: { _plan?: string; _subscription_id: string; _uid: string }
+        Returns: string
+      }
+      apply_subscription_pause: {
+        Args: {
+          _paused: boolean
+          _plan: string
+          _subscription_id: string
+          _uid: string
+        }
+        Returns: string
+      }
+      apply_subscription_payment: {
+        Args: {
+          _customer_id?: string
+          _event?: string
+          _order_key: string
+          _plan: string
+          _subscription_id?: string
+          _uid: string
+        }
+        Returns: Json
+      }
+      assert_staff: { Args: Record<PropertyKey, never>; Returns: undefined }
       can_user_generate: {
         Args: { _credits_cost?: number; _uid: string }
         Returns: Json
@@ -1406,6 +1614,7 @@ export type Database = {
         Returns: Json
       }
       email_dispatch_secret_ok: { Args: { _secret: string }; Returns: boolean }
+      end_current_plan: { Args: { _uid: string }; Returns: undefined }
       ensure_email_preferences: { Args: { _uid: string }; Returns: string }
       ensure_monthly_credits: { Args: { _uid: string }; Returns: undefined }
       extend_presentations_hosting: { Args: { _uid: string }; Returns: number }
@@ -1494,10 +1703,16 @@ export type Database = {
       }
       increment_profile_generations: { Args: { _uid: string }; Returns: number }
       is_internal_account: { Args: { _uid: string }; Returns: boolean }
+      monthly_cycle_due: {
+        Args: { _anchor: string; _now?: string; _renews_at: string }
+        Returns: boolean
+      }
       my_hosting_status: { Args: Record<PropertyKey, never>; Returns: Json }
       owner_hosting_active: { Args: { _uid: string }; Returns: boolean }
+      plan_cycle_months: { Args: { _plan: string }; Returns: number }
       plan_lifecycle_emails: { Args: { _now?: string }; Returns: Json }
       plan_monthly_credits: { Args: { _plan: string }; Returns: number }
+      plan_rank: { Args: { _plan: string }; Returns: number }
       presentation_is_hosted: {
         Args: { _presentation_id: string }
         Returns: boolean
@@ -1508,6 +1723,15 @@ export type Database = {
           id: string
           user_id: string
         }[]
+      }
+      profile_monthly_quota: {
+        Args: {
+          _p: Omit<
+            Database["public"]["Tables"]["profiles"]["Row"],
+            Database["public"]["Tables"]["profiles"]["ComputedFields"]
+          >
+        }
+        Returns: number
       }
       purge_expired_data: { Args: Record<PropertyKey, never>; Returns: Json }
       purge_offline_presentation: {
@@ -1614,6 +1838,10 @@ export type Database = {
         Args: { _relationship: boolean }
         Returns: boolean
       }
+      single_purchase_credits: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
       sp_local_at: {
         Args: { _days: number; _hour: number; _ts: string }
         Returns: string
@@ -1623,8 +1851,66 @@ export type Database = {
         Args: { _plan: string; _renews_at: string; _status: string }
         Returns: boolean
       }
+      subscription_role: {
+        Args: { _plan?: string; _subscription_id: string; _uid: string }
+        Returns: string
+      }
+      subscription_role_of: {
+        Args: {
+          _p: Omit<
+            Database["public"]["Tables"]["profiles"]["Row"],
+            Database["public"]["Tables"]["profiles"]["ComputedFields"]
+          >
+          _plan: string
+          _subscription_id: string
+        }
+        Returns: string
+      }
       sync_user_presentation_hosting: { Args: { _uid: string }; Returns: Json }
       user_has_purchased: { Args: { _uid: string }; Returns: boolean }
+      with_due_plan_change: {
+        Args: {
+          _p: Omit<
+            Database["public"]["Tables"]["profiles"]["Row"],
+            Database["public"]["Tables"]["profiles"]["ComputedFields"]
+          >
+        }
+        Returns: {
+          allow_access_requests: boolean
+          avatar_url: string | null
+          bio: string | null
+          cakto_customer_id: string | null
+          cakto_subscription_id: string | null
+          created_at: string
+          credits_bonus: number
+          credits_cycle_anchor: string | null
+          credits_monthly: number
+          credits_monthly_quota: number | null
+          email: string | null
+          full_name: string | null
+          generations_count: number
+          id: string
+          is_public: boolean
+          location: string | null
+          plan: string
+          role: string | null
+          scheduled_plan: Json | null
+          social_links: NonNullable<Json>
+          subscription_period_start: string | null
+          subscription_renews_at: string | null
+          subscription_status: string | null
+          total_views: number
+          updated_at: string
+          username: string | null
+          website: string | null
+        }
+        SetofOptions: {
+          from: "profiles"
+          to: "profiles"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
     }
     Enums: {
       app_role: "admin" | "developer" | "user"
