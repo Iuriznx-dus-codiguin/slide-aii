@@ -16,8 +16,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { supabase } from "@/integrations/supabase/client";
-import { PLAN_MONTHLY_CREDITS, estimatedDecks } from "@/lib/cakto";
-import { LEAD_LABELS, sanitizeLead, type EnterpriseLead } from "../../../supabase/functions/support-chat/enterprise";
+import { PLAN_MONTHLY_CREDITS, maxDecks } from "@/lib/cakto";
+import { LEAD_LABELS, sanitizeLead, type EnterpriseLead } from "../../../supabase/functions/support-chat/lead";
 
 export interface EnterpriseConversation {
   id: string; ticket_id: string | null; state: string; subject: string | null; created_at: string; enterprise_lead: unknown;
@@ -191,7 +191,7 @@ export const EnterpriseAdmin = ({ leads, onOpen }: { leads: EnterpriseConversati
                   <Input id="ent-credits" inputMode="numeric" required value={draft.value.monthly} onChange={(e) => set({ monthly: e.target.value.replace(/\D/g, "") })}
                     aria-describedby="ent-credits-hint" />
                   <p id="ent-credits-hint" className="text-xs text-muted-foreground">
-                    {monthly > 0 ? `≈ ${fmt(estimatedDecks(monthly))} apresentações por mês` : `Referência: o PRO tem ${fmt(PLAN_MONTHLY_CREDITS.mensal)}`}
+                    {monthly > 0 ? `Até ${fmt(maxDecks(monthly))} apresentações por mês` : `Referência: o PRO tem ${fmt(PLAN_MONTHLY_CREDITS.mensal)}`}
                   </p>
                 </div>
                 <div className="space-y-1.5">

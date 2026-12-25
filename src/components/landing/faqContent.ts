@@ -4,7 +4,7 @@
 // de cobrança.
 import {
   CREDITS_PER_SLIDE, DEPTH_CREDITS, PLAN_MONTHLY_CREDITS, PLAN_PRICES, SINGLE_PURCHASE_CREDITS, SPEECHES_CREDITS,
-  estimatedDecks,
+  maxDecks, MIN_DECK_LABEL,
 } from "@/lib/cakto";
 
 const fmt = (n: number) => n.toLocaleString("pt-BR");
@@ -54,11 +54,11 @@ export const FAQ_GROUPS: { title: string; /** Nome curto, no seletor do celular.
       },
       {
         q: "Qual é a diferença entre EDU, PRO e Enterprise?",
-        a: `Os recursos são os mesmos; muda o volume. O EDU dá ${fmt(EDU)} créditos por mês (cerca de ${estimatedDecks(EDU)} apresentações de 10 slides com falas) e atende estudantes e professores. O PRO dá ${fmt(PRO)} (cerca de ${estimatedDecks(PRO)}), para quem produz aulas e apresentações toda semana. O Enterprise é para escolas, instituições e equipes, com volume, preço e condições definidos em contrato.`,
+        a: `Os recursos são os mesmos; muda o volume. O EDU dá ${fmt(EDU)} créditos por mês (até ${maxDecks(EDU)} apresentações de ${MIN_DECK_LABEL}) e atende estudantes e professores. O PRO dá ${fmt(PRO)} (até ${maxDecks(PRO)}), para quem produz aulas e apresentações toda semana. O Enterprise é para escolas, instituições e equipes, com volume, preço e condições definidos em contrato.`,
       },
       {
         q: "Como funcionam os créditos?",
-        a: `Cada apresentação custa ${CREDITS_PER_SLIDE} créditos por slide, mais a profundidade do texto (curto ${DEPTH_CREDITS.short}, equilibrado ${DEPTH_CREDITS.balanced}, longo ${DEPTH_CREDITS.long}) e ${SPEECHES_CREDITS} se você ativar as falas dos apresentadores. O custo aparece antes de gerar, e se a geração falhar por um problema nosso os créditos voltam automaticamente.`,
+        a: `Cada apresentação custa ${CREDITS_PER_SLIDE} créditos por slide, mais a profundidade do texto (curto ${DEPTH_CREDITS.short || "grátis"}, equilibrado ${DEPTH_CREDITS.balanced}, longo ${DEPTH_CREDITS.long}) e ${SPEECHES_CREDITS} se você ativar as falas dos apresentadores. O custo aparece antes de gerar, e se a geração falhar por um problema nosso os créditos voltam automaticamente.`,
       },
       {
         q: "Como é feito o pagamento?",

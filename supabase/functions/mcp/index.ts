@@ -201,14 +201,16 @@ var MAX_DISCOUNT_PCT = Math.max(...SUBSCRIPTION_PLANS.map(cycleDiscountPct));
 var MIN_SLIDES = 5;
 var MAX_SLIDES = 20;
 var CREDITS_PER_SLIDE = 10;
-var DEPTH_CREDITS = { short: 10, balanced: 20, long: 30 };
+var DEPTH_CREDITS = { short: 0, balanced: 20, long: 30 };
 var SPEECHES_CREDITS = 50;
 function computeCreditsCost(input) {
   const slides = Math.max(MIN_SLIDES, Math.min(MAX_SLIDES, Math.round(input.slidesCount || 8)));
   return slides * CREDITS_PER_SLIDE + (DEPTH_CREDITS[input.textDepth ?? "balanced"] ?? DEPTH_CREDITS.balanced) + (input.includeSpeeches ? SPEECHES_CREDITS : 0);
 }
 var TYPICAL_DECK_CREDITS = computeCreditsCost({ slidesCount: 10, textDepth: "balanced" });
-var REFERENCE_DECK_CREDITS = computeCreditsCost({ slidesCount: 10, textDepth: "balanced", includeSpeeches: true });
+var SPEECH_DECK_CREDITS = computeCreditsCost({ slidesCount: 10, textDepth: "balanced", includeSpeeches: true });
+var MIN_DECK_CREDITS = computeCreditsCost({ slidesCount: MIN_SLIDES, textDepth: "short" });
+var MIN_DECK_LABEL = `${MIN_SLIDES} slides com texto curto`;
 var CYCLE_END_MARGIN_DAYS = 5;
 var isMonthlyCycleDue = (anchor, now = /* @__PURE__ */ new Date(), periodEnd = null) => {
   if (!anchor) return true;

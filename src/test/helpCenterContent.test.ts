@@ -13,7 +13,7 @@ import {
 import { HELP_CATEGORY_META } from "../lib/helpCategories";
 import {
   ENTERPRISE_CONTACT_PATH, PLAN_MONTHLY_CREDITS, PLAN_PRICES, SINGLE_PURCHASE_CREDITS, TYPICAL_DECK_CREDITS, cycleDiscountPct,
-  estimatedDecks, monthlyEquivalent, planFor, type SubscriptionFamily,
+  maxDecks, MIN_DECK_LABEL, monthlyEquivalent, planFor, type SubscriptionFamily,
 } from "../lib/cakto";
 
 const fmt = (n: number) => n.toLocaleString("pt-BR");
@@ -61,13 +61,13 @@ describe("Central de Ajuda", () => {
     for (const [family, name] of [["edu", "EDU"], ["pro", "PRO"]] as [SubscriptionFamily, string][]) {
       const monthly = PLAN_MONTHLY_CREDITS[planFor(family, "mensal")];
       expect(planos).toContain(`## ${name} — ${fmt(monthly)} créditos por mês`);
-      expect(planos).toContain(`cerca de ${estimatedDecks(monthly)} apresentações de 10 slides com falas por mês`);
+      expect(planos).toContain(`até ${maxDecks(monthly)} apresentações por mês, de ${MIN_DECK_LABEL}`);
       expect(planos).toContain(`| Mensal | ${PLAN_PRICES[planFor(family, "mensal")]} | — | — |`);
       for (const [label, cycle] of [["Trimestral", "trimestral"], ["Anual", "anual"]] as const) {
         const plan = planFor(family, cycle);
         expect(planos).toContain(`| ${label} | ${PLAN_PRICES[plan]} | R$ ${monthlyEquivalent(plan)}/mês | ${cycleDiscountPct(plan)}% |`);
       }
-      expect(custo).toContain(`| ${name} | ${fmt(monthly)} por mês | cerca de ${estimatedDecks(monthly)} por mês | ${Math.floor(monthly / TYPICAL_DECK_CREDITS)} por mês |`);
+      expect(custo).toContain(`| ${name} | ${fmt(monthly)} por mês | até ${maxDecks(monthly)} por mês | até ${Math.floor(monthly / TYPICAL_DECK_CREDITS)} por mês |`);
     }
   });
 

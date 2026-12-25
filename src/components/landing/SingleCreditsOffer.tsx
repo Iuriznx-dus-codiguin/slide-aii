@@ -2,22 +2,25 @@ import type { CSSProperties } from "react";
 import { Check, Sparkles } from "lucide-react";
 import { CreateCta } from "@/components/landing/CreateCta";
 import { Reveal } from "@/components/landing/Reveal";
-import { PLAN_PRICE_CENTS, SINGLE_PURCHASE_CREDITS, estimatedDecks, formatBRL } from "@/lib/cakto";
+import { PLAN_PRICE_CENTS, SINGLE_PURCHASE_CREDITS, MIN_DECK_LABEL, formatBRL, maxDecks } from "@/lib/cakto";
 import { SINGLE_HOSTING_MONTHS } from "@/lib/hosting";
 
-const DECKS = estimatedDecks(SINGLE_PURCHASE_CREDITS);
+const DECKS = maxDecks(SINGLE_PURCHASE_CREDITS);
 
 const FACTS = [
   `${SINGLE_PURCHASE_CREDITS} créditos que não expiram`,
-  `≈ ${DECKS} apresentações de 10 slides com falas`,
+  `Até ${DECKS} apresentações de ${MIN_DECK_LABEL}`,
   "Sem mensalidade nem renovação",
   `Cada apresentação fica ${SINGLE_HOSTING_MONTHS} meses no ar`,
 ];
 
-/** A moeda vira apresentações: o que os créditos rendem, em desenho. */
+/** Quantas telinhas saem da moeda: é ilustração, não a conta de apresentações. */
+const SCENE_SLIDES = 3;
+
+/** A moeda vira apresentações, em desenho. */
 const CreditScene = () => (
   <div aria-hidden className="credit-scene relative mx-auto h-36 w-60 shrink-0 lg:h-44 lg:max-xl:-mr-2">
-    {Array.from({ length: DECKS }, (_, i) => (
+    {Array.from({ length: SCENE_SLIDES }, (_, i) => (
       <span key={i} className="credit-slide pop" style={{ "--i": i, "--pop-index": i + 2 } as CSSProperties}>
         <span className="credit-slide-face">
           <span className="h-1.5 w-3/5 rounded-full bg-primary" />

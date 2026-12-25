@@ -12,7 +12,7 @@ import { useAutoRotate } from "@/components/landing/useAutoRotate";
 import { cn } from "@/lib/utils";
 import {
   ENTERPRISE_CONTACT_PATH, ENTERPRISE_PRICE_LABEL, FAMILY_AUDIENCE, FAMILY_BADGES, FAMILY_FEATURES, FAMILY_NAMES, PLAN_MONTHLY_CREDITS,
-  PLAN_PRICE_CENTS, SINGLE_PURCHASE_CREDITS, checkoutUrlFor, cycleDiscountLabel, cycleDiscountPct, cycleSavings, estimatedDecks, formatBRL,
+  PLAN_PRICE_CENTS, SINGLE_PURCHASE_CREDITS, checkoutUrlFor, cycleDiscountLabel, cycleDiscountPct, cycleSavings, formatBRL, maxDecks, MIN_DECK_LABEL,
   monthlyEquivalent, planFor, type BillingCycle, type SubscriptionFamily, type SubscriptionPlan,
 } from "@/lib/cakto";
 import { trackEvent } from "@/lib/analytics";
@@ -24,8 +24,8 @@ const GUARANTEES = [
   { icon: CreditCard, title: "Pagamento na Cakto", text: "Os dados do cartão não passam pelo SlideAI." },
 ];
 
-/** Apresentações que a compra avulsa rende, como divulgado no card dela (500 ≈ 3). */
-const SINGLE_PURCHASE_DECKS = estimatedDecks(SINGLE_PURCHASE_CREDITS);
+/** Apresentações que a compra avulsa rende, como divulgado no card dela (500 → até 10). */
+const SINGLE_PURCHASE_DECKS = maxDecks(SINGLE_PURCHASE_CREDITS);
 
 const CYCLES: { id: BillingCycle; label: string; period: string }[] = [
   { id: "mensal", label: "Mensal", period: "por mês" },
@@ -56,17 +56,17 @@ const Price = ({ value, period, strong }: { value: string; period?: string; stro
 
 /**
  * Apresentações por mês divulgadas: a cota mensal na mesma proporção da compra
- * avulsa (500 créditos ≈ 3), sem contar bônus. EDU 1.000 → 6; PRO 2.000 → 12.
+ * avulsa (500 créditos → até 10), sem contar bônus. EDU 1.000 → 20; PRO 2.000 → 40.
  */
 const monthlyDecks = (plan: SubscriptionPlan) =>
   Math.floor((PLAN_MONTHLY_CREDITS[plan] * SINGLE_PURCHASE_DECKS) / SINGLE_PURCHASE_CREDITS);
 
 /** Uma telinha por apresentação do mês: a diferença de volume se vê antes de ler. */
 const DeckMeter = ({ count, strong, open }: { count: number; strong?: boolean; open?: boolean }) => (
-  <span aria-hidden className={cn("mt-2.5 grid grid-cols-12 gap-1", open && "deck-meter-open")}>
+  <span aria-hidden className={cn("mt-2.5 grid grid-cols-[repeat(20,minmax(0,1fr))] gap-[3px]", open && "deck-meter-open")}>
     {Array.from({ length: count }, (_, i) => (
-      <span key={i} className="pop" style={{ "--pop-index": i } as CSSProperties}>
-        <span className={cn("deck-tile block aspect-[16/11] rounded-[3px]", strong ? "bg-[hsl(42_100%_62%)]" : "bg-primary")} style={{ "--i": i } as CSSProperties} />
+      <span key={i} className="pop" style={{ "--pop-index": i / 4 } as CSSProperties}>
+        <span className={cn("deck-tile block aspect-[16/11] rounded-[2px]", strong ? "bg-[hsl(42_100%_62%)]" : "bg-primary")} style={{ "--i": i } as CSSProperties} />
       </span>
     ))}
   </span>
@@ -141,7 +141,7 @@ const PlanCard = ({ name, description, price, deal, volume, cta, features, stron
       <p className={cn("mt-1 text-[15px] leading-relaxed sm:mt-2 lg:min-h-[4.5rem] xl:min-h-[3.25rem]", strong ? "text-white" : "text-muted-foreground")}>{description}</p>
       <div className="mt-3 sm:mt-5 lg:min-h-[7rem] xl:min-h-[5.5rem]">{price}</div>
       <div className="mt-3 lg:mt-4">{deal}</div>
-      <div className={cn("mt-3 flex flex-col justify-center rounded-2xl px-4 py-3 lg:mt-4 lg:min-h-[9.25rem]", strong ? "bg-[hsl(250_80%_20%/0.28)]" : "bg-secondary")}>{volume}</div>
+      <div className={cn("mt-3 flex flex-col justify-center rounded-2xl px-4 py-3 lg:mt-4 lg:min-h-[10.25rem]", strong ? "bg-[hsl(250_80%_20%/0.28)]" : "bg-secondary")}>{volume}</div>
       <div className="mt-4 lg:mt-6">{cta}</div>
       <ul className={cn("mt-5 space-y-2.5 border-t pt-5 text-[15px] lg:mt-6 lg:space-y-3 lg:pt-6", strong ? "border-white/25" : "border-border")}>
         {features.map((f) => (
@@ -180,8 +180,8 @@ const SubscriptionCard = ({ family, cycle, period, ...card }: {
       volume={<>
         <p className="font-display text-xl font-bold">{PLAN_MONTHLY_CREDITS[plan].toLocaleString("pt-BR")} créditos por mês</p>
         <DeckMeter count={monthlyDecks(plan)} strong={strong} />
-        <p className={cn("mt-2 text-[15px] font-medium", sub)}>≈ {monthlyDecks(plan)} apresentações por mês</p>
-        <p className={cn("mt-1 text-[15px]", sub)}>Renovam todo mês, sem acumular</p>
+        <p className={cn("mt-2 text-[15px] font-medium", sub)}>Até {monthlyDecks(plan)} apresentações por mês</p>
+        <p className={cn("mt-1 text-[15px]", sub)}>De {MIN_DECK_LABEL}. Os créditos renovam todo mês, sem acumular.</p>
       </>}
       // Sem oferta na Cakto não há o que abrir: o botão avisa em vez de levar a outro preço.
       cta={checkoutUrlFor(plan)
@@ -266,7 +266,7 @@ export const Pricing = () => {
             deal={<Strip className="border border-border text-muted-foreground">Conte o que a sua equipe precisa e receba uma proposta.</Strip>}
             volume={<>
               <p className="font-display text-xl font-bold">Créditos sob medida</p>
-              <DeckMeter count={12} open />
+              <DeckMeter count={40} open />
               <p className="mt-2 text-[15px] font-medium text-foreground/75">Cota mensal definida no contrato</p>
               <p className="mt-1 text-[15px] text-foreground/75">Vigência e pagamento combinados</p>
             </>}

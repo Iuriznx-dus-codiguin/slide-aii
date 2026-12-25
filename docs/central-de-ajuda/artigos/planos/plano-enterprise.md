@@ -18,10 +18,10 @@ Os recursos são os mesmos dos outros planos: editor completo, assistente de IA,
 ## Como pedir
 
 1. Clique em **Fale conosco** no plano Enterprise ou abra o [atendimento corporativo](/suporte/corporativo). É preciso entrar na sua conta.
-2. Conte o nome da instituição, quantas pessoas vão usar, para quê e para quando.
-3. A equipe responde na mesma conversa e por e-mail, em até 1 dia útil, com a proposta.
+2. Responda a cinco perguntas rápidas no chat: ramo, tamanho, volume, uso e prazo. As respostas já vêm sugeridas.
+3. Deixe telefone e e-mail. Um colaborador analisa as informações e entra em contato em até 1 dia útil.
 
-O assistente que recebe a conversa organiza o pedido, mas não informa preço: quem define é a equipe.
+Ficou com dúvida? Escreva no mesmo chat a qualquer momento: o assistente de IA responde na hora, antes, durante ou depois do formulário. Ele não informa preço: quem define é a equipe.
 
 ## Depois de contratar
 

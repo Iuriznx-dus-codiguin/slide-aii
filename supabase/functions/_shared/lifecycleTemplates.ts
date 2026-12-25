@@ -8,8 +8,8 @@
 import { type Block, type EmailContent, type EmailKind, SITE_URL } from "./emailTemplates.ts";
 import {
   CHECKOUT_URLS, checkoutUrlFor, cycleDiscountLabel, cycleOf, ENTERPRISE_CONTACT_PATH, ENTERPRISE_PRICE_LABEL,
-  estimatedDecks, isEduPlan, isEnterpriseCheckoutUrl, isEnterprisePlan, isSubscriptionPlan, type PaidPlan, PLAN_LABELS, PLAN_MONTHLY_CREDITS,
-  PLAN_PRICES, planFor, REFERENCE_DECK_CREDITS, SINGLE_PURCHASE_CREDITS, TYPICAL_DECK_CREDITS,
+  isEduPlan, isEnterpriseCheckoutUrl, isEnterprisePlan, isSubscriptionPlan, type PaidPlan, PLAN_LABELS, PLAN_MONTHLY_CREDITS,
+  maxDecks, MIN_DECK_LABEL, PLAN_PRICES, planFor, SPEECH_DECK_CREDITS, SINGLE_PURCHASE_CREDITS, TYPICAL_DECK_CREDITS,
 } from "./plans.ts";
 import { HOSTING_GRACE_DAYS, SINGLE_HOSTING_MONTHS } from "./hosting.ts";
 
@@ -285,10 +285,10 @@ const compareBlock: Block = {
   compare: {
     head: ["Opção", "Preço", "Rende"],
     rows: [
-      ["EDU", PLAN_PRICES.edu_mensal, `${fmtInt(PLAN_MONTHLY_CREDITS.edu_mensal)} créditos/mês · ~${estimatedDecks(PLAN_MONTHLY_CREDITS.edu_mensal)} por mês`],
-      ["PRO", PLAN_PRICES.mensal, `${fmtInt(PLAN_MONTHLY_CREDITS.mensal)} créditos/mês · ~${estimatedDecks(PLAN_MONTHLY_CREDITS.mensal)} por mês`],
+      ["EDU", PLAN_PRICES.edu_mensal, `${fmtInt(PLAN_MONTHLY_CREDITS.edu_mensal)} créditos/mês · até ${maxDecks(PLAN_MONTHLY_CREDITS.edu_mensal)} por mês`],
+      ["PRO", PLAN_PRICES.mensal, `${fmtInt(PLAN_MONTHLY_CREDITS.mensal)} créditos/mês · até ${maxDecks(PLAN_MONTHLY_CREDITS.mensal)} por mês`],
       ["Enterprise", ENTERPRISE_PRICE_LABEL, "volume sob medida para escolas e equipes"],
-      ["Créditos avulsos", PLAN_PRICES.single, `${fmtInt(SINGLE_PURCHASE_CREDITS)} créditos · ~${estimatedDecks(SINGLE_PURCHASE_CREDITS)} apresentações`],
+      ["Créditos avulsos", PLAN_PRICES.single, `${fmtInt(SINGLE_PURCHASE_CREDITS)} créditos · até ${maxDecks(SINGLE_PURCHASE_CREDITS)} apresentações`],
     ],
     highlight: 1,
   },
@@ -386,7 +386,7 @@ const B: Record<LifecycleTemplate, Builder> = {
           blocks: [
             { p: `Passando para mostrar como é simples: você escreve o tema, e o SlideAI cuida do resto — roteiro, texto, imagens, gráficos e até o que falar em cada slide. Pensei em algumas ideias para ${v.next}:` },
             ideasBlock(ctx, l, "Escolha uma e veja acontecer"),
-            { p: `Com o **avulso** (${PLAN_PRICES.single}) você recebe ${fmtInt(SINGLE_PURCHASE_CREDITS)} créditos, o suficiente para umas ${estimatedDecks(SINGLE_PURCHASE_CREDITS)} apresentações, sem assinatura.` },
+            { p: `Com o **avulso** (${PLAN_PRICES.single}) você recebe ${fmtInt(SINGLE_PURCHASE_CREDITS)} créditos, o suficiente para até ${maxDecks(SINGLE_PURCHASE_CREDITS)} apresentações, sem assinatura.` },
             sameEmailNote(ctx),
           ],
           cta: { label: `Começar com o avulso (${PLAN_PRICES.single})`, url: l.checkout("single") },
@@ -399,7 +399,7 @@ const B: Record<LifecycleTemplate, Builder> = {
           preheader: `Fiz as contas: uma apresentação de 10 slides usa ${TYPICAL_DECK_CREDITS} créditos.`,
           title: "Quanto rende cada opção",
           blocks: [
-            { p: `Fiz as contas para você: uma apresentação de 10 slides usa **${TYPICAL_DECK_CREDITS} créditos** (com falas do apresentador, ${REFERENCE_DECK_CREDITS}). As estimativas abaixo contam apresentações com falas.` },
+            { p: `Fiz as contas para você: uma apresentação de 10 slides usa **${TYPICAL_DECK_CREDITS} créditos** (com falas do apresentador, ${SPEECH_DECK_CREDITS}). As estimativas abaixo são o máximo, contando apresentações de ${MIN_DECK_LABEL}.` },
             compareBlock,
             { p: `No EDU e no PRO, o trimestral sai **${cycleDiscountLabel("trimestral")}** e o anual **${cycleDiscountLabel("anual")}** mais barato que o mensal. Para quem cria toda semana, é o que mais compensa.` },
             { guarantee: true },
@@ -1002,7 +1002,7 @@ const B: Record<LifecycleTemplate, Builder> = {
         meter,
         subscriber
           ? { p: `Sua cota renova${due ? ` em **${fmtDateLong(due)}**` : " no próximo ciclo mensal"}. Precisa de mais antes disso? Dá para comprar créditos avulsos${upgradeTo ? ` ou passar para o PRO, com ${fmtInt(PLAN_MONTHLY_CREDITS.mensal)} créditos por mês` : ", que não expiram"}.` }
-          : { p: `Para não parar no meio de ${voice(ctx).next}, garanta mais créditos. São ${fmtInt(PLAN_MONTHLY_CREDITS.edu_mensal)} por mês no EDU e ${fmtInt(PLAN_MONTHLY_CREDITS.mensal)} no PRO, cerca de ${estimatedDecks(PLAN_MONTHLY_CREDITS.edu_mensal)} e ${estimatedDecks(PLAN_MONTHLY_CREDITS.mensal)} apresentações com falas.` },
+          : { p: `Para não parar no meio de ${voice(ctx).next}, garanta mais créditos. São ${fmtInt(PLAN_MONTHLY_CREDITS.edu_mensal)} por mês no EDU e ${fmtInt(PLAN_MONTHLY_CREDITS.mensal)} no PRO, o que rende até ${maxDecks(PLAN_MONTHLY_CREDITS.edu_mensal)} e ${maxDecks(PLAN_MONTHLY_CREDITS.mensal)} apresentações de ${MIN_DECK_LABEL}.` },
         sameEmailNote(ctx),
       ],
       cta: subscriber

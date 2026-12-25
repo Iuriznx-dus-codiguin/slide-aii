@@ -6,7 +6,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import {
   BILLING_CYCLES, ENTERPRISE_CONTACT_PATH, ENTERPRISE_PRICE_LABEL, FAMILY_AUDIENCE, FAMILY_BADGES, FAMILY_FEATURES, FAMILY_NAMES,
   PLAN_LABELS, PLAN_MONTHLY_CREDITS, PLAN_PRICES, PLAN_PRICE_CENTS, SINGLE_PURCHASE_CREDITS, checkoutUrlFor,
-  cycleDiscountLabel, estimatedDecks, formatBRL, monthlyEquivalent, planFor, planRank,
+  cycleDiscountLabel, formatBRL, maxDecks, MIN_DECK_LABEL, monthlyEquivalent, planFor, planRank,
   type BillingCycle, type PaidPlan, type SubscriptionFamily,
 } from "@/lib/cakto";
 import { useEntitlement } from "@/hooks/useEntitlement";
@@ -160,7 +160,7 @@ export const PaymentGate = ({ open, onClose, onUnlocked }: Props) => {
         detail={cycle === "mensal" ? "Cancele quando quiser" : `Equivalente a R$ ${monthlyEquivalent(plan)}/mês`}
         volume={<>
           <strong className="block text-sm">{fmt(PLAN_MONTHLY_CREDITS[plan])} créditos por mês</strong>
-          <span className="text-muted-foreground">≈ {estimatedDecks(PLAN_MONTHLY_CREDITS[plan])} apresentações de 10 slides com falas</span>
+          <span className="text-muted-foreground">Até {maxDecks(PLAN_MONTHLY_CREDITS[plan])} apresentações por mês, de {MIN_DECK_LABEL}</span>
         </>}
         features={FAMILY_FEATURES[family]}
         cta={
@@ -246,7 +246,7 @@ export const PaymentGate = ({ open, onClose, onUnlocked }: Props) => {
             <strong className="block text-sm text-foreground">
               {ent.subscription_current ? "Precisa de créditos extras?" : "Não quer começar com uma assinatura?"}
             </strong>
-            {ent.subscription_current ? "Reforce o saldo" : "Experimente"} com {SINGLE_PURCHASE_CREDITS} créditos avulsos por {PLAN_PRICES.single}: ≈ {estimatedDecks(SINGLE_PURCHASE_CREDITS)} apresentações,
+            {ent.subscription_current ? "Reforce o saldo" : "Experimente"} com {SINGLE_PURCHASE_CREDITS} créditos avulsos por {PLAN_PRICES.single}: até {maxDecks(SINGLE_PURCHASE_CREDITS)} apresentações,
             em pagamento único. Não expiram e não viram assinatura.
           </p>
           <Button size="sm" variant="outline" className="gap-1.5" onClick={() => startCheckout("single")}>

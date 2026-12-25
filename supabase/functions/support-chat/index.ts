@@ -8,21 +8,23 @@ import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supa
 import { sendPlatformEmail } from "../_shared/email.ts";
 import { hourBucket, raiseOpsAlert } from "../_shared/opsAlerts.ts";
 import {
-  ENTERPRISE_CONTACT_PATH, PLAN_MONTHLY_CREDITS, PLAN_PRICES, REFERENCE_DECK_CREDITS, SINGLE_PURCHASE_CREDITS,
-  TYPICAL_DECK_CREDITS, cycleDiscountLabel, estimatedDecks,
+  ENTERPRISE_CONTACT_PATH, PLAN_MONTHLY_CREDITS, PLAN_PRICES, MIN_DECK_CREDITS, MIN_DECK_LABEL, SINGLE_PURCHASE_CREDITS,
+  SPEECH_DECK_CREDITS, TYPICAL_DECK_CREDITS, cycleDiscountLabel, maxDecks,
 } from "../_shared/plans.ts";
+import { PRICE_BY_TEAM_REPLY, enterpriseSystemPrompt, inventsPrice, leadIsReady, parseEnterpriseReply } from "./enterprise.ts";
 import {
-  type EnterpriseLead, LEAD_LABELS, PRICE_BY_TEAM_REPLY, enterpriseSystemPrompt, inventsPrice, leadIsReady, mergeLead,
-  parseEnterpriseReply,
-} from "./enterprise.ts";
+  CONTACT_DONE_REPLY, INTAKE_DONE_REPLY, INTAKE_DONE_WITH_CONTACT_REPLY, contactErrors, contactLead, intakeAnswers, intakeSummary,
+  pendingQuestions,
+} from "./intake.ts";
+import { type EnterpriseLead, LEAD_LABELS, mergeLead } from "./lead.ts";
 
 const fmtInt = (n: number) => n.toLocaleString("pt-BR");
 /** Planos para o contexto do assistente: mesmos números do app e da cobrança. */
 const PLANS_CONTEXT = [
-  `EDU, para estudantes e professores: ${PLAN_PRICES.edu_mensal}, ${PLAN_PRICES.edu_trimestral} ou ${PLAN_PRICES.edu_anual} (${fmtInt(PLAN_MONTHLY_CREDITS.edu_mensal)} créditos por mês, ~${estimatedDecks(PLAN_MONTHLY_CREDITS.edu_mensal)} apresentações)`,
-  `PRO, para uso frequente: ${PLAN_PRICES.mensal}, ${PLAN_PRICES.trimestral} ou ${PLAN_PRICES.anual} (${fmtInt(PLAN_MONTHLY_CREDITS.mensal)} créditos por mês, ~${estimatedDecks(PLAN_MONTHLY_CREDITS.mensal)} apresentações)`,
+  `EDU, para estudantes e professores: ${PLAN_PRICES.edu_mensal}, ${PLAN_PRICES.edu_trimestral} ou ${PLAN_PRICES.edu_anual} (${fmtInt(PLAN_MONTHLY_CREDITS.edu_mensal)} créditos por mês, até ${maxDecks(PLAN_MONTHLY_CREDITS.edu_mensal)} apresentações)`,
+  `PRO, para uso frequente: ${PLAN_PRICES.mensal}, ${PLAN_PRICES.trimestral} ou ${PLAN_PRICES.anual} (${fmtInt(PLAN_MONTHLY_CREDITS.mensal)} créditos por mês, até ${maxDecks(PLAN_MONTHLY_CREDITS.mensal)} apresentações)`,
   `Enterprise, para escolas, instituições e equipes: sob consulta, com volume e condições em contrato, pelo atendimento corporativo em slideai.com.br${ENTERPRISE_CONTACT_PATH}`,
-  `créditos avulsos: ${PLAN_PRICES.single} (${fmtInt(SINGLE_PURCHASE_CREDITS)} créditos permanentes, ~${estimatedDecks(SINGLE_PURCHASE_CREDITS)} apresentações, sem assinatura)`,
+  `créditos avulsos: ${PLAN_PRICES.single} (${fmtInt(SINGLE_PURCHASE_CREDITS)} créditos permanentes, até ${maxDecks(SINGLE_PURCHASE_CREDITS)} apresentações, sem assinatura)`,
 ].join("; ");
 /** Regras de troca: as mesmas de apply_subscription_payment, no banco. */
 const PLAN_CHANGE_CONTEXT =
@@ -81,7 +83,7 @@ Deno.serve(async (req) => {
 
     const body = await req.json().catch(() => ({}));
     const message: string = String(body.message ?? "").trim();
-    const action: string | null = body.action ?? null; // "confirm_yes" | "confirm_no" | null
+    const action: string | null = body.action ?? null; // "confirm_yes" | "confirm_no" | "enterprise_intake" | "enterprise_contact" | null
     let conversationId: string | null = body.conversation_id ?? null;
     const errorCodeHint: string | null = body.error_code ?? null;
     const relatedOccurrenceId: string | null = body.occurrence_id ?? null;
@@ -153,6 +155,14 @@ Deno.serve(async (req) => {
       }), { headers: respHeaders });
     }
 
+    // ─────────────── AÇÃO: formulário corporativo (respostas ou contato)
+    if (action === "enterprise_intake" || action === "enterprise_contact") {
+      return await enterpriseForm({ admin, user, action, body, conversationId, requestId, respHeaders });
+    }
+    if (action) {
+      return new Response(JSON.stringify({ error: "invalid_action", request_id: requestId }), { status: 400, headers: respHeaders });
+    }
+
     // ─────────────── FLUXO NORMAL: mensagem de texto
     // Estado anterior: atendimento já escalado continua com a equipe (antes a
     // próxima mensagem do cliente o devolvia para "diagnosing").
@@ -190,6 +200,8 @@ Deno.serve(async (req) => {
       enterprise = existingConversation.channel === "enterprise";
       lead = mergeLead(existingConversation.enterprise_lead, {});
     }
+    // Quem pergunta no meio do formulário não perde o que já respondeu.
+    if (enterprise) lead = mergeLead(lead, intakeAnswers(body.answers));
 
     const { error: userMessageError } = await admin.from("support_messages").insert({
       conversation_id: conversationId, role: "user", content: message, code_ref: errorCodeHint,
@@ -247,7 +259,7 @@ CONTEXTO OPERACIONAL DO PRODUTO:
 - Após gerar, o usuário é levado ao editor manual; também pode visualizar, compartilhar e exportar em PDF/PPTX.
 - O dashboard organiza apresentações, edições, links, exportações, visualizações e lixeira.
 - O perfil possui dados pessoais, assinatura, segurança e portfólio público em /u/usuario com apresentações publicadas.
-- Planos atuais: ${PLANS_CONTEXT}. O trimestral e o anual saem ${cycleDiscountLabel("trimestral")} e ${cycleDiscountLabel("anual")} mais baratos que o mensal. ${PLAN_CHANGE_CONTEXT}. Uma apresentação de 10 slides equilibrada usa ${TYPICAL_DECK_CREDITS} créditos (com falas, ${REFERENCE_DECK_CREDITS}); as estimativas de "apresentações" usam a de ${REFERENCE_DECK_CREDITS}. Pagamentos aprovados atualizam a conta automaticamente.
+- Planos atuais: ${PLANS_CONTEXT}. O trimestral e o anual saem ${cycleDiscountLabel("trimestral")} e ${cycleDiscountLabel("anual")} mais baratos que o mensal. ${PLAN_CHANGE_CONTEXT}. Uma apresentação de 10 slides equilibrada usa ${TYPICAL_DECK_CREDITS} créditos (com falas, ${SPEECH_DECK_CREDITS}); a menor, de ${MIN_DECK_LABEL}, usa ${MIN_DECK_CREDITS}, e é dela que sai o "até N apresentações" dos planos: ao citar esse número, diga que é o máximo. Pagamentos aprovados atualizam a conta automaticamente.
 - Para perguntas legítimas sobre esses fluxos que não tenham artigo exato, dê uma orientação útil baseada somente neste contexto e faça no máximo uma pergunta objetiva se faltar um dado essencial.
 
 ESCOPO ESTRITO:
@@ -385,6 +397,98 @@ function askModel(systemPrompt: string, history: unknown[] | null): Promise<Resp
   });
 }
 
+/** O pedido com os rótulos que a equipe lê, no alerta por e-mail. */
+const leadSummary = (lead: EnterpriseLead): Record<string, unknown> => Object.fromEntries(
+  (Object.keys(LEAD_LABELS) as (keyof EnterpriseLead)[]).filter((k) => lead[k]).map((k) => [LEAD_LABELS[k], lead[k]]),
+);
+
+/**
+ * Formulário corporativo, sem IA: grava as respostas (ou o contato) no pedido e
+ * no histórico, entrega à equipe e devolve a resposta fixa. As respostas são
+ * salvas antes do contato: quem desiste no fim ainda chega à equipe, com o
+ * e-mail da conta.
+ */
+async function enterpriseForm(ctx: {
+  admin: SupabaseClient; user: { id: string; email?: string }; action: "enterprise_intake" | "enterprise_contact";
+  body: Record<string, unknown>; conversationId: string | null; requestId: string; respHeaders: Record<string, string>;
+}): Promise<Response> {
+  const { admin, user, action, body, requestId, respHeaders } = ctx;
+  const intake = action === "enterprise_intake";
+  const fail = (status: number, error: string, extra: Record<string, unknown> = {}) =>
+    new Response(JSON.stringify({ error, request_id: requestId, ...extra }), { status, headers: respHeaders });
+
+  let conv: { id: string; ticket_id: string | null; state: string | null; enterprise_lead: unknown } | null = null;
+  if (ctx.conversationId) {
+    const { data } = await admin.from("support_conversations")
+      .select("id, user_id, ticket_id, state, channel, enterprise_lead").eq("id", ctx.conversationId).maybeSingle();
+    if (!data || data.user_id !== user.id || data.channel !== "enterprise") return fail(404, "not_found");
+    conv = data;
+  } else if (!intake) return fail(400, "conversation_required");
+
+  const before = mergeLead(conv?.enterprise_lead, {});
+  let added: EnterpriseLead;
+  let userText: string;
+  if (intake) {
+    added = intakeAnswers(body.answers);
+    if (pendingQuestions({ ...before, ...added }).length) return fail(400, "incomplete_form");
+    userText = intakeSummary(added);
+    if (!userText) return fail(400, "incomplete_form");
+  } else {
+    const contact = Object.fromEntries(["phone", "email", "contact_name", "organization"].map((k) => [k, String((body.contact as Record<string, unknown> | null)?.[k] ?? "")]));
+    const fields = contactErrors(contact);
+    if (Object.keys(fields).length) return fail(400, "invalid_contact", { fields });
+    added = contactLead(contact);
+    userText = (["contact_name", "organization", "contact_channel"] as const)
+      .filter((k) => added[k]).map((k) => `- ${LEAD_LABELS[k]}: **${added[k]}**`).join("\n");
+  }
+  const lead = { ...before, ...added };
+  // Reenvio do mesmo formulário (duplo clique, rede instável): nada novo a gravar.
+  const repeated = conv !== null && JSON.stringify(before) === JSON.stringify({ ...before, ...added });
+  const reply = !intake ? CONTACT_DONE_REPLY : lead.contact_channel ? INTAKE_DONE_WITH_CONTACT_REPLY : INTAKE_DONE_REPLY;
+
+  const now = new Date();
+  const patch: Record<string, unknown> = { state: "escalated", enterprise_lead: lead, closed_at: null, resolved_by_ai: false };
+  const subject = lead.organization ?? lead.segment;
+  if (subject) patch.subject = `Enterprise: ${subject}`.slice(0, 80);
+  if (conv?.state !== "escalated") {
+    patch.escalated_at = now.toISOString();
+    patch.escalation_reason = "enterprise_lead";
+  }
+  if (!conv) {
+    const { data: ticket } = await admin.rpc("generate_ticket_id");
+    const { data, error } = await admin.from("support_conversations")
+      .insert({ user_id: user.id, ticket_id: ticket, channel: "enterprise", ...patch })
+      .select("id, ticket_id, state, enterprise_lead").single();
+    if (error) throw error;
+    conv = data;
+  } else if (!repeated) {
+    const { error } = await admin.from("support_conversations").update(patch).eq("id", conv.id);
+    if (error) throw error;
+  }
+  const id = conv!.id;
+
+  if (!repeated) {
+    // Um insert por vez no tempo: a ordem do histórico é a de created_at.
+    const { error } = await admin.from("support_messages").insert([
+      { conversation_id: id, role: "user", content: userText, created_at: now.toISOString() },
+      { conversation_id: id, role: "assistant", content: reply, created_at: new Date(now.getTime() + 1).toISOString() },
+    ]);
+    if (error) throw error;
+    await raiseOpsAlert(admin, {
+      kind: "enterprise_lead",
+      severity: "info",
+      title: `${intake ? "Pedido" : "Contato do pedido"} Enterprise: ${lead.organization ?? user.email ?? "novo contato"}`,
+      details: { Atendimento: conv!.ticket_id, "E-mail da conta": user.email, ...leadSummary(lead) },
+      dedupeKey: `${action}:${id}`,
+    });
+    void sendPlatformEmail(admin, { to: user.email ?? "", userId: user.id, dedupeKey: `ticket_escalated:${id}`, event: { type: "ticket_escalated", ticketId: conv!.ticket_id ?? "", conversationId: id } });
+  }
+
+  return new Response(JSON.stringify({
+    conversation_id: id, reply, user_message: userText, state: "escalated", channel: "enterprise", code: null, request_id: requestId,
+  }), { headers: respHeaders });
+}
+
 /**
  * Uma troca do atendimento corporativo: responde, guarda os dados do contato e,
  * quando há o suficiente (ou a IA falha), entrega à equipe com o resumo.
@@ -442,14 +546,11 @@ async function enterpriseTurn(ctx: {
   if (convError) throw convError;
 
   if (firstHandoff) {
-    const summary = Object.fromEntries(
-      (Object.keys(LEAD_LABELS) as (keyof EnterpriseLead)[]).filter((k) => lead[k]).map((k) => [LEAD_LABELS[k], lead[k]]),
-    );
     await raiseOpsAlert(admin, {
       kind: "enterprise_lead",
       severity: "info",
       title: `Pedido Enterprise: ${lead.organization ?? user.email ?? "novo contato"}`,
-      details: { Atendimento: conv?.ticket_id, "E-mail da conta": user.email, ...summary, "Última mensagem": ctx.message.slice(0, 500) },
+      details: { Atendimento: conv?.ticket_id, "E-mail da conta": user.email, ...leadSummary(lead), "Última mensagem": ctx.message.slice(0, 500) },
       dedupeKey: `enterprise_lead:${conversationId}`,
     });
     void sendPlatformEmail(admin, { to: user.email ?? "", userId: user.id, dedupeKey: `ticket_escalated:${conversationId}`, event: { type: "ticket_escalated", ticketId: conv?.ticket_id ?? "", conversationId } });

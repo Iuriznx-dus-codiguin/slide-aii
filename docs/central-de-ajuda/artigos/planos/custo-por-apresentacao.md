@@ -11,7 +11,7 @@ keywords: custo, preço, créditos por slide, quanto custa, tabela, exemplos, ca
 | Item | Créditos |
 | --- | --- |
 | Cada slide (5 a 20) | 10 |
-| Profundidade curto | 10 |
+| Profundidade curto | 0 |
 | Profundidade equilibrado | 20 |
 | Profundidade longo | 30 |
 | Falas dos apresentadores | 50 |
@@ -22,7 +22,7 @@ O formulário de geração mostra o cálculo antes de você confirmar.
 
 | Apresentação | Créditos |
 | --- | --- |
-| 5 slides, texto curto | 60 |
+| 5 slides, texto curto | 50 (o mínimo) |
 | 8 slides, equilibrado | 100 |
 | 10 slides, equilibrado | 120 |
 | 10 slides, equilibrado, com falas | 170 |
@@ -33,14 +33,14 @@ O formulário de geração mostra o cálculo antes de você confirmar.
 
 ## Quantas apresentações cabem no meu plano?
 
-As estimativas dos planos contam apresentações de 10 slides, equilibradas, **com falas** (170 créditos). Sem falas (120 créditos), cabem mais.
+Depende do tamanho de cada uma. O "até" dos planos conta apresentações de 5 slides com texto curto (50 créditos). As outras colunas mostram apresentações de 10 slides, texto equilibrado, sem falas (120 créditos) e com falas (170).
 
-| Plano | Créditos | Com falas | Sem falas |
-| --- | --- | --- | --- |
-| EDU | 1.000 por mês | cerca de 6 por mês | 8 por mês |
-| PRO | 2.000 por mês | cerca de 12 por mês | 16 por mês |
-| Enterprise | Definidos em contrato | Conforme a cota | Conforme a cota |
-| Créditos avulsos | 500 | cerca de 3 | 4 |
+| Plano | Créditos | 5 slides, texto curto | 10 slides | 10 slides com falas |
+| --- | --- | --- | --- | --- |
+| EDU | 1.000 por mês | até 20 por mês | até 8 por mês | até 5 por mês |
+| PRO | 2.000 por mês | até 40 por mês | até 16 por mês | até 11 por mês |
+| Enterprise | Definidos em contrato | Conforme a cota | Conforme a cota | Conforme a cota |
+| Créditos avulsos | 500 | até 10 | até 4 | até 2 |
 
 ## O que não é cobrado
 

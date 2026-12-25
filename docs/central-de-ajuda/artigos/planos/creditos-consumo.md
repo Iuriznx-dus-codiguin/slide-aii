@@ -17,7 +17,7 @@ Créditos são as unidades de uso do SlideAI: cada apresentação gerada consome
 
 ## Como são gastos
 
-- **Custo da apresentação:** 10 créditos por slide + profundidade do texto (curto 10, equilibrado 20, longo 30) + 50 se você ativar as falas. Veja [Quanto custa cada apresentação](/ajuda/custo-por-apresentacao).
+- **Custo da apresentação:** 10 créditos por slide + profundidade do texto (curto grátis, equilibrado 20, longo 30) + 50 se você ativar as falas. Veja [Quanto custa cada apresentação](/ajuda/custo-por-apresentacao).
 - **Ordem:** primeiro a cota mensal, depois o bônus.
 - **Momento:** o débito acontece quando a geração começa. Se ela falhar por problema nosso, os créditos voltam. Veja [Créditos devolvidos](/ajuda/creditos-devolvidos).
 - **Não consomem créditos:** editar à mão, usar o assistente de edição (dentro dos limites), trocar imagens, exportar e publicar.

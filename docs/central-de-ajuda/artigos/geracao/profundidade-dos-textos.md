@@ -8,11 +8,11 @@ A profundidade define quanta contextualização, exemplos e detalhes cada slide 
 
 | Profundidade | Como fica o slide | Quando usar | Custo |
 | --- | --- | --- | --- |
-| **Curto** | Uma ideia afiada por slide, frases de impacto | Pitches, palestras, telas grandes, quando você vai falar muito | +10 créditos |
+| **Curto** | Uma ideia afiada por slide, frases de impacto | Pitches, palestras, telas grandes, quando você vai falar muito | Sem custo |
 | **Equilibrado** | Clareza com substância: contexto suficiente para entender sozinho | A maioria das apresentações | +20 créditos |
 | **Longo** | Contexto, causa, exemplo e implicação | Aulas, material de estudo, relatórios que serão lidos | +30 créditos |
 
-O custo da profundidade é cobrado uma vez por apresentação, somado aos 10 créditos por slide.
+No equilibrado e no longo, o custo é cobrado uma vez por apresentação, somado aos 10 créditos por slide.
 
 ## Dicas
 

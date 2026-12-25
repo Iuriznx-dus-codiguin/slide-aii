@@ -111,8 +111,8 @@ export const ARTICLES_DIR = join(ROOT, "docs/central-de-ajuda/artigos");
 // publicado, crie um par novo aqui (a migração antiga já rodou e fica como
 // histórico): o upsert por slug reaplica todos os artigos.
 export const MIGRATION_FILES = [
-  join(ROOT, "supabase/migrations/20261224000200_help_center_plans_edu_pro_enterprise.sql"),
-  join(ROOT, "drizzle/migrations/0022_help_center_plans_edu_pro_enterprise.sql"),
+  join(ROOT, "supabase/migrations/20261225000100_help_center_min_deck_and_intake.sql"),
+  join(ROOT, "drizzle/migrations/0025_help_center_min_deck_and_intake.sql"),
 ];
 
 // Sitemap: páginas fixas + guias dos templates + um endereço por artigo

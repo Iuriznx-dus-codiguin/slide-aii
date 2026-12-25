@@ -8,7 +8,7 @@ São dois planos de assinatura, EDU e PRO, e o Enterprise, por contrato. Os recu
 
 ## EDU — 1.000 créditos por mês
 
-Para estudantes e professores. Rende cerca de 6 apresentações de 10 slides com falas por mês (ou 8 sem falas).
+Para estudantes e professores. Rende até 20 apresentações por mês, de 5 slides com texto curto (ou até 8 de 10 slides).
 
 | Ciclo | Preço | Equivale a | Desconto |
 | --- | --- | --- | --- |
@@ -18,7 +18,7 @@ Para estudantes e professores. Rende cerca de 6 apresentações de 10 slides com
 
 ## PRO — 2.000 créditos por mês
 
-Para uso frequente, como professores que produzem aulas toda semana. Rende cerca de 12 apresentações de 10 slides com falas por mês (ou 16 sem falas).
+Para uso frequente, como professores que produzem aulas toda semana. Rende até 40 apresentações por mês, de 5 slides com texto curto (ou até 16 de 10 slides).
 
 | Ciclo | Preço | Equivale a | Desconto |
 | --- | --- | --- | --- |

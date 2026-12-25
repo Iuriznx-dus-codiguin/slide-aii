@@ -7,34 +7,31 @@ import { Conversation, ConversationContent, ConversationEmptyState, Conversation
 import { Message, MessageContent, MessageResponse } from "@/components/ai-elements/message";
 import { PromptInput, PromptInputFooter, PromptInputSubmit, PromptInputTextarea, type PromptInputMessage } from "@/components/ai-elements/prompt-input";
 import { Shimmer } from "@/components/ai-elements/shimmer";
+import { EnterpriseContactForm, EnterpriseIntake, type IntakeKey } from "@/components/support/EnterpriseIntake";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import { useAuth } from "@/hooks/useAuth";
 import { ENTERPRISE_CONTACT_PATH } from "@/lib/cakto";
 import { supabase } from "@/integrations/supabase/client";
 import { getSessionId } from "@/lib/errorCapture";
 import { toast } from "sonner";
+import { pendingQuestions, type ContactInput } from "../../supabase/functions/support-chat/intake";
+import { sanitizeLead, type EnterpriseLead } from "../../supabase/functions/support-chat/lead";
 
 type Channel = "support" | "enterprise";
-type Thread = { channel: Channel; id: string; ticket_id: string | null; subject: string | null; state: string; updated_at: string };
+type Thread = { channel: Channel; id: string; ticket_id: string | null; subject: string | null; state: string; updated_at: string; enterprise_lead?: unknown };
 type StoredMessage = { id: string; role: "user" | "assistant" | "system"; content: string; created_at: string };
 
 const WELCOME: Record<Channel, string> = {
   support: "Olá! Sou o suporte inteligente do SlideAI. Posso orientar sobre geração, edição, animações, imagens, exportação, planos, pagamentos, conta e portfólio. Como posso ajudar?",
-  enterprise: "Olá! Este é o atendimento corporativo do SlideAI, para escolas, instituições e equipes.\n\nPara a nossa equipe preparar uma proposta, me conte: qual é a instituição e quantas pessoas devem usar a plataforma?",
+  enterprise: "Olá! Este é o atendimento corporativo do SlideAI, para escolas, instituições e equipes.\n\nPara preparar a sua proposta, preciso de cinco respostas rápidas. Se tiver alguma dúvida, escreva aqui embaixo a qualquer momento.",
 };
 const welcomeMessage = (channel: Channel = "support", id = `welcome-${channel}`): UIMessage => ({
   id,
   role: "assistant",
   parts: [{ type: "text", text: WELCOME[channel] }],
 });
-
-/** Atalhos para quem não sabe por onde começar: preenchem a caixa, sem enviar. */
-const ENTERPRISE_STARTERS = [
-  { label: "Sou de uma escola", text: "Represento a escola [nome] e temos cerca de [número] professores interessados em usar o SlideAI." },
-  { label: "Sou de uma faculdade ou curso", text: "Represento a instituição [nome], com cerca de [número] alunos e professores que usariam o SlideAI." },
-  { label: "É para uma equipe ou empresa", text: "Represento a empresa [nome] e somos uma equipe de [número] pessoas que faz apresentações com frequência." },
-];
 
 const toUIMessage = (message: StoredMessage): UIMessage => ({
   id: message.id,
@@ -58,23 +55,24 @@ export default function Support() {
   const thread = threads.find((t) => t.id === conversationId);
   const channel: Channel = isNew ? (enterprise ? "enterprise" : "support") : thread?.channel ?? "support";
   const corporate = channel === "enterprise";
+  const { user } = useAuth();
 
+  // Formulário corporativo: o que está salvo no pedido e as respostas desta tela
+  // (null = pergunta reaberta para corrigir).
+  const [answers, setAnswers] = useState<Partial<Record<IntakeKey, string | null>>>({});
+  const savedLead: EnterpriseLead = isNew ? {} : sanitizeLead(thread?.enterprise_lead);
+  const lead = { ...savedLead, ...answers } as EnterpriseLead;
+  const openRequest = corporate && (isNew || thread?.state === "diagnosing" || thread?.state === "escalated");
+  const showIntake = openRequest && pendingQuestions(savedLead).length > 0;
+  const showContact = openRequest && !showIntake && !savedLead.contact_channel;
+
+  /** Conversa recém-criada pelo formulário: o próximo passo é o contato, não a caixa de texto. */
+  const fromForm = useRef(false);
   const focusComposer = useCallback(() => window.setTimeout(() => textareaRef.current?.focus(), 80), []);
-
-  // Deixa o primeiro [campo] selecionado: basta digitar por cima.
-  const fillComposer = (text: string) => {
-    const el = textareaRef.current;
-    if (!el) return;
-    el.value = text;
-    el.dispatchEvent(new Event("input", { bubbles: true }));
-    el.focus();
-    const start = text.indexOf("[");
-    if (start >= 0) el.setSelectionRange(start, text.indexOf("]") + 1);
-  };
 
   const loadThreads = useCallback(async () => {
     const { data, error } = await supabase.from("support_conversations")
-      .select("id,ticket_id,subject,state,updated_at,channel").order("updated_at", { ascending: false });
+      .select("id,ticket_id,subject,state,updated_at,channel,enterprise_lead").order("updated_at", { ascending: false });
     if (error) return toast.error("Não foi possível carregar os atendimentos.");
     setThreads((data as Thread[]) ?? []);
   }, []);
@@ -86,10 +84,12 @@ export default function Support() {
   useEffect(() => { void loadThreads(); }, [loadThreads]);
 
   useEffect(() => {
+    setAnswers({}); // as respostas enviadas já estão no pedido
     if (isNew) {
       setMessages([welcomeMessage(enterprise ? "enterprise" : "support")]);
       setStatus("ready");
-      focusComposer();
+      // No formulário corporativo as respostas são de tocar: o teclado do celular cobriria as opções.
+      if (!enterprise) focusComposer();
       return;
     }
     setStatus("submitted");
@@ -104,7 +104,8 @@ export default function Support() {
           setMessages(restored.length ? restored : [welcomeMessage("support", `welcome-${conversationId}`)]);
         }
         setStatus("ready");
-        focusComposer();
+        if (!fromForm.current) focusComposer();
+        fromForm.current = false;
       });
   }, [conversationId, enterprise, focusComposer, isNew, navigate]);
 
@@ -116,7 +117,10 @@ export default function Support() {
     setStatus("submitted");
     try {
       const { data, error } = await supabase.functions.invoke("support-chat", {
-        body: { message: value, conversation_id: isNew ? null : conversationId, channel },
+        body: {
+          message: value, conversation_id: isNew ? null : conversationId, channel,
+          ...(showIntake && Object.values(answers).some(Boolean) ? { answers } : {}),
+        },
         headers: { "x-slideai-session": getSessionId() },
       });
       if (error || data?.error) throw error ?? new Error(data.error);
@@ -137,6 +141,42 @@ export default function Support() {
     }
     setStatus("ready");
     focusComposer();
+  };
+
+  /** Envia as respostas ou o contato. Não passa pela IA: a resposta é imediata e sempre a mesma. */
+  const sendForm = async (payload: { action: "enterprise_intake"; answers: EnterpriseLead } | { action: "enterprise_contact"; contact: ContactInput }) => {
+    if (status === "submitted") return;
+    setStatus("submitted");
+    try {
+      const { data, error } = await supabase.functions.invoke("support-chat", {
+        body: { ...payload, conversation_id: isNew ? null : conversationId, channel },
+        headers: { "x-slideai-session": getSessionId() },
+      });
+      if (error || data?.error) throw error ?? new Error(data.error);
+      await loadThreads();
+      if (isNew) {
+        fromForm.current = true;
+        navigate(`/suporte/${data.conversation_id}`, { replace: true });
+        return; // a conversa salva traz as respostas e a mensagem seguinte
+      }
+      setMessages((current) => [
+        ...current,
+        { id: crypto.randomUUID(), role: "user", parts: [{ type: "text", text: data.user_message }] },
+        { id: crypto.randomUUID(), role: "assistant", parts: [{ type: "text", text: data.reply }] },
+      ]);
+      setAnswers({});
+      setStatus("ready");
+    } catch {
+      setStatus("error");
+      toast.error("Não foi possível enviar. Verifique a conexão e tente novamente.");
+    }
+  };
+
+  const answer = (key: IntakeKey, value: string) => {
+    const next = { ...answers, [key]: value };
+    setAnswers(next);
+    const complete = { ...savedLead, ...next } as EnterpriseLead;
+    if (!pendingQuestions(complete).length) void sendForm({ action: "enterprise_intake", answers: complete });
   };
 
   const threadList = (
@@ -197,9 +237,9 @@ export default function Support() {
           <div className="flex h-14 items-center justify-between border-b border-border px-4 md:px-6">
             <div className="min-w-0">
               <h1 className="truncate text-sm font-bold">{isNew ? (corporate ? "Plano Enterprise: fale conosco" : "Novo atendimento") : thread?.subject || "Atendimento"}</h1>
-              <p className="text-[11px] text-muted-foreground">
+              <p className="truncate text-[11px] text-muted-foreground">
                 {corporate
-                  ? thread?.state === "escalated" ? "Com a nossa equipe. Respondemos aqui e por e-mail, em até 1 dia útil." : "Proposta com volume, preço e condições para a sua instituição"
+                  ? thread?.state === "escalated" ? "Com a nossa equipe. Resposta em até 1 dia útil." : "Proposta com volume, preço e condições para a sua instituição"
                   : "Histórico sincronizado com sua conta"}
               </p>
             </div>
@@ -217,13 +257,15 @@ export default function Support() {
                   </MessageContent>
                 </Message>
               ))}
-              {status === "submitted" && <Message from="assistant"><MessageContent><Shimmer>{corporate ? "Lendo sua mensagem..." : "Pensando e consultando a central de ajuda..."}</Shimmer></MessageContent></Message>}
-              {corporate && isNew && status !== "submitted" && messages.length === 1 && (
-                <div className="flex flex-wrap gap-2">
-                  {ENTERPRISE_STARTERS.map((s) => (
-                    <Button key={s.label} type="button" variant="outline" size="sm" onClick={() => fillComposer(s.text)}>{s.label}</Button>
-                  ))}
-                </div>
+              {showIntake && (
+                <EnterpriseIntake lead={lead} busy={status === "submitted"} onAnswer={answer}
+                  onReopen={(key) => setAnswers((a) => ({ ...a, [key]: null }))}
+                  onRetry={() => void sendForm({ action: "enterprise_intake", answers: lead })} />
+              )}
+              {status === "submitted" && <Message from="assistant"><MessageContent><Shimmer>{corporate ? "Um instante..." : "Pensando e consultando a central de ajuda..."}</Shimmer></MessageContent></Message>}
+              {showContact && (
+                <EnterpriseContactForm key={conversationId} lead={savedLead} email={user?.email ?? ""} busy={status === "submitted"}
+                  onSubmit={(contact) => void sendForm({ action: "enterprise_contact", contact })} />
               )}
             </ConversationContent>
             <ConversationScrollButton />
@@ -231,7 +273,7 @@ export default function Support() {
 
           <div className="border-t border-border bg-background p-3 md:p-4">
             <PromptInput onSubmit={send} className="mx-auto max-w-3xl">
-              <PromptInputTextarea ref={textareaRef} aria-label="Mensagem para o suporte" placeholder={corporate ? "Conte sobre a sua instituição e o que ela precisa..." : "Descreva sua dúvida sobre o SlideAI..."} disabled={status === "submitted"} />
+              <PromptInputTextarea ref={textareaRef} aria-label="Mensagem para o suporte" placeholder={corporate ? "Tem alguma dúvida? Escreva aqui..." : "Descreva sua dúvida sobre o SlideAI..."} disabled={status === "submitted"} />
               <PromptInputFooter className="justify-end">
                 <PromptInputSubmit status={status} disabled={status === "submitted"} />
               </PromptInputFooter>

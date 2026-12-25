@@ -17,7 +17,7 @@ describe("planos: app × edge functions", () => {
     }
     expect(fn.PLAN_MONTHLY_CREDITS).toEqual(app.PLAN_MONTHLY_CREDITS);
     expect(fn.SINGLE_PURCHASE_CREDITS).toBe(app.SINGLE_PURCHASE_CREDITS);
-    expect(fn.REFERENCE_DECK_CREDITS).toBe(app.REFERENCE_DECK_CREDITS);
+    expect(fn.MIN_DECK_CREDITS).toBe(app.MIN_DECK_CREDITS);
   });
 
   it("o custo da geração cobrado no servidor é o mesmo exibido na tela", () => {
@@ -61,7 +61,9 @@ describe("tabela de planos", () => {
       expect(app.PLAN_MONTHLY_CREDITS[app.planFor("pro", cycle)], cycle).toBe(2000);
     }
     expect(app.SINGLE_PURCHASE_CREDITS).toBe(500);
-    expect([1000, 2000, 500].map(app.estimatedDecks)).toEqual([6, 12, 3]);
+    // A apresentação mínima custa 50: é ela que sustenta o "até 20" e o "até 40".
+    expect(app.MIN_DECK_CREDITS).toBe(50);
+    expect([1000, 2000, 500, 99].map(app.maxDecks)).toEqual([20, 40, 10, 1]);
   });
 
   it("preços da tabela", () => {
