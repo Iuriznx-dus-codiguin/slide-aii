@@ -110,6 +110,15 @@ describe("home — metadados e promessas", () => {
     expect(slot("Plano PRO")).toHaveTextContent("Recomendado");
   });
 
+  it("o letreiro rola também com \"reduzir movimento\" ligado no sistema", () => {
+    // Com a preferência ligada (comum no Windows) ele virava um texto parado em duas linhas.
+    const css = readFileSync("src/components/landing/landing.css", "utf8");
+    const reduced = css.slice(css.lastIndexOf("@media (prefers-reduced-motion: reduce)"));
+    expect(reduced).toContain(".landing-page *:not(.tape-track),");
+    expect(reduced).not.toMatch(/\.tape(-track|-group|-back|-front)?[\s,[][^{]*\{[^}]*(display: none|flex-wrap|animation)/);
+    expect(css).not.toContain("animation-play-state: paused");
+  });
+
   it("o letreiro só promete o que a tabela cobre", () => {
     const { container } = render(<MemoryRouter><Pricing /></MemoryRouter>);
     const text = OFFER_ITEMS.join(" | ");

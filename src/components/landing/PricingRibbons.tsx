@@ -23,7 +23,7 @@ const Tape = ({ items, className, decorative }: { items: readonly string[]; clas
 /**
  * Letreiros na abertura dos planos: ofertas em cima, ideias do que criar embaixo.
  * Movimento contínuo em CSS, independente do ponteiro e do relógio das abas.
- * A preferência por movimento reduzido é respeitada em landing.css.
+ * Rola também com "reduzir movimento" ligado (só as estrelas param): veja landing.css.
  */
 export const PricingRibbons = () => {
   return (

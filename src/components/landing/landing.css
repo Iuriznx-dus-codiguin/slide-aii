@@ -400,7 +400,7 @@
 .landing-page .tape-group {
   display: flex;
   flex-shrink: 0;
-  min-width: 104vw;
+  min-width: 106vw; /* folga sobre os 104% da faixa: a emenda nunca aparece */
   justify-content: space-around;
   gap: 1.25rem;
   padding-right: 1.25rem;
@@ -622,18 +622,13 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  /* Letreiro parado: tudo legível de uma vez, sem cópia nem faixa de fundo. */
-  .landing-page .tape-track,
-  .landing-page .tape-group { width: auto; min-width: 0; flex-wrap: wrap; justify-content: center; flex-shrink: 1; }
-  .landing-page .tape-group[aria-hidden="true"],
-  .landing-page .tape-back { display: none; }
-  .landing-page .tape-front { rotate: none; padding-inline: 4%; font-size: 1rem; }
-
   html:has(.landing-page) {
     scroll-behavior: auto;
   }
 
-  .landing-page *,
+  /* O letreiro é a exceção e rola sempre: muitos computadores com Windows têm as
+     animações desligadas sem a pessoa saber, e ele aparecia travado. */
+  .landing-page *:not(.tape-track),
   .landing-page *::before,
   .landing-page *::after {
     animation: none !important;
