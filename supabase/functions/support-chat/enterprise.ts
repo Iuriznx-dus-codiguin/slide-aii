@@ -1,54 +1,10 @@
 // Atendimento corporativo ("Fale conosco" do plano Enterprise).
-// Módulo puro, sem rede nem Deno: prompt, leitura dos dados do contato e a
+// Módulo puro, sem rede nem Deno: prompt, leitura da resposta da IA e a
 // trava de preço. Testado em src/test/enterpriseChat.test.ts.
 import {
-  FAMILY_MONTHLY_CREDITS, PLAN_PRICE_CENTS, PLAN_PRICES, REFERENCE_DECK_CREDITS, SINGLE_PURCHASE_CREDITS, estimatedDecks,
+  FAMILY_MONTHLY_CREDITS, PLAN_PRICE_CENTS, PLAN_PRICES, SINGLE_PURCHASE_CREDITS, SPEECH_DECK_CREDITS, TYPICAL_DECK_CREDITS,
 } from "../_shared/plans.ts";
-
-/** O que a equipe precisa para montar a proposta. Tudo opcional: vem da conversa. */
-export interface EnterpriseLead {
-  organization?: string;
-  segment?: string;
-  contact_name?: string;
-  contact_role?: string;
-  contact_channel?: string;
-  users?: string;
-  volume?: string;
-  deadline?: string;
-  needs?: string;
-}
-
-/** Rótulos do resumo enviado à equipe, na ordem de leitura. */
-export const LEAD_LABELS: Record<keyof EnterpriseLead, string> = {
-  organization: "Instituição",
-  segment: "Tipo",
-  contact_name: "Contato",
-  contact_role: "Cargo",
-  contact_channel: "Telefone ou e-mail",
-  users: "Pessoas que vão usar",
-  volume: "Volume esperado",
-  deadline: "Prazo",
-  needs: "Necessidade",
-};
-const LEAD_KEYS = Object.keys(LEAD_LABELS) as (keyof EnterpriseLead)[];
-const MAX_FIELD = 300;
-
-/** Só campos conhecidos, em texto curto: a resposta do modelo nunca vai crua para o banco. */
-export const sanitizeLead = (raw: unknown): EnterpriseLead => {
-  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
-  const src = raw as Record<string, unknown>;
-  const lead: EnterpriseLead = {};
-  for (const key of LEAD_KEYS) {
-    const v = src[key];
-    if (typeof v !== "string" && typeof v !== "number") continue;
-    const text = String(v).replace(/\s+/g, " ").trim().slice(0, MAX_FIELD);
-    if (text && !/^(null|undefined|n\/a|não informado)$/i.test(text)) lead[key] = text;
-  }
-  return lead;
-};
-
-/** O que já se sabia continua valendo; a mensagem nova completa ou corrige. */
-export const mergeLead = (before: unknown, next: EnterpriseLead): EnterpriseLead => ({ ...sanitizeLead(before), ...next });
+import { type EnterpriseLead, LEAD_KEYS, sanitizeLead } from "./lead.ts";
 
 /** Com instituição e tamanho a equipe já consegue responder. */
 export const leadIsReady = (lead: EnterpriseLead): boolean =>
@@ -93,18 +49,20 @@ export const enterpriseSystemPrompt = (known: EnterpriseLead): string => `Você 
 
 OBJETIVO: entender a necessidade em poucas mensagens e entregar à equipe comercial um pedido completo. Você não vende nem fecha contrato.
 
-O QUE DESCOBRIR (uma ou duas perguntas por mensagem, sem repetir o que já foi dito):
+FORMULÁRIO: a própria tela já pergunta, com respostas prontas, ramo (segment), tamanho (users), apresentações por mês (volume), uso (needs) e prazo (deadline); no fim, pede telefone e e-mail. Quando o cliente escreve, quase sempre é uma dúvida: responda a dúvida primeiro. Não repita as perguntas do formulário. Depois de responder, se faltar algo, convide a pessoa a continuar o formulário logo abaixo.
+
+O QUE A EQUIPE PRECISA SABER (se o cliente contar por escrito, registre; uma ou duas perguntas por mensagem, sem repetir o que já foi dito):
 1. Nome da instituição e tipo (escola, universidade, empresa, órgão público).
 2. Quantas pessoas vão usar e com que frequência, ou quantas apresentações por mês.
 3. Para que vão usar (aulas, treinamentos, trabalhos de alunos etc.).
 4. Prazo para começar.
-5. Nome, cargo e melhor contato (telefone ou e-mail). O e-mail da conta já fica registrado; pergunte só se preferem outro.
+5. Nome, cargo e melhor contato (telefone ou e-mail). O formulário pede isso no fim.
 
 O QUE VOCÊ PODE AFIRMAR:
 - Enterprise: todos os recursos da plataforma, com cota mensal de créditos, vigência, preço e forma de pagamento definidos em contrato. Preço sob consulta.
 - Recursos: geração de apresentações de 5 a 20 slides, editor completo, assistente de IA, gráficos, imagens, falas dos apresentadores, link público e exportação em PPTX, PDF e PNG.
 - Planos individuais, para comparação: EDU ${PLAN_PRICES.edu_mensal} (${fmt(FAMILY_MONTHLY_CREDITS.edu)} créditos por mês), PRO ${PLAN_PRICES.mensal} (${fmt(FAMILY_MONTHLY_CREDITS.pro)} créditos por mês) e ${SINGLE_PURCHASE_CREDITS} créditos avulsos por ${PLAN_PRICES.single}.
-- Referência de volume: uma apresentação de 10 slides com falas usa ${REFERENCE_DECK_CREDITS} créditos; ${fmt(FAMILY_MONTHLY_CREDITS.pro)} créditos rendem cerca de ${estimatedDecks(FAMILY_MONTHLY_CREDITS.pro)}. Use só para ajudar a estimar a necessidade.
+- Referência de volume: uma apresentação de 10 slides usa ${TYPICAL_DECK_CREDITS} créditos (com falas, ${SPEECH_DECK_CREDITS}). Use só para ajudar a estimar a necessidade.
 - Dados tratados conforme a LGPD; as apresentações não são usadas para treinar modelos de IA.
 - A equipe responde nesta mesma conversa e por e-mail, em até 1 dia útil.
 

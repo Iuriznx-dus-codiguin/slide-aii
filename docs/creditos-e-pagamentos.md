@@ -39,9 +39,9 @@ Não há plano gratuito. Os recursos são os mesmos em todos os planos: muda o v
 | Constante | Valor | Fonte |
 | --- | --- | --- |
 | Créditos por slide | 10 (5 a 20 slides) | `_shared/plans.ts` |
-| Profundidade | curto 10 · equilibrado 20 · longo 30 | idem |
+| Profundidade | curto 0 · equilibrado 20 · longo 30 | idem |
 | Falas dos apresentadores | 50 | idem |
-| Apresentação de referência das estimativas | 170 (10 slides, equilibrada, com falas) | `REFERENCE_DECK_CREDITS` |
+| Apresentação mínima, base do "até N apresentações" | 50 (5 slides, texto curto): avulso 10, EDU 20/mês, PRO 40/mês | `MIN_DECK_CREDITS`, `maxDecks` |
 | Gerações por hora | 12 (dev: 5/h e 5/dia) | `generate-presentation` |
 | Assistente de edição | 10 mensagens e 3 edições complexas por apresentação | `chat-editor` |
 | Regenerar falas | 5 por apresentação | `regenerate-speeches` |
@@ -93,8 +93,8 @@ A cota renova um mês depois de `credits_cycle_anchor` (data da ativação ou da
 
 ## Enterprise
 
-1. O cliente chega por **Fale conosco** (`/suporte/corporativo`), um atendimento com IA própria que reúne os dados da instituição e nunca informa preço (`supabase/functions/support-chat/enterprise.ts`).
-2. Com o pedido completo, a equipe recebe o alerta `enterprise_lead`. Os pedidos ficam em **/admin/suporte → Corporativo**.
+1. O cliente chega por **Fale conosco** (`/suporte/corporativo`) e responde, no próprio chat, a cinco perguntas com opções prontas (`support-chat/intake.ts`). O formulário não passa pela IA. Dúvidas escritas na caixa de texto vão para a IA corporativa, que nunca informa preço (`support-chat/enterprise.ts`) e fica ativa antes, durante e depois do formulário.
+2. As respostas são salvas assim que a última é tocada, e a equipe recebe o alerta `enterprise_lead`. Em seguida o cliente deixa telefone e e-mail, e a equipe recebe um segundo alerta com o contato. Quem desiste no fim ainda fica registrado, com o e-mail da conta. Os pedidos ficam em **/admin/suporte → Corporativo**.
 3. Fechada a proposta, a equipe cria o contrato na mesma tela: conta, cota mensal e vigência (`admin_save_enterprise_contract`). A cota entra na hora e renova todo mês até o fim.
 4. Se a proposta for a cota padrão de 8.500 créditos por mês, não precisa de contrato: envie um dos links abaixo.
 5. Ajuste de cota vale no ciclo atual (só a diferença). Encerrar tira a cota na hora. O contrato não renova por cobrança automática.

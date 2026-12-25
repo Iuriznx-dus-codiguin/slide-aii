@@ -35,10 +35,10 @@ describe("home — metadados e promessas", () => {
   it("estimativa do PRO derivada da cota mensal e do avulso, sem bônus de ativação (AGENTS.md)", () => {
     render(<MemoryRouter><Pricing /></MemoryRouter>);
     const card = (name: string) => screen.getByRole("heading", { name: `Plano ${name}` }).closest("article")!;
-    for (const [name, plan, decks] of [["EDU", "edu_trimestral", 6], ["PRO", "trimestral", 12]] as const) {
-      const expected = Math.floor((PLAN_MONTHLY_CREDITS[plan] * 3) / SINGLE_PURCHASE_CREDITS);
+    for (const [name, plan, decks] of [["EDU", "edu_trimestral", 20], ["PRO", "trimestral", 40]] as const) {
+      const expected = Math.floor((PLAN_MONTHLY_CREDITS[plan] * 10) / SINGLE_PURCHASE_CREDITS);
       expect(expected).toBe(decks);
-      expect(card(name)).toHaveTextContent(`≈ ${expected} apresentações por mês`);
+      expect(card(name)).toHaveTextContent(`Até ${expected} apresentações por mês`);
       expect(card(name)).toHaveTextContent(`${PLAN_MONTHLY_CREDITS[plan].toLocaleString("pt-BR")} créditos por mês`);
     }
     expect(screen.queryByText(/Suporte prioritário/)).toBeNull();

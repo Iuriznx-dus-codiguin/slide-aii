@@ -144,11 +144,11 @@ describe("todos os modelos", () => {
     const stale = /bônus de ativação|bônus na primeira|3\.200|16\.000|49,90\/mês|147,90|\b800\b|1\.700|8\.500|147,00|375,00|1\.164|ilimitad/i;
     expect(rendered.filter((r) => stale.test(`${r.e.subject} ${r.e.preheader} ${r.text}`)).map((r) => r.name)).toEqual([]);
     const d3 = rendered.find((r) => r.name === "ciclo-nutricao-d3-profissional")!.text;
-    expect(d3).toContain("R$ 19,90/mês | 1.000 créditos/mês · ~6 por mês");
-    expect(d3).toContain("R$ 34,90/mês | 2.000 créditos/mês · ~12 por mês");
+    expect(d3).toContain("R$ 19,90/mês | 1.000 créditos/mês · até 20 por mês");
+    expect(d3).toContain("R$ 34,90/mês | 2.000 créditos/mês · até 40 por mês");
     expect(d3).toContain("Enterprise | Sob consulta");
     expect(rendered.filter((r) => /\bMAX\b/.test(`${r.e.subject} ${r.text}`)).map((r) => r.name)).toEqual([]);
-    expect(d3).toContain("500 créditos · ~3 apresentações");
+    expect(d3).toContain("500 créditos · até 10 apresentações");
   });
 
   it("cupons só nos últimos contatos (nutrição D30 e reconquista D30)", () => {

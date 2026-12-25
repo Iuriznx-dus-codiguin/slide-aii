@@ -258,7 +258,7 @@ export const monthlyEquivalent = (plan: SubscriptionPlan): string =>
 export const MIN_SLIDES = 5;
 export const MAX_SLIDES = 20;
 export const CREDITS_PER_SLIDE = 10;
-export const DEPTH_CREDITS: Record<string, number> = { short: 10, balanced: 20, long: 30 };
+export const DEPTH_CREDITS: Record<string, number> = { short: 0, balanced: 20, long: 30 };
 export const SPEECHES_CREDITS = 50;
 
 export function computeCreditsCost(input: {
@@ -275,12 +275,19 @@ export function computeCreditsCost(input: {
 /** Uma apresentação de 10 slides, profundidade equilibrada, sem falas (120). */
 export const TYPICAL_DECK_CREDITS = computeCreditsCost({ slidesCount: 10, textDepth: "balanced" });
 
+/** A mesma apresentação com falas (170), nos exemplos de custo. */
+export const SPEECH_DECK_CREDITS = computeCreditsCost({ slidesCount: 10, textDepth: "balanced", includeSpeeches: true });
+
+/** A apresentação mais barata que dá para gerar (50 créditos). */
+export const MIN_DECK_CREDITS = computeCreditsCost({ slidesCount: MIN_SLIDES, textDepth: "short" });
+/** Do que é feita a apresentação mínima: acompanha todo "até N apresentações". */
+export const MIN_DECK_LABEL = `${MIN_SLIDES} slides com texto curto`;
 /**
- * Apresentação de referência das estimativas de volume divulgadas: 10 slides,
- * equilibrada, com falas (170). Avulso ≈ 3, EDU ≈ 6 por mês, PRO ≈ 12.
+ * Máximo de apresentações que os créditos rendem, sempre divulgado com "até":
+ * avulso 10, EDU 20 por mês, PRO 40 por mês. Arredonda para baixo, porque é uma
+ * promessa: o cliente precisa conseguir gerar esse número.
  */
-export const REFERENCE_DECK_CREDITS = computeCreditsCost({ slidesCount: 10, textDepth: "balanced", includeSpeeches: true });
-export const estimatedDecks = (credits: number): number => Math.round(Math.max(0, credits) / REFERENCE_DECK_CREDITS);
+export const maxDecks = (credits: number): number => Math.floor(Math.max(0, credits) / MIN_DECK_CREDITS);
 
 /**
  * A cota mensal renova 1 mês depois do início do ciclo (credits_cycle_anchor).

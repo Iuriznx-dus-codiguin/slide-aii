@@ -23,7 +23,7 @@ export const ContractSummary = ({ className, defaultOpen = false }: { className?
   const items: Array<[string, string]> = [
     [
       "Custo de cada apresentação",
-      `${CREDITS_PER_SLIDE} créditos por slide + profundidade do texto (curto ${DEPTH_CREDITS.short}, equilibrado ${DEPTH_CREDITS.balanced}, longo ${DEPTH_CREDITS.long}) + ${SPEECHES_CREDITS} se você ativar as falas dos apresentadores. O valor aparece antes de gerar.`,
+      `${CREDITS_PER_SLIDE} créditos por slide + profundidade do texto (curto ${DEPTH_CREDITS.short || "grátis"}, equilibrado ${DEPTH_CREDITS.balanced}, longo ${DEPTH_CREDITS.long}) + ${SPEECHES_CREDITS} se você ativar as falas dos apresentadores. O valor aparece antes de gerar.`,
     ],
     [
       "Compra avulsa",

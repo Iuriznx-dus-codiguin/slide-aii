@@ -20,7 +20,7 @@ Você também pode pedir o encaminhamento. A conversa fica registrada, e a respo
 
 ## Escolas, instituições e empresas
 
-Para pedir uma proposta do plano Enterprise, use o [atendimento corporativo](/suporte/corporativo), dentro do suporte. Ele reúne os dados da instituição e encaminha direto à equipe responsável.
+Para pedir uma proposta do plano Enterprise, use o [atendimento corporativo](/suporte/corporativo), dentro do suporte. Um formulário rápido no chat reúne os dados da instituição e encaminha direto à equipe responsável.
 
 ## Prazos
 

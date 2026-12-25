@@ -83,7 +83,7 @@ const Terms = () => {
           <LegalList>
             <li>
               Cada apresentação custa <Strong>{CREDITS_PER_SLIDE} créditos por slide</Strong>, mais a profundidade do texto
-              (curto {DEPTH_CREDITS.short}, equilibrado {DEPTH_CREDITS.balanced}, longo {DEPTH_CREDITS.long}) e{" "}
+              (curto {DEPTH_CREDITS.short || "grátis"}, equilibrado {DEPTH_CREDITS.balanced}, longo {DEPTH_CREDITS.long}) e{" "}
               {SPEECHES_CREDITS} créditos se você ativar as falas dos apresentadores. O custo aparece antes de gerar.
             </li>
             <li>Se uma geração falhar por problema nosso, os créditos voltam para a sua conta.</li>

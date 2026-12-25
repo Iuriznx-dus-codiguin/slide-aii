@@ -1,8 +1,9 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
-  PRICE_BY_TEAM_REPLY, enterpriseSystemPrompt, inventsPrice, leadIsReady, mergeLead, parseEnterpriseReply, sanitizeLead,
+  PRICE_BY_TEAM_REPLY, enterpriseSystemPrompt, inventsPrice, leadIsReady, parseEnterpriseReply,
 } from "../../supabase/functions/support-chat/enterprise.ts";
+import { mergeLead, sanitizeLead } from "../../supabase/functions/support-chat/lead.ts";
 
 describe("atendimento corporativo", () => {
   it("separa a resposta do cliente das marcações internas", () => {

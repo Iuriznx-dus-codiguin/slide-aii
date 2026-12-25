@@ -682,9 +682,9 @@ const Generate = () => {
                 <Select value={textDepth} onValueChange={(v) => setTextDepth(v as typeof textDepth)}>
                   <SelectTrigger className="h-9 text-sm" aria-labelledby="gen-depth-label"><SelectValue /></SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="short">Curto — uma ideia afiada por slide (+10 créditos)</SelectItem>
-                    <SelectItem value="balanced">Equilibrado — clareza com substância (+20 créditos)</SelectItem>
-                    <SelectItem value="long">Longo — contexto, causa, exemplo e implicação (+30 créditos)</SelectItem>
+                    <SelectItem value="short">Curto — uma ideia afiada por slide (sem custo)</SelectItem>
+                    <SelectItem value="balanced">Equilibrado — clareza com substância (+{DEPTH_CREDITS.balanced} créditos)</SelectItem>
+                    <SelectItem value="long">Longo — contexto, causa, exemplo e implicação (+{DEPTH_CREDITS.long} créditos)</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
