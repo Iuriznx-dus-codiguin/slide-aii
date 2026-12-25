@@ -169,6 +169,13 @@
       "when": 1798159413316,
       "tag": "0023_plans_edu_pro_enterprise",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1798159473316,
+      "tag": "0024_help_offline_presentations_plans",
+      "breakpoints": true
     }
   ]
 }

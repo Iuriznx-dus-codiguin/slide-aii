@@ -74,7 +74,7 @@ O webhook identifica a conta, o plano e o pedido. O efeito é decidido no banco,
 | Cancelamento | `apply_subscription_cancel` | Acesso e cota até `subscription_renews_at` |
 | Pausa / retomada | `apply_subscription_pause` | Suspende ou devolve a vigência |
 | Reembolso / chargeback | `apply_order_refund` | Desfaz só o que aquele pedido concedeu; sem outro plano ou compra, as ferramentas de IA e as apresentações param na hora. Caso ambíguo: revisão manual (`refund_needs_review`) |
-| Recusa, atraso, Pix/boleto gerado, abandono | — | Nenhum crédito. Recusa e atraso ligam o alerta de cobrança, que tira as apresentações do ar |
+| Recusa, atraso, Pix/boleto gerado ou expirado, renovação pendente, abandono | — | Nenhum crédito. Recusa e atraso ligam o alerta de cobrança, que tira as apresentações do ar |
 
 Cada plano é uma assinatura separada na Cakto. Na troca, a anterior precisa ser cancelada lá: a equipe recebe o alerta `subscription_overlap`, e o cliente, a orientação por e-mail.
 
