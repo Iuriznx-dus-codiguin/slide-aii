@@ -150,6 +150,17 @@ describe("classifyEvent — recusas e cobranças apenas geradas nunca contam com
     expect(classifyEvent("chargeback", "paid")).toBe("refund");
     expect(classifyEvent("subscription_canceled", "paid")).toBe("canceled");
   });
+
+  it("cobrança que expira não cancela a assinatura, embora o pedido venha com status canceled", () => {
+    for (const event of ["pix_expirado", "boleto_expirado", "picpay_expirado", "subscription_renewal_pending", "purchase_expired"]) {
+      for (const status of ["canceled", "paid", "waiting_payment", undefined]) {
+        expect(classifyEvent(event, status), `${event}/${status}`).toBe("ignored");
+      }
+    }
+    // Evento desconhecido com pedido cancelado também não: só cancela o evento que diz isso.
+    expect(classifyEvent("order_updated", "canceled")).toBe("ignored");
+    expect(classifyEvent("assinatura_cancelled")).toBe("canceled");
+  });
 });
 
 describe("isMonthlyCycleDue — cota renova 1 mês após o início do ciclo (igual ao banco)", () => {

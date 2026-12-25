@@ -200,9 +200,9 @@ export const resolvePlan = (payload: any, urls: Record<string, string> = ALL_CHE
 /**
  * Eventos que NUNCA são pagamento, mesmo que o pedido anexado venha com
  * `status: "paid"` (a Cakto manda o objeto do pedido inteiro em `data`):
- * recusas, abandono de checkout e boleto/pix/picpay apenas gerados.
+ * recusas, abandono de checkout e boleto/pix/picpay gerados ou expirados.
  */
-const NEVER_PAID_HINTS = ["refused", "recusad", "abandon", "_gerado", "generated", "waiting", "pending"];
+const NEVER_PAID_HINTS = ["refused", "recusad", "abandon", "_gerado", "generated", "waiting", "pending", "expir"];
 
 const PAID_HINTS = [
   "purchase_approved", "subscription_created", "subscription_renewed",
@@ -226,6 +226,10 @@ export const CAKTO_EVENT_ACTIONS: Record<string, EventAction> = {
   boleto_gerado: "ignored",
   picpay_gerado: "ignored",
   openfinance_nubank_gerado: "ignored",
+  pix_expirado: "ignored",             // o pedido vem com status "canceled": não é cancelar a assinatura
+  boleto_expirado: "ignored",
+  picpay_expirado: "ignored",
+  subscription_renewal_pending: "ignored", // renovação por Pix/boleto aguardando pagamento
   checkout_abandonment: "ignored",
   refund_requested: "ignored",    // só pedido; o estorno vem no evento `refund`
   refund: "refund",
@@ -240,14 +244,20 @@ export const CAKTO_EVENT_ACTIONS: Record<string, EventAction> = {
   subscription_resumed: "resumed",
 };
 
-/** Reembolso/chargeback tem precedência sobre cancelamento, e cancelamento sobre pagamento. */
+/**
+ * Reembolso/chargeback tem precedência sobre cancelamento, e cancelamento sobre
+ * pagamento. O cancelamento olha só o nome do evento: `status: "canceled"` é do
+ * pedido (ex.: Pix que expirou), não da assinatura.
+ */
 export const classifyEvent = (eventType: string, status?: string): EventAction => {
   const known = CAKTO_EVENT_ACTIONS[(eventType ?? "").toLowerCase().trim()];
   if (known) return known;
   const haystack = `${eventType ?? ""} ${status ?? ""}`.toLowerCase();
   if (REFUND_HINTS.some((h) => haystack.includes(h))) return "refund";
-  if (CANCEL_HINTS.some((h) => haystack.includes(h))) return "canceled";
-  if (NEVER_PAID_HINTS.some((h) => (eventType ?? "").toLowerCase().includes(h))) return "ignored";
+  const name = (eventType ?? "").toLowerCase();
+  if (CANCEL_HINTS.some((h) => name.includes(h))) return "canceled";
+  if (NEVER_PAID_HINTS.some((h) => name.includes(h))) return "ignored";
+  if (CANCEL_HINTS.some((h) => (status ?? "").toLowerCase().includes(h))) return "ignored";
   if (PAID_HINTS.some((h) => haystack.includes(h))) return "paid";
   return "ignored";
 };
