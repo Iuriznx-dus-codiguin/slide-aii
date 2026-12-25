@@ -110,7 +110,7 @@ describe("home — metadados e promessas", () => {
     expect(slot("Plano PRO")).toHaveTextContent("Recomendado");
   });
 
-  it("o letreiro só promete o que a tabela cobre e pode ser pausado", () => {
+  it("o letreiro só promete o que a tabela cobre", () => {
     const { container } = render(<MemoryRouter><Pricing /></MemoryRouter>);
     const text = OFFER_ITEMS.join(" | ");
     const discounts = [...text.matchAll(/(\d+)%/g)].map((m) => Number(m[1]));
@@ -119,7 +119,5 @@ describe("home — metadados e promessas", () => {
     expect(text).toContain("Economize R$ 141,90 no PRO anual");
     // A cópia que emenda o letreiro não é lida duas vezes.
     expect(container.querySelectorAll(".tape-front ul:not([aria-hidden])")).toHaveLength(1);
-    fireEvent.click(screen.getByRole("button", { name: "Pausar animações dos planos" }));
-    expect(screen.getByRole("button", { name: "Retomar animações dos planos" })).toBeInTheDocument();
   });
 });

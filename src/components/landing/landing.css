@@ -353,13 +353,6 @@
   from { opacity: 0; transform: translateY(0.7em) rotateX(-70deg); }
 }
 
-/* Pausa única da seção: letreiro e enfeites contínuos param juntos. */
-.landing-page #pricing:has(.tapes[data-still="true"]) :is(.deck-tile, .badge-cap, .badge-star, .credit-coin, .credit-slide-face),
-.landing-page #pricing:has(.tapes[data-still="true"]) .pro-ring::before,
-.landing-page #pricing:has(.tapes[data-still="true"]) .cta-shine::after {
-  animation-play-state: paused;
-}
-
 /* Letreiros na abertura dos planos (PricingRibbons.tsx). */
 .landing-page .tapes {
   overflow: hidden;
@@ -396,15 +389,13 @@
   display: flex;
   width: max-content;
   animation: landing-tape 46s linear infinite;
-  animation-play-state: paused;
+  will-change: transform;
 }
 
 .landing-page .tape-back .tape-track {
   animation-direction: reverse;
   animation-duration: 60s;
 }
-
-.landing-page .tape[data-running="true"] .tape-track { animation-play-state: running; }
 
 .landing-page .tape-group {
   display: flex;
@@ -416,7 +407,6 @@
 }
 
 .landing-page .tape-star { animation: landing-spin 8s linear infinite; }
-.landing-page .tape:not([data-running="true"]) .tape-star { animation-play-state: paused; }
 
 @keyframes landing-tape { to { transform: translateX(-50%); } }
 @keyframes landing-spin { to { transform: rotate(360deg); } }

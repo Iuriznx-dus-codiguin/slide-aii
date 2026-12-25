@@ -18,6 +18,7 @@
 - [x] Tests for the rules; deploy functions; verify.
 
 # Landing page adjustments
+- [x] Keep both pricing ribbons moving on mobile, tablet and desktop without a pause button; verify six viewport widths, pointer interaction, seamless copies and reduced motion.
 - [x] Add dependable automatic rotation and gradual transitions to hero examples, use cases and billing periods.
 - [x] Verify automatic rotation, pause and reduced-motion behavior: 586 tests passed; desktop/mobile browser confirmed all cycles, manual selection and no horizontal overflow or runtime errors.
 - [x] Update badge and monthly PRO estimate; simplify MAX qualification.
