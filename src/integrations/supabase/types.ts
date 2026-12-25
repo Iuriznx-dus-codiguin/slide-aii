@@ -939,7 +939,6 @@ export type Database = {
           credits_bonus: number
           credits_cycle_anchor: string | null
           credits_monthly: number
-          credits_monthly_quota: number | null
           email: string | null
           full_name: string | null
           generations_count: number
@@ -948,7 +947,6 @@ export type Database = {
           location: string | null
           plan: string
           role: string | null
-          scheduled_plan: Json | null
           social_links: NonNullable<Json>
           subscription_period_start: string | null
           subscription_renews_at: string | null
@@ -969,7 +967,6 @@ export type Database = {
           credits_bonus?: number
           credits_cycle_anchor?: string | null
           credits_monthly?: number
-          credits_monthly_quota?: number | null
           email?: string | null
           full_name?: string | null
           generations_count?: number
@@ -978,7 +975,6 @@ export type Database = {
           location?: string | null
           plan?: string
           role?: string | null
-          scheduled_plan?: Json | null
           social_links?: NonNullable<Json>
           subscription_period_start?: string | null
           subscription_renews_at?: string | null
@@ -998,7 +994,6 @@ export type Database = {
           credits_bonus?: number
           credits_cycle_anchor?: string | null
           credits_monthly?: number
-          credits_monthly_quota?: number | null
           email?: string | null
           full_name?: string | null
           generations_count?: number
@@ -1007,7 +1002,6 @@ export type Database = {
           location?: string | null
           plan?: string
           role?: string | null
-          scheduled_plan?: Json | null
           social_links?: NonNullable<Json>
           subscription_period_start?: string | null
           subscription_renews_at?: string | null
@@ -1153,10 +1147,8 @@ export type Database = {
         Row: {
           auto_closed: boolean
           awaiting_confirmation_at: string | null
-          channel: string
           closed_at: string | null
           created_at: string
-          enterprise_lead: Json | null
           escalated_at: string | null
           escalation_reason: string | null
           id: string
@@ -1176,10 +1168,8 @@ export type Database = {
         Insert: {
           auto_closed?: boolean
           awaiting_confirmation_at?: string | null
-          channel?: string
           closed_at?: string | null
           created_at?: string
-          enterprise_lead?: Json | null
           escalated_at?: string | null
           escalation_reason?: string | null
           id?: string
@@ -1198,10 +1188,8 @@ export type Database = {
         Update: {
           auto_closed?: boolean
           awaiting_confirmation_at?: string | null
-          channel?: string
           closed_at?: string | null
           created_at?: string
-          enterprise_lead?: Json | null
           escalated_at?: string | null
           escalation_reason?: string | null
           id?: string
@@ -1361,33 +1349,6 @@ export type Database = {
       add_presentation_asset_cost: {
         Args: { _cost_usd: number; _presentation_id: string; _uid: string }
         Returns: undefined
-      }
-      admin_end_enterprise_contract: { Args: { _contract_id: string }; Returns: Json }
-      admin_list_enterprise_contracts: {
-        Args: never
-        Returns: {
-          created_at: string
-          credits_monthly: number | null
-          email: string | null
-          ends_at: string
-          id: string
-          monthly_credits: number
-          notes: string | null
-          organization: string
-          starts_at: string
-          status: string
-          user_id: string
-        }[]
-      }
-      admin_save_enterprise_contract: {
-        Args: {
-          _email: string
-          _ends_at: string
-          _monthly_credits: number
-          _notes?: string
-          _organization: string
-        }
-        Returns: Json
       }
       can_user_generate: {
         Args: { _credits_cost?: number; _uid: string }
