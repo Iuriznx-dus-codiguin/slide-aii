@@ -4,6 +4,7 @@
 import { execFileSync } from "node:child_process";
 import { loadArticles, type HelpArticleSource } from "./help-center.ts";
 import { TEMPLATES } from "../src/lib/templates.ts";
+import { CONTENT_PATHS } from "../src/lib/contentPaths.ts";
 
 export interface PrerenderPayload {
   route: string;
@@ -52,6 +53,7 @@ export function prerenderRoutes(root: string): PrerenderRoute[] {
     { path: "/" },
     { path: "/templates" },
     ...TEMPLATES.map((t) => ({ path: `/templates/${t.id}` })),
+    ...CONTENT_PATHS.map((path) => ({ path })),
     { path: "/sobre" },
     { path: "/contato" },
     { path: "/termos" },

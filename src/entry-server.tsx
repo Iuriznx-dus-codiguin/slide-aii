@@ -14,6 +14,8 @@ import { PrerenderDataContext, type PrerenderPayload } from "@/lib/prerender";
 import Index from "./pages/Index";
 import Templates from "./pages/Templates";
 import TemplateGuide from "./pages/TemplateGuide";
+import ContentPage from "./pages/ContentPage";
+import GuidesHub from "./pages/GuidesHub";
 import About from "./pages/About";
 import Contact from "./pages/Contact";
 import Terms from "./pages/Terms";
@@ -42,6 +44,10 @@ export function render(url: string, payload: PrerenderPayload | null = null): Pr
               <Route path="/" element={<Index />} />
               <Route path="/templates" element={<Templates />} />
               <Route path="/templates/:id" element={<TemplateGuide />} />
+              <Route path="/slides-com-ia" element={<ContentPage />} />
+              <Route path="/powerpoint-com-ia" element={<ContentPage />} />
+              <Route path="/guias" element={<GuidesHub />} />
+              <Route path="/guias/:slug" element={<ContentPage />} />
               <Route path="/sobre" element={<About />} />
               <Route path="/contato" element={<Contact />} />
               <Route path="/termos" element={<Terms />} />

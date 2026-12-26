@@ -60,21 +60,42 @@ curl -s -H "Accept: text/markdown" https://slideai.com.br/ajuda/reembolso | head
 
 O título deve ser o do artigo e o texto do artigo deve aparecer abaixo do cabeçalho. Também vale usar a Inspeção de URL do Search Console ("Testar URL publicado") e o [Teste de pesquisa aprimorada](https://search.google.com/test/rich-results).
 
+## Revisão de dezembro de 2026: marca e palavras-chave
+
+Dois problemas relatados:
+
+1. **Buscar "slideai" no Google sugere "slidesai" e leva a outro produto.** O nome colide com marcas maiores e mais antigas: o SlidesAI.io (extensão do Google Slides com milhões de instalações e páginas em português), um app "SlideAI" na Play Store e o slideai.net. Para o Google, "slideai" parece um erro de digitação de "slidesai". Isso só se resolve com sinais de que o SlideAI brasileiro é uma marca própria: site indexado, buscas pela marca que terminam no slideai.com.br, perfis oficiais e menções em outros sites. No código, o que dá para fazer foi feito.
+2. **O site não aparece para "slides com IA" e termos parecidos.** O domínio é novo e tinha só a home disputando essas buscas, contra páginas dedicadas de concorrentes com anos de autoridade (SlidesAI.io, Presentations.AI, Slidesgo, ppt.ai, Gamma). Faltavam páginas para cada intenção de busca e autoridade externa.
+
+O que mudou no código:
+
+- **Marca nos dados estruturados:** `alternateName` ("SlideAI Brasil", "Slide AI", "slideai.com.br") em Organization e WebSite (o Google usa esse par para o nome do site nos resultados), `areaServed` Brasil, idiomas e um lugar para os perfis oficiais (`BRAND_PROFILES` em `src/lib/seo.ts`, vira `sameAs`).
+- **Marca visível:** a descrição da home e a frase abaixo do título começam com "O SlideAI"; a página Sobre abre com a definição "SlideAI (slideai.com.br) é um gerador de apresentações e slides com inteligência artificial, criado no Brasil". O `llms.txt` diz aos assistentes de IA que o SlideAI não tem relação com o SlidesAI.io.
+- **Páginas para as buscas principais:** `/slides-com-ia` e `/powerpoint-com-ia`, com passo a passo, comparação, exemplos, dicas, preços tirados de `plans.ts` e FAQ.
+- **Guias:** `/guias` com "Como fazer uma apresentação de slides", "Quantos slides deve ter uma apresentação" e "Prompts para criar apresentação com IA" (12 exemplos). São buscas informativas de alto volume que levam ao gerador.
+- **Links internos:** o rodapé leva a essas páginas em todo o site, e a home liga "Como criar slides com IA" ao guia.
+- **Central de Ajuda:** a lista de artigos aparece sem esperar o banco (índice gerado dos `.md` em `src/lib/helpIndex.generated.ts`). A cópia que a Lovable faz para os robôs saía sem nenhum link para os 85 artigos.
+- **IndexNow:** chave em `public/f54d13931ae31af76ef589129a7d7fc3.txt` e `scripts/indexnow.ts`, que avisa Bing, Yandex e outros (o Bing também alimenta a busca do ChatGPT e do Copilot) a cada publicação.
+
 ## O que falta fazer fora do código
 
-Em ordem de impacto:
+Em ordem de impacto. Os itens 1 a 4 são os que resolvem a busca pela marca.
 
-1. **Google Search Console:** reenviar o `sitemap.xml`, pedir indexação da home e dos 12 guias de template, e acompanhar os relatórios Páginas e Core Web Vitals. Repetir no **Bing Webmaster Tools** (importa a configuração do Search Console).
-2. **Dados da empresa:** preencher razão social, CNPJ e endereço em `src/lib/legal.ts`. São exigidos pelo Decreto 7.962/2013 e entram automaticamente no JSON-LD da organização, um sinal de confiança (E-E-A-T).
-3. **Perfis oficiais:** criar ou listar Instagram, LinkedIn e YouTube da marca e acrescentá-los em `sameAs` no `organizationJsonLd` (`src/lib/seo.ts`).
-4. **Menções da marca:** segundo o claude-seo (estudo da Ahrefs com 75 mil marcas), menções em YouTube, Reddit e sites de referência se correlacionam cerca de 3 vezes mais com citações em buscadores de IA do que backlinks. Tutoriais em vídeo, parcerias com professores e universidades e diretórios brasileiros de ferramentas de IA são o caminho natural.
-5. **Conteúdo novo a partir de dados reais:** usar as consultas do Search Console (e o Planejador de Palavras-chave) para escolher os próximos guias, como "quantos slides em uma apresentação" ou "como fazer slides para seminário". Seguir o padrão dos guias de template: conteúdo próprio, útil e revisado, nunca páginas em massa com troca de palavras.
-6. **Avaliações reais:** quando houver avaliações de clientes visíveis no site, dá para marcá-las com `AggregateRating`. Nunca inventar notas.
-7. **Peso do JavaScript inicial:** o pacote da home tem 885 KB (269 KB com gzip), principalmente Supabase/autenticação e animações. Adiar o login para quem não está logado melhora o INP e o LCP no celular.
-8. **Selo "Powered By GPT-6 Astra" no topo da home:** a Política de Privacidade cita OpenAI e Google (Gemini) como provedores. Confirme que o selo corresponde ao modelo realmente usado; uma afirmação que o visitante não consegue verificar enfraquece a confiança.
+1. **Google Search Console** (o site já tem a meta de verificação): confira em "Páginas" quantas URLs estão indexadas, reenvie o `sitemap.xml` e peça indexação da home, de `/slides-com-ia`, `/powerpoint-com-ia`, `/guias` e dos guias. Repita no **Bing Webmaster Tools** (importa do Search Console) e rode `node --experimental-strip-types scripts/indexnow.ts` depois de cada publicação.
+2. **Perfis oficiais da marca** com o mesmo nome e o link do site: Instagram, LinkedIn (página da empresa), YouTube e TikTok. Coloque os endereços em `BRAND_PROFILES` (`src/lib/seo.ts`). Se puder, crie um item no **Wikidata** para o SlideAI (site oficial, país, tipo de software): é uma das fontes que o Google usa para entender entidades.
+3. **Buscas pela marca que terminam no site:** em todo material (anúncios, redes, e-mails, vídeos) escreva "SlideAI" junto com "slideai.com.br". Quando o Google vê muitas buscas por "slideai" seguidas de cliques no slideai.com.br, ele para de corrigir para "slidesai".
+4. **Menções e links de outros sites:** cadastre o SlideAI em diretórios de ferramentas de IA (There's An AI For That, Futurepedia, Toolify, AI Tools Directory, Product Hunt), no AlternativeTo (como alternativa a Gamma e SlidesAI), no Reclame Aqui (confiança no Brasil) e em sites de avaliação (G2, Capterra). Tutoriais em vídeo, parcerias com professores e universidades e artigos convidados em blogs de educação e produtividade completam. Segundo o claude-seo (estudo da Ahrefs com 75 mil marcas), menções da marca pesam cerca de 3 vezes mais que backlinks para aparecer em respostas de IA.
+5. **Dados da empresa:** preencher razão social, CNPJ e endereço em `src/lib/legal.ts`. São exigidos pelo Decreto 7.962/2013 e entram automaticamente no JSON-LD da organização.
+6. **Conteúdo novo a partir de dados reais:** com o Search Console ligado por algumas semanas, use as consultas que já trazem impressões para escolher os próximos guias (ex.: "como fazer slides para seminário", "apresentação de TCC no PowerPoint"). Siga o padrão de `src/lib/contentPages.ts`: conteúdo próprio, útil e revisado, nunca páginas em massa com troca de palavras.
+7. **Avaliações reais:** quando houver avaliações de clientes visíveis no site, dá para marcá-las com `AggregateRating`. Nunca inventar notas.
+8. **Peso do JavaScript inicial:** o pacote principal ainda carrega Supabase/autenticação e animações para quem só visita a home. Adiar o login para visitantes melhora o INP e o LCP no celular.
+9. **Selo do modelo no topo da home:** confirme que o nome do modelo no selo corresponde ao que gera o conteúdo; uma afirmação que o visitante não consegue verificar enfraquece a confiança.
+
+Ranking leva semanas a meses depois da indexação, e a busca pela marca depende dos itens 1 a 4.
 
 ## Manutenção
 
 - Página pública nova: incluir em `src/entry-server.tsx`, em `scripts/prerender-routes.ts` e no sitemap (`scripts/help-center.ts`), com um `<Seo>`.
+- Página de conteúdo ou guia novo: acrescentar em `src/lib/contentPages.ts` e o endereço em `src/lib/contentPaths.ts` (rotas, pré-renderização e sitemap leem dali; `src/test/contentPages.test.ts` confere limites de título e descrição, tamanho e links).
 - Artigo novo na Central de Ajuda: o fluxo de sempre (`docs/central-de-ajuda/README.md`); o sitemap e a pré-renderização pegam o artigo sozinhos.
 - Página privada nova: dentro de `ProtectedRoute` (já leva `noindex`) e no `public/robots.txt`.

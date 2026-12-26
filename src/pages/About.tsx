@@ -31,6 +31,11 @@ const About = () => (
           Sobre o <span className="text-gradient">SlideAI</span>
         </h1>
         <div className="mt-8 space-y-5 text-muted-foreground leading-relaxed">
+          {/* Frase de definição da marca: ajuda buscadores e assistentes de IA a separar o SlideAI de produtos de nome parecido. */}
+          <p className="text-lg text-foreground">
+            <strong>SlideAI</strong> (slideai.com.br) é um gerador de apresentações e slides com
+            inteligência artificial, criado no Brasil e feito em português.
+          </p>
           <p>
             O SlideAI nasceu de uma frustração comum: montar uma apresentação leva horas que
             deveriam ser gastas com o conteúdo, não com o alinhamento de caixas de texto.

@@ -2,6 +2,8 @@
 
 > SlideAI (slideai.com.br) é uma plataforma brasileira que cria apresentações profissionais com inteligência artificial. O usuário descreve o tema em português, inglês ou espanhol e recebe, em cerca de um minuto, de 5 a 20 slides editáveis com roteiro, layout, imagens e gráficos, prontos para apresentar por link ou exportar em PowerPoint (.pptx), PDF e PNG.
 
+Também escrito "Slide AI" ou "SlideAI Brasil". O SlideAI (slideai.com.br) é um produto brasileiro e não tem relação com o SlidesAI (slidesai.io), uma extensão do Google Slides com nome parecido.
+
 ## O produto
 
 - Geração com IA: estrutura, textos, imagens (Pexels ou geradas por IA) e gráficos a partir dos dados do tema.
@@ -9,7 +11,7 @@
 - Falas dos apresentadores e notas do orador, exportáveis em PDF, Word (.docx) ou texto.
 - Editor visual com assistente de edição por IA em linguagem natural.
 - Link público com modo tela cheia e contagem de visualizações; portfólio público opcional.
-- Créditos: 10 por slide, mais 10, 20 ou 30 pela profundidade do texto e 50 pelas falas. O custo aparece antes de gerar e volta se a geração falhar por problema da plataforma.
+- Créditos: 10 por slide, mais a profundidade do texto (curto sem custo extra, equilibrado 20, longo 30) e 50 pelas falas. O custo aparece antes de gerar e volta se a geração falhar por problema da plataforma.
 - Preços (BRL): EDU a partir de R$ 19,90/mês (1.000 créditos por mês, para estudantes e professores); PRO a partir de R$ 34,90/mês (2.000 créditos por mês, para uso frequente); Enterprise sob consulta (escolas, instituições e equipes, com volume e condições em contrato); créditos avulsos R$ 14,90 (500 créditos permanentes, sem assinatura). Cancelamento a qualquer momento e 7 dias para desistir com reembolso integral.
 - Privacidade: dados tratados conforme a LGPD; as apresentações não são usadas para treinar modelos de IA e ficam privadas até o usuário publicar.
 
@@ -22,6 +24,18 @@
 - [Contato](https://slideai.com.br/contato): canais de atendimento.
 - [Termos de Uso](https://slideai.com.br/termos): créditos, planos, cancelamento, arrependimento, uso justo e conteúdo gerado por IA.
 - [Política de Privacidade](https://slideai.com.br/privacidade): dados tratados, bases legais da LGPD, fornecedores, retenção, cookies e direitos do titular.
+
+## Apresentações com IA
+
+- [Slides com IA](https://slideai.com.br/slides-com-ia): como funciona um gerador de slides com IA, passo a passo, exemplos de temas e preços.
+- [PowerPoint com IA](https://slideai.com.br/powerpoint-com-ia): como gerar uma apresentação com IA e baixar em .pptx, e quando usar PDF ou link.
+
+## Guias
+
+- [Guias de apresentação](https://slideai.com.br/guias): todos os guias.
+- [Como fazer uma apresentação de slides](https://slideai.com.br/guias/como-fazer-uma-apresentacao): do objetivo ao ensaio, com checklist.
+- [Quantos slides deve ter uma apresentação](https://slideai.com.br/guias/quantos-slides-deve-ter-uma-apresentacao): tabelas por duração e por tipo.
+- [Prompts para criar apresentação com IA](https://slideai.com.br/guias/prompts-para-criar-apresentacao-com-ia): estrutura de um bom pedido e 12 exemplos.
 
 ## Modelos de apresentação
 

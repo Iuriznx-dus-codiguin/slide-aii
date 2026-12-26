@@ -18,7 +18,22 @@ export const SOFTWARE_ID = `${SITE_URL}/#software`;
 /** Título e descrição da home (os mesmos do bloco seo do index.html). */
 export const HOME_TITLE = "SlideAI: Gerador de Apresentações e Slides com IA";
 export const HOME_DESCRIPTION =
-  "Crie apresentações profissionais com inteligência artificial em cerca de um minuto. Descreva o tema e receba slides editáveis, prontos para PowerPoint e PDF.";
+  "O SlideAI cria slides e apresentações com IA em português em cerca de um minuto. Descreva o tema e receba slides editáveis, prontos para PowerPoint e PDF.";
+
+/**
+ * Outros nomes da marca, para o Google ligar as buscas ao site certo. "slideai"
+ * é corrigido pelo Google para "slidesai" (um produto estrangeiro de nome
+ * parecido); o nome alternativo e o domínio nos dados estruturados ajudam a
+ * separar as duas marcas. Entram em WebSite e Organization (site name do Google).
+ */
+export const BRAND_ALTERNATE_NAMES = ["SlideAI Brasil", "Slide AI", "slideai.com.br"];
+
+/**
+ * PREENCHER: perfis oficiais da marca (Instagram, LinkedIn, YouTube, TikTok,
+ * X). Viram `sameAs` no JSON-LD da organização, um dos sinais que o Google usa
+ * para reconhecer a marca como entidade. Só endereços reais e da própria marca.
+ */
+export const BRAND_PROFILES: string[] = [];
 
 /** Descrição longa da marca (dados estruturados e llms.txt). */
 export const BRAND_DESCRIPTION =
@@ -66,7 +81,12 @@ export function organizationJsonLd(): JsonLd {
     "@type": "Organization",
     "@id": ORGANIZATION_ID,
     name: SITE_NAME,
+    alternateName: BRAND_ALTERNATE_NAMES,
+    description: "Plataforma brasileira que cria apresentações e slides com inteligência artificial, em português.",
     url: `${SITE_URL}/`,
+    areaServed: { "@type": "Country", name: "Brasil" },
+    knowsLanguage: ["pt-BR", "en", "es"],
+    ...(BRAND_PROFILES.length ? { sameAs: BRAND_PROFILES } : {}),
     logo: { "@type": "ImageObject", url: LOGO_URL, width: 256, height: 256 },
     email: LEGAL.supportEmail,
     contactPoint: {
@@ -88,8 +108,9 @@ export function websiteJsonLd(): JsonLd {
     "@type": "WebSite",
     "@id": WEBSITE_ID,
     name: SITE_NAME,
+    alternateName: BRAND_ALTERNATE_NAMES,
     url: `${SITE_URL}/`,
-    description: "Gerador de apresentações e slides com inteligência artificial em português.",
+    description: "SlideAI: gerador de apresentações e slides com inteligência artificial em português.",
     inLanguage: "pt-BR",
     publisher: { "@id": ORGANIZATION_ID },
   };

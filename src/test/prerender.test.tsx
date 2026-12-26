@@ -23,7 +23,7 @@ const decode = (s: string) => s.replace(/&quot;/g, '"').replace(/&#x27;/g, "'").
 describe("pré-renderização das páginas públicas", () => {
   it("cobre a home, os templates, a Central de Ajuda e as páginas institucionais", () => {
     const paths = routes.map((r) => r.path);
-    for (const p of ["/", "/templates", "/templates/tcc-defesa", "/sobre", "/contato", "/termos", "/privacidade", "/ajuda", "/ajuda/como-gerar-apresentacao"]) {
+    for (const p of ["/", "/templates", "/templates/tcc-defesa", "/sobre", "/contato", "/termos", "/privacidade", "/ajuda", "/ajuda/como-gerar-apresentacao", "/slides-com-ia", "/powerpoint-com-ia", "/guias", "/guias/como-fazer-uma-apresentacao"]) {
       expect(paths).toContain(p);
     }
     expect(new Set(paths).size).toBe(paths.length);
@@ -91,6 +91,22 @@ describe("pré-renderização das páginas públicas", () => {
     const data = JSON.parse(full.match(/<script type="application\/json" id="prerender-data">([\s\S]*?)<\/script>/)![1]);
     expect(data.route).toBe(route.path);
     expect(data.helpArticle.article.slug).toBe("como-gerar-apresentacao");
+  });
+
+  it("sem os dados embutidos (como na renderização da Lovable para robôs), a Central já lista todos os artigos", () => {
+    const { html } = render("/ajuda", null);
+    const articles = routes.filter((r) => r.path.startsWith("/ajuda/"));
+    for (const a of articles) expect(html, a.path).toContain(`href="${a.path}"`);
+  });
+
+  it("as páginas de conteúdo têm FAQ visível e JSON-LD com trilha", () => {
+    for (const path of ["/slides-com-ia", "/powerpoint-com-ia", "/guias/quantos-slides-deve-ter-uma-apresentacao"]) {
+      const page = pages.find((p) => p.route.path === path)!;
+      const types = jsonLdOf(page.head).map((b) => b["@type"]);
+      expect(types, path).toContain("BreadcrumbList");
+      expect(types, path).toContain("FAQPage");
+      expect(page.html, path).toContain("Perguntas frequentes");
+    }
   });
 
   it("a Central de Ajuda lista e linka todos os artigos no HTML", () => {

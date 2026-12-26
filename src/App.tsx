@@ -53,6 +53,8 @@ const Dashboard = lazyPage(() => import("./pages/Dashboard.tsx"));
 const Editor = lazyPage(() => import("./pages/Editor.tsx"));
 const Templates = lazyPage(() => import("./pages/Templates.tsx"));
 const TemplateGuide = lazyPage(() => import("./pages/TemplateGuide.tsx"));
+const ContentPage = lazyPage(() => import("./pages/ContentPage.tsx"));
+const GuidesHub = lazyPage(() => import("./pages/GuidesHub.tsx"));
 const DevDashboard = lazyPage(() => import("./pages/DevDashboard.tsx"));
 const AdminSupport = lazyPage(() => import("./pages/AdminSupport.tsx"));
 const HelpCenter = lazyPage(() => import("./pages/HelpCenter.tsx"));
@@ -117,6 +119,10 @@ const App = () => (
               <Route path="/ajuda/:slug" element={<HelpArticle />} />
               <Route path="/templates" element={<Templates />} />
               <Route path="/templates/:id" element={<TemplateGuide />} />
+              <Route path="/slides-com-ia" element={<ContentPage />} />
+              <Route path="/powerpoint-com-ia" element={<ContentPage />} />
+              <Route path="/guias" element={<GuidesHub />} />
+              <Route path="/guias/:slug" element={<ContentPage />} />
               <Route path="/sobre" element={<About />} />
               <Route path="/contato" element={<Contact />} />
               <Route path="/privacidade" element={<Privacy />} />

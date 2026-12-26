@@ -13,6 +13,17 @@ import { FEATURED_HELP_SLUGS, HELP_CATEGORY_META, HELP_CATEGORY_ORDER, helpCateg
 import { FileText, ShieldCheck, Scale } from "lucide-react";
 import { usePrerenderData } from "@/lib/prerender";
 import { absoluteUrl, breadcrumbJsonLd } from "@/lib/seo";
+import { HELP_INDEX } from "@/lib/helpIndex.generated";
+
+/**
+ * Lista inicial sem o texto dos artigos (índice gerado dos .md): a página já
+ * mostra os títulos e os links, e o banco completa os resumos em seguida. O
+ * renderizador da Lovable para robôs copia a página cedo, e sem isto a cópia
+ * saía sem nenhum link para os artigos.
+ */
+const INDEX_ARTICLES = HELP_INDEX.map((a) => ({
+  id: a.slug, slug: a.slug, title: a.title, category: a.category, content_md: "", keywords: a.keywords, updated_at: null,
+}));
 
 interface Article {
   id: string;
@@ -37,8 +48,9 @@ const HelpCenter = () => {
   // Primeira visita vinda do HTML pré-renderizado: a lista já aparece pronta e
   // a versão publicada (com o texto completo, para a busca) chega em seguida.
   const seed = usePrerenderData<HelpCenterSeed>("helpCenter", pathname);
-  const [articles, setArticles] = useState<Article[]>(seed?.articles ?? []);
-  const [loading, setLoading] = useState(!seed);
+  const [articles, setArticles] = useState<Article[]>(seed?.articles ?? INDEX_ARTICLES);
+  // Com o índice a lista já aparece; o esqueleto só aparece numa nova tentativa.
+  const [loading, setLoading] = useState(false);
   const [search, setSearch] = useState("");
   const [isTouch] = useState(() => typeof window !== "undefined" && !!window.matchMedia?.("(pointer: coarse)").matches);
   const [category, setCategory] = useState<string>("all");
@@ -213,7 +225,7 @@ const HelpCenter = () => {
                         {a.category && <Badge variant="secondary" className="text-[10px]">{helpCategoryLabel(a.category)}</Badge>}
                       </div>
                       <h3 className="font-semibold group-hover:text-primary transition-colors">{a.title}</h3>
-                      <p className="text-xs text-muted-foreground mt-2 line-clamp-2">
+                      <p className="text-xs text-muted-foreground mt-2 line-clamp-2 min-h-8">
                         {stripMd(a.content_md).slice(0, 140)}
                       </p>
                     </CardContent>
@@ -262,7 +274,7 @@ const HelpCenter = () => {
                   <BookOpen className="h-4 w-4 text-primary flex-shrink-0" />
                   <div className="flex-1 min-w-0">
                     <div className="font-medium group-hover:text-primary transition-colors">{a.title}</div>
-                    <p className="text-xs text-muted-foreground line-clamp-1 mt-0.5">
+                    <p className="text-xs text-muted-foreground line-clamp-1 mt-0.5 min-h-4">
                       {stripMd(a.content_md).slice(0, 160)}
                     </p>
                   </div>
