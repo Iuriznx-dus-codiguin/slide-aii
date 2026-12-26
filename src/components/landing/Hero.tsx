@@ -53,7 +53,7 @@ export const Hero = () => {
               </span>
             </h1>
             <p className="mt-3 max-w-[36rem] sm:mt-4 text-[17px] leading-relaxed text-muted-foreground sm:text-lg">
-              Para estudantes, professores e quem apresenta no trabalho: de 5 a 20
+              O SlideAI é para estudantes, professores e quem apresenta no trabalho: de 5 a 20
               slides<span className="max-sm:hidden"> com roteiro, imagens e gráficos</span> em cerca de um minuto.
             </p>
             <div className="mt-5 sm:mt-6">

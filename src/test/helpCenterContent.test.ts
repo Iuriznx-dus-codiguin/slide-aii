@@ -5,6 +5,8 @@ import {
   HELP_CATEGORIES,
   MIGRATION_FILES,
   SITEMAP_FILE,
+  HELP_INDEX_FILE,
+  buildHelpIndex,
   buildSitemap,
   buildSql,
   internalLinks,
@@ -32,6 +34,10 @@ describe("Central de Ajuda", () => {
 
   it("o sitemap lista todos os artigos (gerado pelo mesmo script)", () => {
     expect(readFileSync(SITEMAP_FILE, "utf8")).toBe(buildSitemap(articles));
+  });
+
+  it("o índice da Central (lista de /ajuda sem esperar o banco) está atualizado", () => {
+    expect(readFileSync(HELP_INDEX_FILE, "utf8")).toBe(buildHelpIndex(articles));
   });
 
   it("links internos /ajuda/<slug> apontam para artigos existentes", () => {

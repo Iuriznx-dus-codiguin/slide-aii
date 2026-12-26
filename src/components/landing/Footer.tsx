@@ -41,6 +41,8 @@ export const Footer = () => {
               <li><a href="/#pricing" className="hover:text-foreground transition-colors">Preços</a></li>
               <li><Link to="/gerar" className="hover:text-foreground transition-colors">Criar apresentação</Link></li>
               <li><Link to="/templates" className="hover:text-foreground transition-colors">Templates</Link></li>
+              <li><Link to="/slides-com-ia" className="hover:text-foreground transition-colors">Slides com IA</Link></li>
+              <li><Link to="/powerpoint-com-ia" className="hover:text-foreground transition-colors">PowerPoint com IA</Link></li>
               <li><Link to={ENTERPRISE_CONTACT_PATH} className="hover:text-foreground transition-colors">Escolas e empresas</Link></li>
             </ul>
           </div>
@@ -59,6 +61,7 @@ export const Footer = () => {
             <ul className="space-y-2.5 text-sm text-muted-foreground [@media(pointer:coarse)]:space-y-0 [@media(pointer:coarse)]:[&_a]:inline-flex [@media(pointer:coarse)]:[&_a]:min-h-11 [@media(pointer:coarse)]:[&_a]:items-center">
               <li><Link to="/sobre" className="hover:text-foreground transition-colors">Sobre</Link></li>
               <li><Link to="/ajuda" className="hover:text-foreground transition-colors">Central de Ajuda</Link></li>
+              <li><Link to="/guias" className="hover:text-foreground transition-colors">Guias</Link></li>
               <li><Link to="/contato" className="hover:text-foreground transition-colors">Contato</Link></li>
             </ul>
           </div>

@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { PLAN_PRICES } from "@/lib/cakto";
 import { TEMPLATES } from "@/lib/templates";
+import { CONTENT_PATHS } from "@/lib/contentPaths";
 
 // Arquivos lidos por robôs: robots.txt, sitemap.xml e llms.txt.
 const robots = readFileSync("public/robots.txt", "utf8");
@@ -27,6 +28,7 @@ describe("robots.txt", () => {
 describe("sitemap.xml", () => {
   it("lista os guias dos templates e nenhuma rota privada", () => {
     for (const t of TEMPLATES) expect(sitemap).toContain(`<loc>https://slideai.com.br/templates/${t.id}</loc>`);
+    for (const p of CONTENT_PATHS) expect(sitemap).toContain(`<loc>https://slideai.com.br${p}</loc>`);
     for (const p of ["/dashboard", "/gerar", "/editor", "/auth", "/perfil"]) expect(sitemap).not.toContain(`slideai.com.br${p}<`);
   });
 });
@@ -41,7 +43,8 @@ describe("llms.txt", () => {
     expect(llms).not.toMatch(/\bMAX\b|1\.700|ilimitad/i);
   });
 
-  it("linka todos os guias de template", () => {
+  it("linka todos os guias de template e as páginas de conteúdo", () => {
     for (const t of TEMPLATES) expect(llms).toContain(`(https://slideai.com.br/templates/${t.id})`);
+    for (const p of CONTENT_PATHS) expect(llms).toContain(`(https://slideai.com.br${p})`);
   });
 });

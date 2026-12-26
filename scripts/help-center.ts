@@ -24,6 +24,7 @@ import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { TEMPLATES } from "../src/lib/templates.ts";
 import { TEMPLATE_GUIDES_UPDATED } from "../src/lib/templateGuides.ts";
+import { CONTENT_PAGES_UPDATED, CONTENT_PATHS } from "../src/lib/contentPaths.ts";
 
 export const HELP_CATEGORIES = [
   "comecar",
@@ -120,6 +121,34 @@ export const MIGRATION_FILES = [
 // busca do Google. Só as páginas públicas e indexáveis (as mesmas que
 // scripts/prerender.ts pré-renderiza); rotas privadas ficam no robots.txt.
 export const SITEMAP_FILE = join(ROOT, "public/sitemap.xml");
+
+// Índice da Central (slug, título, categoria e palavras-chave, sem o texto dos
+// artigos): a lista de /ajuda aparece com ele antes de o banco responder. O
+// renderizador que a Lovable usa para robôs copia a página cedo; sem o índice,
+// a cópia saía sem nenhum link para os artigos. O texto continua vindo de
+// help_articles (regra do AGENTS.md).
+export const HELP_INDEX_FILE = join(ROOT, "src/lib/helpIndex.generated.ts");
+
+export function buildHelpIndex(articles: HelpArticleSource[]): string {
+  const rows = [...articles]
+    .sort((a, b) => a.slug.localeCompare(b.slug))
+    .map((a) => ({ slug: a.slug, title: a.title, category: a.category, keywords: a.keywords }));
+  return [
+    "// GERADO por scripts/help-center.ts a partir de docs/central-de-ajuda/artigos.",
+    "// Não edite à mão: altere os arquivos .md e rode",
+    "//   node --experimental-strip-types scripts/help-center.ts",
+    "",
+    "export interface HelpIndexEntry {",
+    "  slug: string;",
+    "  title: string;",
+    "  category: string;",
+    "  keywords: string[];",
+    "}",
+    "",
+    `export const HELP_INDEX: HelpIndexEntry[] = ${JSON.stringify(rows, null, 2)};`,
+    "",
+  ].join("\n");
+}
 const SITE = "https://slideai.com.br";
 const STATIC_PAGES: [path: string, changefreq: string, priority: string][] = [
   ["/", "weekly", "1.0"],
@@ -136,6 +165,7 @@ export function buildSitemap(articles: HelpArticleSource[]): string {
     `  <url><loc>${SITE}${path}</loc>${lastmod ? `<lastmod>${lastmod}</lastmod>` : ""}<changefreq>${changefreq}</changefreq><priority>${priority}</priority></url>`;
   const lines = [
     ...STATIC_PAGES.map(([path, freq, prio]) => url(path, freq, prio)),
+    ...CONTENT_PATHS.map((path) => url(path, "monthly", path.startsWith("/guias/") ? "0.7" : "0.9", CONTENT_PAGES_UPDATED)),
     ...TEMPLATES.map((t) => url(`/templates/${t.id}`, "monthly", "0.7", TEMPLATE_GUIDES_UPDATED)),
     ...[...articles].sort((a, b) => a.slug.localeCompare(b.slug)).map((a) => url(`/ajuda/${a.slug}`, "monthly", "0.5")),
   ];
@@ -250,6 +280,7 @@ if (isMain) {
   const sql = buildSql(articles);
   for (const f of MIGRATION_FILES) writeFileSync(f, sql);
   writeFileSync(SITEMAP_FILE, buildSitemap(articles));
+  writeFileSync(HELP_INDEX_FILE, buildHelpIndex(articles));
   const byCat = HELP_CATEGORIES.map((c) => `${c}: ${articles.filter((a) => a.category === c).length}`).join(", ");
-  console.log(`${articles.length} artigos (${byCat}) → ${[...MIGRATION_FILES, SITEMAP_FILE].map((f) => relative(ROOT, f)).join(", ")}`);
+  console.log(`${articles.length} artigos (${byCat}) → ${[...MIGRATION_FILES, SITEMAP_FILE, HELP_INDEX_FILE].map((f) => relative(ROOT, f)).join(", ")}`);
 }

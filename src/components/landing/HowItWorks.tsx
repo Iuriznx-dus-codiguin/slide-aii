@@ -34,7 +34,7 @@ export const HowItWorks = () => (
   <section id="how" className="pb-12 sm:pb-20 lg:pb-28">
     <div className="container mx-auto px-5 sm:px-6">
       <Reveal className="max-w-2xl">
-        <h2 className="font-display text-[1.75rem] font-extrabold leading-tight sm:text-4xl lg:text-5xl">Do tema ao slide pronto em <span className="mark">três passos</span></h2>
+        <h2 className="font-display text-[1.75rem] font-extrabold leading-tight sm:text-4xl lg:text-5xl">Como criar slides com IA em <span className="mark">três passos</span></h2>
       </Reveal>
 
       <ol className="mt-6 grid md:mt-10 md:grid-cols-3 md:gap-6 lg:mt-14 lg:gap-10">
@@ -68,7 +68,7 @@ export const HowItWorks = () => (
       <div className="flex flex-col md:mt-12 gap-3 sm:flex-row sm:items-center">
         <CreateCta location="como_funciona" size="xl" className="px-7">Criar minha apresentação</CreateCta>
         <Button asChild variant="ghost" size="xl" className="px-6 text-[hsl(var(--primary-deep))]">
-          <Link to="/ajuda/como-gerar-apresentacao">Ver o guia completo</Link>
+          <Link to="/slides-com-ia">Guia de slides com IA</Link>
         </Button>
       </div>
     </div>

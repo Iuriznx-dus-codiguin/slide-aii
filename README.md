@@ -66,6 +66,7 @@ Suítes que protegem regras de negócio e conformidade:
 | `src/test/aiEditMerge.test.ts` | Resposta do chat de edição aplicada só nos slides alterados, sobre o deck atual |
 | `src/test/landingSeo.test.tsx` | Sem promessas antigas na home; planos, preços e estimativas derivados da tabela (AGENTS.md) |
 | `src/test/prerender.test.tsx` | Páginas públicas pré-renderizadas: título, descrição, canonical, um h1, JSON-LD válido, FAQ igual ao da página, títulos e descrições únicos |
+| `src/test/contentPages.test.ts` | Páginas de conteúdo e guias: limites de título e descrição, tamanho, links internos, marca no JSON-LD e IndexNow |
 | `src/test/templateGuides.test.ts`, `src/test/seoFiles.test.ts` | Guias dos templates (estrutura = número de slides, limites de título e descrição); `robots.txt`, `sitemap.xml` e `llms.txt` |
 | `src/test/safeRedirect.test.ts`, `src/test/analyticsSafePage.test.ts` | Destino pós-login só no próprio site; nada pessoal na URL enviada ao Google |
 
