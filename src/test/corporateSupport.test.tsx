@@ -51,9 +51,9 @@ describe("atendimento corporativo (destino do Fale conosco)", () => {
     await waitFor(() => expect(invoke).toHaveBeenCalledTimes(1));
     expect(sentBody()).toEqual({ action: "enterprise_intake", answers: ANSWERS, conversation_id: null, channel: "enterprise" });
     expect(await screen.findByRole("form", { name: "Seu contato" })).toBeInTheDocument();
-    expect(await screen.findByText("Obrigado pelas respostas!")).toBeInTheDocument();
+    expect(screen.queryByText("Obrigado pelas respostas!")).toBeNull();
     expect(screen.queryByText(/Pergunta \d de 5/)).toBeNull();
-    expect(composer()).toBeEnabled(); // o chat com a IA continua ativo
+    expect(screen.queryByLabelText("Mensagem para o suporte")).toBeNull(); // o contato termina o onboarding
   });
 
   it("Outro aceita texto, e dá para corrigir a resposta anterior", async () => {
@@ -61,7 +61,7 @@ describe("atendimento corporativo (destino do Fale conosco)", () => {
     await pick("Outro");
     fireEvent.change(screen.getByLabelText("Qual é o ramo?"), { target: { value: "ONG" } });
     await pick("Responder");
-    expect(await screen.findByText("ONG")).toBeInTheDocument();
+    expect(screen.queryByText("ONG")).toBeNull();
     expect(screen.getByText("Pergunta 2 de 5")).toBeInTheDocument();
     await pick("Corrigir a resposta anterior");
     expect(screen.getByText("Pergunta 1 de 5")).toBeInTheDocument();
@@ -70,23 +70,11 @@ describe("atendimento corporativo (destino do Fale conosco)", () => {
     expect(screen.getByText("Pergunta 2 de 5")).toBeInTheDocument();
   });
 
-  it("dúvida no meio do formulário vai para a IA com o que já foi respondido", async () => {
-    invoke.mockResolvedValue({ data: { reply: "Sim, exporta em PPTX.", conversation_id: "c1" }, error: null });
+  it("só abre o chat após as respostas e o contato", async () => {
     mount();
-    await pick("Escolar");
-    fireEvent.change(composer(), { target: { value: "Exporta em PowerPoint?" } });
-    fireEvent.submit(composer().form!);
-    await waitFor(() => expect(invoke).toHaveBeenCalledTimes(1));
-    expect(sentBody()).toEqual({ message: "Exporta em PowerPoint?", conversation_id: null, channel: "enterprise", answers: { segment: "Escolar" } });
-  });
-
-  it("sem respostas, a mensagem vai só com o canal corporativo", async () => {
-    invoke.mockResolvedValue({ data: { reply: "Olá!", conversation_id: "c1" }, error: null });
-    mount();
-    fireEvent.change(composer(), { target: { value: "Somos o Colégio Horizonte" } });
-    fireEvent.submit(composer().form!);
-    await waitFor(() => expect(invoke).toHaveBeenCalled());
-    expect(sentBody()).toEqual({ message: "Somos o Colégio Horizonte", conversation_id: null, channel: "enterprise" });
+    expect(await screen.findByRole("region", { name: "Prepare sua proposta" })).toBeInTheDocument();
+    expect(screen.queryByLabelText("Mensagem para o suporte")).toBeNull();
+    expect(invoke).not.toHaveBeenCalled();
   });
 
   it("se o envio das respostas falha, nada se perde e dá para reenviar", async () => {
@@ -115,6 +103,9 @@ describe("atendimento corporativo (destino do Fale conosco)", () => {
     expect(await screen.findByText("Contato recebido.")).toBeInTheDocument();
     expect(sentBody()).toMatchObject({ action: "enterprise_contact", conversation_id: "c1", contact: { phone: "11987654321", email: "ana@escola.com.br" } });
     expect(screen.queryByRole("form", { name: "Seu contato" })).toBeNull();
+    expect(composer()).toBeEnabled();
+    expect(screen.getByRole("region", { name: "Resumo do pedido" })).toHaveTextContent("Escolar");
+    expect(screen.getByRole("region", { name: "Resumo do pedido" })).toHaveTextContent("Se você ainda estiver online");
   });
 
   it("depois que a equipe responde, o formulário não volta", async () => {
@@ -128,7 +119,7 @@ describe("atendimento corporativo (destino do Fale conosco)", () => {
 
   it("se o envio da mensagem falha, o texto volta para a caixa", async () => {
     invoke.mockResolvedValue({ data: null, error: new Error("rede") });
-    mount();
+    mount("/suporte/nova");
     fireEvent.change(composer(), { target: { value: "Somos o Colégio Horizonte" } });
     fireEvent.submit(composer().form!);
     await waitFor(() => expect(invoke).toHaveBeenCalled());

@@ -48,3 +48,8 @@
 - [ ] Verify real customer payment, debit, renewal and refund (blocked: corrected offers and authorized transaction/test account).
 - [ ] Publish frontend and request guide indexing (blocked: publishing approval and manual Search Console indexing request).
 - [ ] Send editorial pitch / review ads (blocked: sending approval / advertising account connection).
+
+# Enterprise onboarding and pricing copy
+- [x] Simplify plan-card copy without changing prices or credit rules.
+- [x] Show corporate onboarding before chat and keep the existing saved-answer/contact delivery flow.
+- [x] Verify 39 focused tests and desktop/mobile behavior (1280/393px); browser submissions mocked, no real request or email sent.

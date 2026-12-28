@@ -3,8 +3,8 @@
 // envia é a página de suporte; as perguntas vêm de support-chat/intake.ts.
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
-import { Loader2, Undo2 } from "lucide-react";
-import { Message, MessageContent } from "@/components/ai-elements/message";
+import { Check, Loader2, Undo2 } from "lucide-react";
+import { motion, useReducedMotion } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -29,7 +29,7 @@ interface IntakeProps {
 export const EnterpriseIntake = ({ lead, busy, onAnswer, onReopen, onRetry }: IntakeProps) => {
   const index = INTAKE_QUESTIONS.findIndex((q) => !lead[q.key]);
   const current = index < 0 ? null : INTAKE_QUESTIONS[index];
-  const answered = INTAKE_QUESTIONS.filter((q) => lead[q.key] && q !== current);
+  const reducedMotion = useReducedMotion();
   const previous = INTAKE_QUESTIONS.slice(0, index < 0 ? undefined : index).filter((q) => lead[q.key]).pop();
   const [typing, setTyping] = useState(false);
   const [text, setText] = useState("");
@@ -51,23 +51,22 @@ export const EnterpriseIntake = ({ lead, busy, onAnswer, onReopen, onRetry }: In
   };
 
   return (
-    <>
-      {answered.map((q) => (
-        <div key={q.key} className="flex flex-col gap-2">
-          <Message from="assistant"><MessageContent>{q.question}</MessageContent></Message>
-          <Message from="user"><MessageContent className="bg-primary text-primary-foreground">{lead[q.key]}</MessageContent></Message>
-        </div>
-      ))}
-
+    <section aria-label="Prepare sua proposta" className="mx-auto w-full max-w-xl rounded-3xl border border-border bg-card p-5 shadow-sm sm:p-8">
+      <p className="text-xs font-semibold uppercase tracking-wider text-primary">Plano Enterprise</p>
+      <h2 className="mt-2 font-display text-2xl font-bold">Vamos conhecer sua instituição</h2>
+      <p className="mt-2 text-sm leading-relaxed text-muted-foreground">São cinco perguntas rápidas e seus dados de contato. Depois, você acompanha o atendimento pelo chat.</p>
+      <div className="my-6 flex gap-2" aria-label={`Etapa ${Math.min(index < 0 ? 6 : index + 1, 6)} de 6`}>
+        {Array.from({ length: 6 }, (_, i) => <span key={i} className={cn("h-1.5 flex-1 rounded-full transition-colors duration-500", i <= (index < 0 ? 5 : index) ? "bg-primary" : "bg-muted")} />)}
+      </div>
       {current && (
-        <div ref={group} tabIndex={-1} role="group" aria-labelledby="intake-question" className="flex flex-col gap-3 focus:outline-none">
+        <motion.div key={current.key} initial={reducedMotion ? false : { opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35 }} ref={group} tabIndex={-1} role="group" aria-labelledby="intake-question" className="flex flex-col gap-4 focus:outline-none">
           <div>
             <p className="text-xs text-muted-foreground">Pergunta {index + 1} de {INTAKE_QUESTIONS.length}</p>
             <p id="intake-question" className="mt-1 text-sm font-semibold">{current.question}</p>
           </div>
           <div className="flex flex-wrap gap-2">
             {current.options.map((option) => (
-              <Button key={option} type="button" variant="outline" className="h-11 rounded-full px-4" disabled={busy} onClick={() => onAnswer(current.key, option)}>{option}</Button>
+              <Button key={option} type="button" variant="outline" className="min-h-12 h-auto w-full justify-between whitespace-normal rounded-xl px-4 py-3 text-left" disabled={busy} onClick={() => onAnswer(current.key, option)}>{option}<Check aria-hidden className="h-4 w-4 shrink-0 text-primary" /></Button>
             ))}
             {current.other && (
               <Button type="button" variant={typing ? "secondary" : "outline"} className="h-11 rounded-full px-4" disabled={busy} aria-expanded={typing} onClick={() => setTyping((v) => !v)}>Outro</Button>
@@ -84,7 +83,7 @@ export const EnterpriseIntake = ({ lead, busy, onAnswer, onReopen, onRetry }: In
               <Undo2 className="h-4 w-4" /> Corrigir a resposta anterior
             </Button>
           )}
-        </div>
+        </motion.div>
       )}
 
       {/* Tudo respondido e ainda aqui: o envio falhou. */}
@@ -94,7 +93,7 @@ export const EnterpriseIntake = ({ lead, busy, onAnswer, onReopen, onRetry }: In
           <Button type="button" size="sm" onClick={onRetry}>Enviar respostas</Button>
         </div>
       )}
-    </>
+    </section>
   );
 };
 
@@ -137,7 +136,12 @@ export const EnterpriseContactForm = ({ lead, email, busy, onSubmit }: ContactPr
   };
 
   return (
-    <form ref={form} noValidate onSubmit={submit} aria-label="Seu contato" className="w-full max-w-xl space-y-3 rounded-2xl border border-border bg-card p-4 sm:p-5">
+    <form ref={form} noValidate onSubmit={submit} aria-label="Seu contato" className="mx-auto w-full max-w-xl space-y-5 rounded-3xl border border-border bg-card p-5 shadow-sm sm:p-8">
+      <div>
+        <p className="text-xs font-semibold uppercase tracking-wider text-primary">Etapa 6 de 6</p>
+        <h2 className="mt-2 font-display text-2xl font-bold">Como podemos falar com você?</h2>
+        <p className="mt-2 text-sm text-muted-foreground">Ao enviar, o chat será aberto com o resumo do seu pedido. Um atendente entrará em contato em breve: por aqui se você estiver online ou pelo contato cadastrado.</p>
+      </div>
       <div className="grid grid-cols-2 gap-x-3 gap-y-3 sm:gap-4">
         {field("phone", "Telefone com DDD", { type: "tel", inputMode: "tel", autoComplete: "tel", placeholder: "(11) 98765-4321", maxLength: 25, onBlur: () => set({ phone: formatPhone(value.phone) }) })}
         {field("email", "E-mail", { type: "email", autoComplete: "email", maxLength: 200 })}

@@ -12,7 +12,7 @@ import { useAutoRotate } from "@/components/landing/useAutoRotate";
 import { cn } from "@/lib/utils";
 import {
   ENTERPRISE_CONTACT_PATH, ENTERPRISE_PRICE_LABEL, FAMILY_AUDIENCE, FAMILY_BADGES, FAMILY_FEATURES, FAMILY_NAMES, PLAN_MONTHLY_CREDITS,
-  PLAN_PRICE_CENTS, SINGLE_PURCHASE_CREDITS, checkoutUrlFor, cycleDiscountLabel, cycleDiscountPct, cycleSavings, formatBRL, maxDecks, MIN_DECK_LABEL,
+  PLAN_PRICE_CENTS, SINGLE_PURCHASE_CREDITS, checkoutUrlFor, cycleDiscountLabel, cycleDiscountPct, cycleSavings, formatBRL, maxDecks,
   monthlyEquivalent, planFor, type BillingCycle, type SubscriptionFamily, type SubscriptionPlan,
 } from "@/lib/cakto";
 import { trackEvent } from "@/lib/analytics";
@@ -84,13 +84,7 @@ const Strip = ({ children, className }: { children: ReactNode; className: string
 
 /** Desconto do trimestral e do anual em relação a pagar o mensal pelo mesmo tempo. */
 const CycleDeal = ({ plan, cycle, strong }: { plan: SubscriptionPlan; cycle: BillingCycle; strong?: boolean }) => {
-  if (cycle === "mensal") {
-    return (
-      <Strip className={strong ? "border border-white/35 text-white" : "border border-border text-muted-foreground"}>
-        No anual, o mesmo plano sai {cycleDiscountPct("anual")}% mais barato.
-      </Strip>
-    );
-  }
+  if (cycle === "mensal") return null;
   return (
     // key: a faixa entra de novo a cada troca de período.
     <div key={cycle} className="relative">
@@ -140,7 +134,7 @@ const PlanCard = ({ name, description, price, deal, volume, cta, features, stron
       <h3 className="font-display text-2xl font-bold">Plano {name}</h3>
       <p className={cn("mt-1 text-[15px] leading-relaxed sm:mt-2 lg:min-h-[4.5rem] xl:min-h-[3.25rem]", strong ? "text-white" : "text-muted-foreground")}>{description}</p>
       <div className="mt-3 sm:mt-5 lg:min-h-[7rem] xl:min-h-[5.5rem]">{price}</div>
-      <div className="mt-3 lg:mt-4">{deal}</div>
+      {deal && <div className="mt-3 lg:mt-4">{deal}</div>}
       <div className={cn("mt-3 flex flex-col justify-center rounded-2xl px-4 py-3 lg:mt-4 lg:min-h-[10.25rem]", strong ? "bg-[hsl(250_80%_20%/0.28)]" : "bg-secondary")}>{volume}</div>
       <div className="mt-4 lg:mt-6">{cta}</div>
       <ul className={cn("mt-5 space-y-2.5 border-t pt-5 text-[15px] lg:mt-6 lg:space-y-3 lg:pt-6", strong ? "border-white/25" : "border-border")}>
@@ -176,12 +170,11 @@ const SubscriptionCard = ({ family, cycle, period, ...card }: {
           {cycle === "mensal" ? "Cancele quando quiser" : <>Equivalente a R$ {monthlyEquivalent(plan)}/mês</>}
         </p>
       </>}
-      deal={<CycleDeal plan={plan} cycle={cycle} strong={strong} />}
+      deal={cycle === "mensal" ? null : <CycleDeal plan={plan} cycle={cycle} strong={strong} />}
       volume={<>
         <p className="font-display text-xl font-bold">{PLAN_MONTHLY_CREDITS[plan].toLocaleString("pt-BR")} créditos por mês</p>
         <DeckMeter count={monthlyDecks(plan)} strong={strong} />
         <p className={cn("mt-2 text-[15px] font-medium", sub)}>Até {monthlyDecks(plan)} apresentações por mês</p>
-        <p className={cn("mt-1 text-[15px]", sub)}>De {MIN_DECK_LABEL}. Os créditos renovam todo mês, sem acumular.</p>
       </>}
       // Sem oferta na Cakto não há o que abrir: o botão avisa em vez de levar a outro preço.
       cta={checkoutUrlFor(plan)
@@ -267,8 +260,6 @@ export const Pricing = () => {
             volume={<>
               <p className="font-display text-xl font-bold">Créditos sob medida</p>
               <DeckMeter count={40} open />
-              <p className="mt-2 text-[15px] font-medium text-foreground/75">Cota mensal definida no contrato</p>
-              <p className="mt-1 text-[15px] text-foreground/75">Vigência e pagamento combinados</p>
             </>}
             cta={
               <Button asChild variant="outline" size="xl" className="w-full border-2 border-primary/40 px-4 text-[hsl(var(--primary-deep))]">

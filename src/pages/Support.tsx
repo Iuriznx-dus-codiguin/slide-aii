@@ -16,7 +16,7 @@ import { ENTERPRISE_CONTACT_PATH } from "@/lib/cakto";
 import { supabase } from "@/integrations/supabase/client";
 import { getSessionId } from "@/lib/errorCapture";
 import { toast } from "sonner";
-import { pendingQuestions, type ContactInput } from "../../supabase/functions/support-chat/intake";
+import { pendingQuestions, intakeSummary, type ContactInput } from "../../supabase/functions/support-chat/intake";
 import { sanitizeLead, type EnterpriseLead } from "../../supabase/functions/support-chat/lead";
 
 type Channel = "support" | "enterprise";
@@ -65,6 +65,7 @@ export default function Support() {
   const openRequest = corporate && (isNew || thread?.state === "diagnosing" || thread?.state === "escalated");
   const showIntake = openRequest && pendingQuestions(savedLead).length > 0;
   const showContact = openRequest && !showIntake && !savedLead.contact_channel;
+  const onboarding = showIntake || showContact;
 
   /** Conversa recém-criada pelo formulário: o próximo passo é o contato, não a caixa de texto. */
   const fromForm = useRef(false);
@@ -250,13 +251,20 @@ export default function Support() {
 
           <Conversation className="min-h-0">
             <ConversationContent className="mx-auto w-full max-w-3xl gap-5 px-4 py-8 md:px-8">
-              {messages.length === 0 ? <ConversationEmptyState title="Novo atendimento" description="Descreva sua dúvida para começar." icon={<LifeBuoy className="h-8 w-8" />} /> : messages.map((message) => (
+              {!onboarding && corporate && savedLead.contact_channel && (
+                <section aria-label="Resumo do pedido" className="rounded-2xl border border-primary/20 bg-primary/5 p-5">
+                  <h2 className="font-semibold">Resumo do seu pedido Enterprise</h2>
+                  <div className="mt-3 text-sm"><MessageResponse>{intakeSummary(savedLead)}</MessageResponse></div>
+                  <p className="mt-4 text-sm leading-relaxed">Um atendente entrará em contato em breve. Se você ainda estiver online, o atendimento será por este chat; caso contrário, usaremos a forma de contato cadastrada.</p>
+                </section>
+              )}
+              {!onboarding && (messages.length === 0 ? <ConversationEmptyState title="Novo atendimento" description="Descreva sua dúvida para começar." icon={<LifeBuoy className="h-8 w-8" />} /> : messages.map((message) => (
                 <Message from={message.role} key={message.id}>
                   <MessageContent className={message.role === "user" ? "bg-primary text-primary-foreground" : undefined}>
                     {message.parts.map((part, index) => part.type === "text" ? <MessageResponse key={index}>{part.text}</MessageResponse> : null)}
                   </MessageContent>
                 </Message>
-              ))}
+              )))}
               {showIntake && (
                 <EnterpriseIntake lead={lead} busy={status === "submitted"} onAnswer={answer}
                   onReopen={(key) => setAnswers((a) => ({ ...a, [key]: null }))}
@@ -271,7 +279,7 @@ export default function Support() {
             <ConversationScrollButton />
           </Conversation>
 
-          <div className="border-t border-border bg-background p-3 md:p-4">
+          {!onboarding && <div className="border-t border-border bg-background p-3 md:p-4">
             <PromptInput onSubmit={send} className="mx-auto max-w-3xl">
               <PromptInputTextarea ref={textareaRef} aria-label="Mensagem para o suporte" placeholder={corporate ? "Tem alguma dúvida? Escreva aqui..." : "Descreva sua dúvida sobre o SlideAI..."} disabled={status === "submitted"} />
               <PromptInputFooter className="justify-end">
@@ -279,7 +287,7 @@ export default function Support() {
               </PromptInputFooter>
             </PromptInput>
             <p className="mx-auto mt-2 max-w-3xl text-center text-[10px] text-muted-foreground">Não envie senhas, tokens ou dados completos de pagamento.</p>
-          </div>
+          </div>}
         </main>
       </div>
     </div>
