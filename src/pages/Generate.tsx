@@ -24,6 +24,8 @@ import { PRESENTATION_TYPES, toUiPresentationType } from "@/lib/presentationType
 import { defaultsForRole } from "@/lib/personaDefaults";
 import { PaymentGate } from "@/components/PaymentGate";
 import { BrandLogo } from "@/components/BrandLogo";
+import { DesignModelPicker } from "@/components/generate/DesignModelPicker";
+import { DEFAULT_DESIGN_MODEL, type DesignModel } from "../../supabase/functions/_shared/designModel.ts";
 import { reasonMessage, needsRenewal } from "@/hooks/useEntitlement";
 import { CreditCard, RefreshCw, AlertTriangle, Coins, Cpu } from "lucide-react";
 
@@ -128,10 +130,13 @@ const Generate = () => {
   const [type, setType] = useState(INITIAL_TYPE);
   const [language, setLanguage] = useState("pt-BR");
   const [theme, setTheme] = useState("auto");
+  const [designModel, setDesignModel] = useState<DesignModel>(DEFAULT_DESIGN_MODEL);
+  // Os modelos de design são do motor principal; o v2 (Dev Mode) os ignora.
+  const hasDesignModel = !(isDeveloper && devSettings.engine === 2);
   // A fonte é escolhida automaticamente (tipo + tema + título) e, quando a IA
   // devolve `font_pairing`, é ela quem manda — decidido no servidor, que
   // grava a apresentação. O form não expõe esse controle.
-  const fontStyle = autoFontForContext(type, theme, title);
+  const fontStyle = autoFontForContext(type, theme, title, designModel);
   const [includeCharts, setIncludeCharts] = useState(true);
   const [includeImages, setIncludeImages] = useState(true);
   const [preferDynamic, setPreferDynamic] = useState(true);
@@ -271,7 +276,7 @@ const Generate = () => {
     try {
       const { data, error } = await supabase.functions.invoke("generate-presentation", {
         body: {
-          title, description, slidesCount, type, language, theme, fontStyle,
+          title, description, slidesCount, type, language, theme, fontStyle, designModel,
           includeCharts, includeImages,
           persona, textDepth, presentersCount, presentersNames, includeSpeeches,
           preferDynamic,
@@ -620,12 +625,14 @@ const Generate = () => {
               </div>
             </div>
 
+            {hasDesignModel && <DesignModelPicker value={designModel} onChange={setDesignModel} type={type} title={title} themeId={theme} />}
+
             <div className="space-y-3">
               <div className="flex items-center justify-between">
                 <Label>Tema visual</Label>
                 {theme === "auto" && (
                   <span className="inline-flex items-center gap-1 text-[11px] text-primary font-medium">
-                    <Wand2 className="h-3 w-3" /> A IA escolherá as cores
+                    <Wand2 className="h-3 w-3" /> {hasDesignModel && designModel === "studio" ? "Cores do tipo, conforme o assunto" : "A IA escolherá as cores"}
                   </span>
                 )}
               </div>
