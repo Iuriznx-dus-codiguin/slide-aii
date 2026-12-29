@@ -17,6 +17,10 @@ export interface DeckLabels {
   illustrative: string;
   /** Fatias pequenas somadas em uma só. */
   others: string;
+  /** Chamada do encerramento didático. */
+  remember: string;
+  /** Legenda numerada de gráfico, diagrama ou foto. */
+  figure: string;
   notes: {
     quote: string;
     highlight: string;
@@ -29,7 +33,7 @@ export interface DeckLabels {
 
 export const DECK_LABELS: Record<DeckLang, DeckLabels> = {
   pt: {
-    source: "Fonte", references: "Referências", illustrative: "Dados ilustrativos", others: "Outros",
+    source: "Fonte", references: "Referências", illustrative: "Dados ilustrativos", others: "Outros", remember: "Para lembrar", figure: "Figura",
     notes: {
       quote: "Citação", highlight: "Destaque", details: "Detalhes adicionais",
       illustrativeChart: "Atenção: os valores deste gráfico são ilustrativos. Troque pelos dados reais e informe a fonte antes de apresentar.",
@@ -38,7 +42,7 @@ export const DECK_LABELS: Record<DeckLang, DeckLabels> = {
     },
   },
   en: {
-    source: "Source", references: "References", illustrative: "Illustrative data", others: "Others",
+    source: "Source", references: "References", illustrative: "Illustrative data", others: "Others", remember: "Remember", figure: "Figure",
     notes: {
       quote: "Quote", highlight: "Highlight", details: "More details",
       illustrativeChart: "Note: the values in this chart are illustrative. Replace them with real data and name the source before presenting.",
@@ -47,7 +51,7 @@ export const DECK_LABELS: Record<DeckLang, DeckLabels> = {
     },
   },
   es: {
-    source: "Fuente", references: "Referencias", illustrative: "Datos ilustrativos", others: "Otros",
+    source: "Fuente", references: "Referencias", illustrative: "Datos ilustrativos", others: "Otros", remember: "Para recordar", figure: "Figura",
     notes: {
       quote: "Cita", highlight: "Destacado", details: "Más detalles",
       illustrativeChart: "Atención: los valores de este gráfico son ilustrativos. Cámbialos por los datos reales e indica la fuente antes de presentar.",

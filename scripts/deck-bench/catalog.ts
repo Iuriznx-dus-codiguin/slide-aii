@@ -41,13 +41,14 @@ function slides(len: Len, photo: () => string): { slide_type: string; layout_tem
   const chart = (type: string, labels: string[], values: number[], unit?: string) => ({ type, labels, values, unit, title: t("Colheita", "Quantidade colhida por canteiro ao longo do período"), source });
   const gallery = (n: number) => Array.from({ length: n }, (_, i) => ({ image_query: "garden", image_url: photo(), caption: t(LABELS[i], LONG_LABELS[i]) }));
   const out = [
-    ...["split-hero", "full-bleed-image", "typographic-bold", "minimal-centered", "asymmetric-grid", "gradient-mesh"].flatMap((cover_variant) => [
-      s("title-only", { subtitle: sub, cover_variant, image_url: photo() }, "title_slide"),
-      s("title-only", { subtitle: sub, cover_variant }, "title_slide"),
+    ...["split-hero", "full-bleed-image", "typographic-bold", "minimal-centered", "asymmetric-grid", "gradient-mesh"].flatMap((cover_variant, i) => [
+      s("title-only", { subtitle: sub, cover_variant, layout_variant: i % 2 ? "b" : "a", image_url: photo() }, "title_slide"),
+      s("title-only", { subtitle: sub, cover_variant, layout_variant: i % 2 ? "b" : "a" }, "title_slide"),
     ]),
-    ...both("section", { subtitle: sub, section: 2 }), s("section", { subtitle: sub, section: 3, image_url: photo() }),
+    ...both("section", { subtitle: sub, section: 2 }), ...both("section", { subtitle: sub, section: 3, image_url: photo() }),
     ...both("statement", { subtitle: sub }), s("statement", { subtitle: sub, image_url: photo() }),
     ...both("quote", { quote_text: t("Quem planta junto volta a conversar.", "Quem planta junto volta a conversar, e quem conversa cuida melhor da rua, da escola e das pessoas que moram ao lado."), quote_author: "Moradora do bairro" }, "quote"),
+    s("quote", { quote_text: "Quem planta junto volta a conversar.", quote_author: "Moradora do bairro", image_url: photo() }, "quote"),
     ...both("stat-highlight", { stat_value: t("30", "1.250 kg"), stat_label: t("famílias atendidas", "de hortaliças colhidas e divididas entre as famílias do bairro em doze meses"), source, body_text: t("", "O número soma os doze canteiros e não inclui o que foi doado para a escola.") }, "stat"),
     s("stat-highlight", { stat_value: "92%", stat_label: t("de aprovação", "das famílias querem continuar no próximo ano"), image_url: photo(), source }, "stat"),
     ...both("closing", { body_text: body, bullets: bullets.slice(0, 3), references: ["Caderno de campo da horta, 2025", "Relatório anual da associação de moradores, 2025", "Guia de hortas urbanas da prefeitura, 2024"] }, "conclusion"),

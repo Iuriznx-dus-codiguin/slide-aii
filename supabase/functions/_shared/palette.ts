@@ -131,7 +131,14 @@ function withContrast(color: string, grounds: string[], min: number): string {
 }
 
 /** Preenchimento sobre o qual preto ou branco alcança AA. */
-function asFill(color: string): string {
+function asFill(color: string, bg: string): string {
+  // Tom médio (verde, azul, rosa vivos) escurece um pouco e leva texto branco,
+  // que nele se lê melhor que preto; só se continuar visível sobre o fundo.
+  const white = ratio(LIGHT, color);
+  if (white >= SHAPE && white < 4.6) {
+    const deeper = withContrast(color, [LIGHT], 4.6);
+    if (ratio(deeper, bg) >= SHAPE) return deeper;
+  }
   if (ratio(readableOn(color), color) >= AA_TEXT) return color;
   return withContrast(color, [readableOn(color)], AA_TEXT);
 }
@@ -177,7 +184,7 @@ export function resolvePalette(theme: ThemeColors): DeckPalette {
   const pole = readableOn(bg);
   const dark = pole === LIGHT;
   const away = dark ? DARK : LIGHT;
-  const accent = asFill(withContrast(valid(theme.accent, dark ? "#7C9CFF" : "#2F55D4"), [bg], SHAPE));
+  const accent = asFill(withContrast(valid(theme.accent, dark ? "#7C9CFF" : "#2F55D4"), [bg], SHAPE), bg);
   // Sem segundo destaque (temas fixos): o matiz oposto, na mesma força; num
   // tema sem cor, um cinza.
   const tone = toLch(accent);
@@ -186,7 +193,7 @@ export function resolvePalette(theme: ThemeColors): DeckPalette {
     // Amarelo só funciona claro; escuro vira mostarda.
     : facing > 70 && facing < 135 ? lch(0.83, 0.16, 82)
     : lch(Math.max(0.62, Math.min(0.8, tone.l + 0.08)), Math.min(0.16, tone.c), facing);
-  const accent2 = asFill(valid(theme.accent2, opposite));
+  const accent2 = asFill(valid(theme.accent2, opposite), bg);
 
   // Cartões tingidos pelo destaque, sem sair da faixa em que o texto se lê; o
   // `surface` do tema vale quando segue a polaridade do fundo.
@@ -245,5 +252,20 @@ export function toneOn(fill: string, p: DeckPalette): Tone {
     ink,
     muted: withContrast(mixColors(ink, fill, 0.24), [fill], AA_TEXT),
     accent: [p.accentText, p.accent2Text, p.accent, p.accent2].find((c) => c !== fill && ratio(c, fill) >= AA_TEXT) ?? ink,
+  };
+}
+
+/** A mesma paleta para o que fica sobre um bloco cheio: textos com AA e formas com 3:1 sobre `fill`. */
+export function paletteOn(fill: string, p: DeckPalette): DeckPalette {
+  const { ink, muted, accent: accentText } = toneOn(fill, p);
+  const [accent, accent2 = accent] = [p.accent, p.accent2, p.bg, ink].filter((c) => ratio(c, fill) >= SHAPE);
+  const tint = (t: number) => mixColors(fill, ink, t);
+  return {
+    ...p,
+    dark: ratio(ink, DARK) > ratio(ink, LIGHT),
+    bg: fill, bg2: tint(0.06), surface: tint(0.1), surface2: tint(0.18), glow: fill, glow2: fill,
+    ink, muted, line: tint(0.3),
+    accent, onAccent: readableOn(accent), accentText,
+    accent2, onAccent2: readableOn(accent2), accent2Text: accentText,
   };
 }

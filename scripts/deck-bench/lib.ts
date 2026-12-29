@@ -130,7 +130,7 @@ export const measure = (page: Page): Promise<TextItem[]> => page.evaluate(() => 
     b.rects.push(...rects);
     blocks.set(block, b);
   }
-  const found: { block: Element; el: Element; item: any }[] = [];
+  const found: { block: Element; el: Element; item: TextItem }[] = [];
   for (const [block, b] of blocks) {
     let opacity = 1;
     for (let a: Element | null = b.el; a && a !== stage; a = a.parentElement) opacity *= +getComputedStyle(a).opacity;

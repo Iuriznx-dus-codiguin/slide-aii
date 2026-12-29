@@ -23,4 +23,9 @@ export default tseslint.config(
       "@typescript-eslint/no-unused-vars": "off",
     },
   },
+  {
+    // Os visuais do deck são objetos de peças: a regra acusaria cada uma delas.
+    files: ["src/components/deck/**/*.tsx"],
+    rules: { "react-refresh/only-export-components": "off" },
+  },
 );

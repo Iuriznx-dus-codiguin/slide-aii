@@ -7,6 +7,7 @@
 //   --models original,studio   --types escolar,pitch   --images com,sem
 //   --lens curto,longo         --modes din,cla         --themes auto,minimalista-branco
 //   --catalog 1                no lugar dos decks: todos os modelos de página, variações e desenhos
+//   --slides 1-40              só este trecho de cada deck
 //   --shots 0                  só mede, sem capturas   --par 6
 //   --out pasta                padrão: node_modules/.cache/deck-bench/saida
 // O Playwright vem da instalação global (NODE_PATH=$(npm root -g)).
@@ -37,7 +38,8 @@ const options = {
 };
 const decks = CATALOG ? await buildCatalog(options) : buildDecks(options);
 interface Result { deck: BenchDeck; i: number; items: (TextItem & { contrast: number | null })[] }
-const jobs = decks.flatMap((deck) => deck.slides.map((_, i) => ({ deck, i })));
+const [first, last = first] = arg("slides", "1-999").split("-").map(Number);
+const jobs = decks.flatMap((deck) => deck.slides.map((_, i) => ({ deck, i }))).filter(({ i }) => i + 1 >= first && i < last);
 const results: Result[] = [];
 rmSync(OUT, { recursive: true, force: true });
 mkdirSync(OUT, { recursive: true });

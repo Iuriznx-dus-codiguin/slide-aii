@@ -9,7 +9,7 @@ import { ChartFigure, ChartKpi } from "./chart";
 import { Diagram } from "./diagrams";
 import { BigNumber, Enter, gap, T, Title, u, useDeck, volumeOf } from "./kit";
 import { useLook } from "./look";
-import { Foot, Lead } from "./scenes";
+import { Lead } from "./words";
 
 /** Título e linha de apoio; embaixo dele vem o miolo, então o texto vai ao lado. */
 function HeadRow({ aside }: { aside?: ReactNode }) {
@@ -72,7 +72,6 @@ export function Framed() {
   const chart = useMemo<ChartSpec | null>(() => sanitizeChart(c.chart), [chartKey]);
   const photo = photoOf(c);
   const bullets = c.bullets ?? [];
-  const foot = <Foot />;
   const text = !!c.body_text || bullets.length > 0;
   // Texto que acompanha um desenho: fica na coluna do título ou ao lado dele.
   const notes = (size = 30) => (
@@ -81,9 +80,9 @@ export function Framed() {
       {bullets.length > 0 && <Bullets items={bullets} size={size} order={3} />}
     </>
   );
-  const drawn = (main: ReactNode) => (
+  const drawn = (main: ReactNode, flush = false) => (
     <Frame
-      place={place} fill foot={foot}
+      place={place} fill flush={flush}
       photo={photo && <Photo url={photo.image_url} className="h-full" />}
       head={place === "beside"
         ? <HeadColumn>{notes()}<Extras /></HeadColumn>
@@ -97,7 +96,7 @@ export function Framed() {
     if (place !== "under") {
       return (
         <Frame
-          place={place} fill foot={foot}
+          place={place} fill
           photo={photo && <Photo url={photo.image_url} className="h-full" />}
           head={<HeadColumn size={70}><ChartKpi chart={chart} order={2} />{notes()}</HeadColumn>}
           main={<ChartFigure chart={chart} width={980} className="h-full" />}
@@ -106,7 +105,7 @@ export function Framed() {
     }
     return (
       <Frame
-        place="under" fill foot={foot}
+        place="under" fill
         head={<HeadRow aside={<div className="justify-self-end"><ChartKpi chart={chart} order={2} size={92} /></div>} />}
         main={(
           <div className="grid h-full min-h-0" style={{ gridTemplateColumns: text ? "minmax(0, 2.1fr) minmax(0, 1fr)" : "minmax(0, 1fr)", columnGap: u(64) }}>
@@ -117,14 +116,14 @@ export function Framed() {
       />
     );
   }
-  if (c.metrics?.length) return drawn(<MetricGrid items={c.metrics} feature={block === "metrics-lead"} />);
-  if (c.cards?.length) return drawn(<CardGrid items={c.cards} columns={place === "under" ? columnsFor(c.cards.length) : c.cards.length > 3 ? 2 : 1} />);
+  if (c.metrics?.length) return drawn(<MetricGrid items={c.metrics} feature={block === "metrics-lead"} />, true);
+  if (c.cards?.length) return drawn(<CardGrid items={c.cards} columns={place === "under" ? columnsFor(c.cards.length) : c.cards.length > 3 ? 2 : 1} />, true);
 
   if (photo) {
     const bleed = c.layout_variant === "b";
     return (
       <Frame
-        place={place} bleed={bleed} foot={foot}
+        place={place} bleed={bleed}
         photo={<Photo url={photo.image_url} radius={bleed ? 0 : undefined} className="h-full" />}
         head={<HeadColumn size={78} />}
         main={text || c.stat_value || c.quote_text ? <>{notes(volumeOf(c) > 60 ? 31 : 36)}<Extras /></> : undefined}
@@ -134,8 +133,8 @@ export function Framed() {
   if (block === "cards") {
     const cards = cardsFrom(bullets)!;
     return place === "under"
-      ? <Frame place="under" fill foot={foot} head={<HeadRow />} main={<CardGrid items={cards} columns={columnsFor(cards.length)} numbered />} />
-      : <Frame place="beside" fill foot={foot} head={<HeadColumn />} main={<CardGrid items={cards} columns={cards.length > 3 ? 2 : 1} numbered />} />;
+      ? <Frame place="under" fill flush head={<HeadRow />} main={<CardGrid items={cards} columns={columnsFor(cards.length)} numbered />} />
+      : <Frame place="beside" fill flush head={<HeadColumn />} main={<CardGrid items={cards} columns={cards.length > 3 ? 2 : 1} numbered />} />;
   }
 
   const words = (
@@ -145,19 +144,19 @@ export function Framed() {
       <Extras />
     </>
   );
-  if (place === "center") return <Frame place="center" foot={foot} head={<HeadColumn size={92} center />} main={words} />;
-  if (place === "beside") return <Frame place="beside" foot={foot} head={<HeadColumn size={84} />} main={words} />;
+  if (place === "center") return <Frame place="center" head={<HeadColumn size={92} center />} main={words} />;
+  if (place === "beside") return <Frame place="beside" head={<HeadColumn size={84} />} main={words} />;
   // Texto corrido com lista, ou só texto corrido: um bloco de cada lado, sem
   // linha longa demais nem metade do slide vazia.
   const more = bullets.length > 0 || !!c.stat_value || !!c.quote_text;
   const opening = more ? null : openingOf(c.body_text);
   // Uma frase só ocupa o lugar de destaque em vez de sobrar no meio do vazio.
   if (!more && !opening && c.body_text && c.body_text.length <= 150) {
-    return <Frame place="under" foot={foot} head={<HeadRow />} main={<T face="display" size={c.body_text.length <= 80 ? 78 : 64} order={2} style={{ lineHeight: 1.2, maxWidth: u(1420), textWrap: "balance" }}>{c.body_text}</T>} />;
+    return <Frame place="under" head={<HeadRow />} main={<T face="display" size={c.body_text.length <= 80 ? 78 : 64} order={2} style={{ lineHeight: 1.2, maxWidth: u(1420), textWrap: "balance" }}>{c.body_text}</T>} />;
   }
   return (
     <Frame
-      place="under" foot={foot} head={<HeadRow />}
+      place="under" head={<HeadRow />}
       main={(c.body_text && more) || opening ? (
         <div className="grid items-center" style={{ gridTemplateColumns: "minmax(0, 1fr) minmax(0, 1fr)", columnGap: u(88) }}>
           {opening ? <T face="display" size={56} order={2} style={{ lineHeight: 1.22, textWrap: "balance" }}>{opening[0]}</T> : <Body />}

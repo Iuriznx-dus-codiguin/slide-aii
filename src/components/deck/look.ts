@@ -4,7 +4,8 @@
 //   • skin      — fontes, cores dos cartões, raios, marcador, traço, energia;
 //   • Backdrop  — fundo e decoração, sempre fora das caixas de texto;
 //   • Eyebrow   — o sinal que antecede o título;
-//   • Frame     — o esqueleto do slide: onde ficam título, miolo, foto e rodapé;
+//   • Frame     — o esqueleto do slide: onde ficam título, miolo, foto e rodapé
+//                 (recado, fonte e referências, que ele mesmo desenha);
 //   • scenes    — cenas de slide inteiro que o modelo desenha do seu jeito.
 import { createContext, useContext, type ReactNode } from "react";
 import type { Place, SceneName } from "../../../supabase/functions/_shared/arrangement.ts";
@@ -17,11 +18,12 @@ export interface FrameProps {
   head: ReactNode;
   main?: ReactNode;
   photo?: ReactNode;
-  foot?: ReactNode;
   /** Foto até a borda do slide. */
   bleed?: boolean;
   /** O miolo é um desenho que ocupa a área toda (diagrama, cartões, gráfico). */
   fill?: boolean;
+  /** O miolo é feito de blocos (cartões, indicadores, fotos): pode ir até a borda. */
+  flush?: boolean;
 }
 
 export interface FontPair { family: string; display?: string }

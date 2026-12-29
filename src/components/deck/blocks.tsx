@@ -10,7 +10,6 @@ import { splitBullet } from "../../../supabase/functions/_shared/arrangement.ts"
 import { DECK_LABELS } from "../../../supabase/functions/_shared/deckLabels.ts";
 import { identityOf } from "../../../supabase/functions/_shared/typeIdentity.ts";
 import type { CardItem, GalleryPhoto, Metric } from "../../../supabase/functions/_shared/deckFields.ts";
-import { toneOn, type Tone } from "../../../supabase/functions/_shared/palette.ts";
 import { bodySize, Count, Enter, fs, gap, T, u, useDeck, useEnter, volumeOf } from "./kit";
 
 // ── Foto ─────────────────────────────────────────────────────────────
@@ -45,6 +44,7 @@ export function Photo({ url, alt = "", order = 1, radius, hero = true, className
   const active = hero && dynamic && !still;
   return (
     <motion.div
+      data-photo=""
       layoutId={anchorLayoutId("hero-media", active)}
       className={`relative overflow-hidden ${className}`}
       {...enter(order, "image", "fade")}
@@ -88,22 +88,18 @@ interface BulletsProps {
   columns?: 1 | 2;
   order?: number;
   size?: number;
-  /** Cores quando a lista está sobre um bloco preenchido. */
-  tone?: Tone;
   numbered?: boolean;
 }
 
-export function Bullets({ items, columns = 1, order = 2, size, tone, numbered }: BulletsProps) {
+export function Bullets({ items, columns = 1, order = 2, size, numbered }: BulletsProps) {
   const { c, p, skin } = useDeck();
   const enter = useEnter();
   const px = size ?? bodySize(volumeOf(c)) - (columns === 2 ? 3 : 0);
-  const ink = tone?.ink ?? p.ink;
-  const accent = tone?.accent ?? p.accentText;
   return (
     <ul
       className="m-0 grid list-none p-0"
       style={{
-        columnGap: u(72), rowGap: gap(items.length <= 3 ? px * 0.8 : px * 0.55), color: ink,
+        columnGap: u(72), rowGap: gap(items.length <= 3 ? px * 0.8 : px * 0.55), color: p.ink, textAlign: "left",
         ...(columns === 2 ? { gridTemplateColumns: "1fr 1fr", gridAutoFlow: "column", gridTemplateRows: `repeat(${Math.ceil(items.length / 2)}, auto)` } : {}),
       }}
     >
@@ -112,8 +108,8 @@ export function Bullets({ items, columns = 1, order = 2, size, tone, numbered }:
         return (
           <motion.li key={i} data-t="" {...enter(order + i, "bullet")} className="flex items-start" style={{ gap: u(px * 0.62), fontSize: fs(px), lineHeight: 1.36 }}>
             {numbered
-              ? <span aria-hidden style={{ fontFamily: skin.display, fontWeight: skin.strong, color: accent, minWidth: "1.1em" }}>{i + 1}</span>
-              : <Marker size={px} color={tone?.accent ?? p.accent} />}
+              ? <span aria-hidden style={{ fontFamily: skin.display, fontWeight: skin.strong, color: p.accentText, minWidth: "1.1em" }}>{i + 1}</span>
+              : <Marker size={px} color={p.accent} />}
             <span className="min-w-0">{detail ? <><strong style={{ fontWeight: 700 }}>{label}:</strong> {detail}</> : label}</span>
           </motion.li>
         );
@@ -155,8 +151,8 @@ export function Card({ item, i, order, number, size, flat, style }: CardProps) {
   const tone = skin.card(i);
   const Icon = sceneIcon(item.icon);
   const [label, detail] = size;
-  const mark = Icon ? <Icon aria-hidden color={tone.accent} strokeWidth={1.7} style={{ width: u(label * 1.5), height: u(label * 1.5), flexShrink: 0 }} />
-    : number !== undefined ? <span aria-hidden style={{ fontFamily: skin.display, fontWeight: skin.strong, fontSize: fs(label * 1.35 * (skin.title.scale ?? 1)), lineHeight: 1, color: tone.accent }}>{number}</span> : null;
+  const mark = Icon ? <Icon aria-hidden color={tone.accent} strokeWidth={1.7} style={{ width: u(label * (skin.icon ?? 1.5)), height: u(label * (skin.icon ?? 1.5)), flexShrink: 0 }} />
+    : number !== undefined ? <span aria-hidden style={{ fontFamily: skin.display, fontWeight: skin.strong, fontSize: fs(label * 1.35 * (skin.title.scale ?? 1)), lineHeight: 1, color: tone.accent, minWidth: flat ? "0.68em" : undefined }}>{number}</span> : null;
   return (
     <Enter
       order={order} role="card" className={`flex min-w-0 ${flat ? "items-center" : "flex-col justify-between"}`}
@@ -172,13 +168,16 @@ export function Card({ item, i, order, number, size, flat, style }: CardProps) {
 }
 
 export function CardGrid({ items, columns, order = 2, numbered }: { items: CardItem[]; columns: number; order?: number; numbered?: boolean }) {
+  const { skin } = useDeck();
   const size = textScale(items, columns);
   const rows = Math.ceil(items.length / columns);
   const flat = columns === 1;
+  // Blocos colados (sem espaço entre eles) só funcionam cobrindo a área toda.
+  const stretch = flat || skin.space === 0;
   return (
     <div
       data-box="" className="grid h-full min-h-0 w-full"
-      style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`, gridAutoRows: flat ? "minmax(auto, 1fr)" : atLeast(rows > 1 ? 270 : 400), alignContent: flat ? undefined : "center", gap: u(26) }}
+      style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`, gridAutoRows: stretch ? "minmax(auto, 1fr)" : atLeast(rows > 1 ? 270 : 400), alignContent: stretch ? undefined : "center", gap: u(skin.space ?? 26) }}
     >
       {items.map((item, i) => (
         <Card key={i} item={item} i={i} order={order + i} size={size} flat={flat} number={numbered && !item.icon ? i + 1 : undefined} />
@@ -198,18 +197,19 @@ export function MetricGrid({ items, feature, order = 2 }: { items: Metric[]; fea
     <div
       data-box="" className="grid h-full min-h-0 w-full"
       style={feature
-        ? { gridTemplateColumns: "minmax(0, 1.25fr) minmax(0, 1fr)", gridTemplateRows: `repeat(${rest}, minmax(auto, 1fr))`, gap: u(26) }
-        : { gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))`, gridAutoRows: atLeast(400), alignContent: "center", gap: u(26) }}
+        ? { gridTemplateColumns: "minmax(0, 1.25fr) minmax(0, 1fr)", gridTemplateRows: `repeat(${rest}, minmax(auto, 1fr))`, gap: u(skin.space ?? 26) }
+        : { gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))`, ...(skin.space === 0 ? { gridAutoRows: "minmax(auto, 1fr)" } : { gridAutoRows: atLeast(400), alignContent: "center" }), gap: u(skin.space ?? 26) }}
     >
       {items.map((m, i) => {
         const tone = skin.card(i);
         const lead = feature && i === 0;
         return (
           <Enter
-            key={i} order={order + i} role="stat" className="flex min-w-0 flex-col justify-center"
-            style={{ background: tone.bg, color: tone.ink, borderRadius: u(skin.radius), padding: `${u(lead ? 56 : 34)} ${u(lead ? 56 : 40)}`, gap: gap(lead ? 22 : 14), gridRow: lead ? `span ${rest}` : undefined, ...skin.cardStyle }}
+            key={i} order={order + i} role="stat" className="grid min-w-0"
+            // Número em cima da linha do meio e rótulo abaixo: em fileira, todos se alinham.
+            style={{ ...(feature ? { alignContent: "center" } : { gridTemplateRows: "minmax(auto, 1fr) minmax(auto, 1fr)" }), background: tone.bg, color: tone.ink, borderRadius: u(skin.radius), padding: `${u(lead ? 56 : 34)} ${u(lead ? 56 : 40)}`, gap: gap(lead ? 22 : 14), gridRow: lead ? `span ${rest}` : undefined, ...skin.cardStyle }}
           >
-            <span data-t="" data-title="1" className="block" style={{ fontFamily: skin.display, fontWeight: skin.strong, fontSize: `calc(${u(size(lead) * (skin.title.scale ?? 1))} * var(--title, 1) * var(--fit, 1))`, lineHeight: 1.05, letterSpacing: "-0.02em", whiteSpace: "nowrap", color: tone.ink }}>
+            <span data-t="" data-title="1" className="block self-end" style={{ fontFamily: skin.display, fontWeight: skin.strong, fontSize: `calc(${u(size(lead) * (skin.title.scale ?? 1))} * var(--title, 1) * var(--fit, 1))`, lineHeight: 1.05, letterSpacing: "-0.02em", whiteSpace: "nowrap", color: tone.ink }}>
               <Count value={m.value} order={order + i} />
             </span>
             <T size={lead ? 42 : 35} color={tone.muted} style={{ lineHeight: 1.3 }}>{m.label}</T>
@@ -222,7 +222,7 @@ export function MetricGrid({ items, feature, order = 2 }: { items: Metric[]; fea
 
 // ── Galeria ──────────────────────────────────────────────────────────
 
-export function GalleryGrid({ photos, row, order = 1, space = 20 }: { photos: GalleryPhoto[]; row?: boolean; order?: number; space?: number }) {
+export function GalleryGrid({ photos, row, order = 1 }: { photos: GalleryPhoto[]; row?: boolean; order?: number }) {
   const { p, skin } = useDeck();
   const n = photos.length;
   const mosaic = !row && n >= 3;
@@ -230,7 +230,7 @@ export function GalleryGrid({ photos, row, order = 1, space = 20 }: { photos: Ga
     <div
       className="grid h-full min-h-0 w-full"
       style={{
-        gap: u(space),
+        gap: u(skin.space ?? 20),
         gridTemplateColumns: mosaic ? "minmax(0, 1.6fr) minmax(0, 1fr)" : `repeat(${n}, minmax(0, 1fr))`,
         gridTemplateRows: mosaic ? `repeat(${n - 1}, minmax(0, 1fr))` : "minmax(0, 1fr)",
       }}
@@ -255,44 +255,38 @@ export function useLabels() {
   return { ...DECK_LABELS[lang], aside: identityOf(mark.identity).aside[lang] };
 }
 
-export function Aside({ order = 6, tone, size = 28, style }: { order?: number; tone?: Tone; size?: number; style?: CSSProperties }) {
+export function Aside({ order = 6, size = 28, style }: { order?: number; size?: number; style?: CSSProperties }) {
   const { c, p, skin } = useDeck();
   const labels = useLabels();
   if (!c.aside) return null;
   return (
-    <Enter order={order} role="label" style={{ color: tone?.ink ?? p.ink, ...style }}>
-      <T as="div" face="display" size={size} color={tone?.accent ?? p.accentText} style={{ letterSpacing: skin.title.tracking, lineHeight: 1.25 }}>{labels.aside}</T>
-      <T size={size} color={tone?.muted ?? p.muted} style={{ marginTop: gap(6), lineHeight: 1.36 }}>{c.aside}</T>
+    <Enter order={order} role="label" style={style}>
+      <T as="div" face="display" size={size} color={p.accentText} style={{ letterSpacing: skin.title.tracking, lineHeight: 1.25 }}>{labels.aside}</T>
+      <T size={size} color={p.muted} style={{ marginTop: gap(6), lineHeight: 1.36 }}>{c.aside}</T>
     </Enter>
   );
 }
 
-export function Source({ text, order = 7, color, align, style }: { text?: string; order?: number; color?: string; align?: CSSProperties["textAlign"]; style?: CSSProperties }) {
+export function Source({ text, order = 7, style }: { text?: string; order?: number; style?: CSSProperties }) {
   const { c, p } = useDeck();
   const labels = useLabels();
   const source = text ?? c.source;
   if (!source) return null;
   const complete = source === labels.illustrative || /^(?:fontes?|sources?|fuentes?)\b/i.test(source);
-  return <T as="div" size={22} floor={20} order={order} role="label" kind="fade" color={color ?? p.muted} style={{ textAlign: align, lineHeight: 1.3, ...style }}>{complete ? source : `${labels.source}: ${source}`}</T>;
+  return <T as="div" size={22} floor={20} order={order} role="label" kind="fade" color={p.muted} style={{ lineHeight: 1.3, ...style }}>{complete ? source : `${labels.source}: ${source}`}</T>;
 }
 
-export function References({ order = 5, color, columns = 1 }: { order?: number; color?: string; columns?: 1 | 2 }) {
+export function References({ order = 5, columns = 1 }: { order?: number; columns?: 1 | 2 }) {
   const { c, p } = useDeck();
   const labels = useLabels();
   const list = c.references ?? [];
   if (!list.length) return null;
   return (
-    <Enter order={order} role="label" kind="fade" style={{ color: color ?? p.muted }}>
+    <Enter order={order} role="label" kind="fade" style={{ color: p.muted }}>
       <T as="div" size={24} floor={20} weight={700}>{labels.references}</T>
       <ul className="m-0 grid list-none p-0" style={{ marginTop: u(8), columnGap: u(48), rowGap: u(6), gridTemplateColumns: columns === 2 && list.length > 2 ? "1fr 1fr" : "1fr" }}>
         {list.map((r, i) => <T key={i} as="li" size={22} floor={20} style={{ lineHeight: 1.32 }}>{r}</T>)}
       </ul>
     </Enter>
   );
-}
-
-/** Tom de um bloco preenchido com o destaque. */
-export function useAccentTone(): Tone {
-  const { p } = useDeck();
-  return toneOn(p.accent, p);
 }

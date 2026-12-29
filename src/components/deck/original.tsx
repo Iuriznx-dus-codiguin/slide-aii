@@ -10,10 +10,12 @@ import { mixColors, toneOn, type DeckPalette } from "../../../supabase/functions
 import { fontMetrics } from "./fonts";
 import { Enter, gap, u, useDeck, useEnter } from "./kit";
 import type { FrameProps, Look } from "./look";
+import { Foot } from "./words";
 
 const PAD = `${u(84)} ${u(104)}`;
 
-function Frame({ place, head, main, photo, foot, bleed, fill }: FrameProps) {
+function Frame({ place, head, main, photo, bleed, fill }: FrameProps) {
+  const foot = <Foot />;
   const column = (children: ReactNode, style?: CSSProperties) => (
     <div data-box="" className="flex min-h-0 min-w-0 flex-col justify-center" style={{ gap: gap(34), ...style }}>{children}</div>
   );
@@ -41,7 +43,7 @@ function Frame({ place, head, main, photo, foot, bleed, fill }: FrameProps) {
     <div className="flex h-full flex-col" style={{ padding: `${u(76)} ${u(104)} ${u(72)}`, gap: gap(fill ? 44 : 34) }}>
       <div className="flex-shrink-0">{head}</div>
       {fill ? <div className="min-h-0 flex-1">{main}</div> : <div className="flex min-h-0 flex-1 flex-col">{column(main, { flex: 1 })}</div>}
-      {foot && <div className="flex-shrink-0">{foot}</div>}
+      <div className="flex-shrink-0 empty:hidden">{foot}</div>
     </div>
   );
 }

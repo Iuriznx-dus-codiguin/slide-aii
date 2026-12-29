@@ -118,13 +118,14 @@ function Timeline({ items, order, tall }: DrawProps) {
 }
 
 function ProcessFlow({ items, order, tall }: DrawProps) {
+  const { skin } = useDeck();
   const n = items.length;
-  const single = tall ? n <= 4 : n <= 4;
+  const single = n <= 4;
   const number = (i: number) => (items[i].icon ? undefined : i + 1);
   if (!single) {
     const columns = tall ? 2 : 3;
     return (
-      <div data-box="" className="grid h-full min-h-0" style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`, gridAutoRows: atLeast(tall ? 230 : 290), alignContent: "center", gap: u(26) }}>
+      <div data-box="" className="grid h-full min-h-0" style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`, gridAutoRows: atLeast(tall ? 230 : 290), alignContent: "center", gap: u(skin.space ?? 26) }}>
         {items.map((item, i) => <Card key={i} item={item} i={i} order={order + i} number={number(i)} size={textScale(items, columns)} />)}
       </div>
     );
@@ -465,7 +466,7 @@ function ConceptMap({ items, order, tall, subject }: DrawProps) {
     <div className="absolute inset-y-0 grid" style={{ width: pct(column, w), gridTemplateRows: `repeat(${group.length}, minmax(0, 1fr))`, rowGap: u(18), ...style }}>
       {group.map((item, i) => {
         const tone = skin.card(start + i);
-        const inset = group.length > 4 ? 14 : 26;
+        const inset = group.length > 3 ? 14 : 26;
         return (
           <div key={i} className="flex min-h-0 flex-col justify-center">
             <Enter data-box="" order={order + 1 + start + i} role="card" className="min-h-0" style={{ background: tone.bg, borderRadius: u(Math.min(skin.radius, 24)), padding: `${u(inset)} ${u(34)}`, ...skin.cardStyle }}>
@@ -498,7 +499,7 @@ function Sides({ items, order, tall }: DrawProps) {
   const fills = [p.surface2, p.accent, p.accent2];
   const [label, detail] = textScale(items, tall ? 1.6 : items.length).map((v) => v * (tall ? 1.1 : 1.3));
   return (
-    <div data-box="" className="grid h-full min-h-0" style={tall ? { gridAutoRows: "minmax(auto, 1fr)", gap: u(26) } : { gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))`, alignContent: "center", gap: u(26) }}>
+    <div data-box="" className="grid h-full min-h-0" style={tall ? { gridAutoRows: "minmax(auto, 1fr)", gap: u(skin.space ?? 26) } : { gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))`, alignContent: "center", gap: u(skin.space ?? 26) }}>
       {items.map((item, i) => {
         const tone = toneOn(fills[i % 3], p);
         const Icon = sceneIcon(item.icon);

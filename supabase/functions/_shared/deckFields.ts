@@ -30,6 +30,8 @@ export interface DeckFields {
   source?: string;
   /** Fontes citadas na apresentação (só no último slide). */
   references?: string[];
-  /** Ordem da parte, nos slides de abertura de seção. */
+  /** Ordem da parte, nos slides de abertura de seção (ver numberSlides). */
   section?: number;
+  /** Ordem da figura, nos slides com gráfico, diagrama ou foto de apoio. */
+  figure?: number;
 }

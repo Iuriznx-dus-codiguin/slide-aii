@@ -13,6 +13,7 @@ import { Framed } from "./layouts";
 import { LookProvider, type FontPair } from "./look";
 import { originalLook } from "./original";
 import { BASE_SCENES } from "./scenes";
+import { studioLook } from "./studio";
 
 interface Props {
   slide: SlideData;
@@ -38,11 +39,11 @@ function paletteFor(theme: ThemeColors): DeckPalette {
 }
 
 export function DeckSlide({ slide, mark, theme, font, index, still, dynamic, enableVideo }: Props) {
-  const look = originalLook;
+  const look = mark.model === "studio" ? studioLook(mark.identity) : originalLook;
   const palette = paletteFor(theme);
   const deck: Deck = {
     type: slide.slide_type, layout: slide.layout_template || "title-content", c: slide.content,
-    p: palette, theme, skin: useMemo(() => look.skin(palette, font, mark), [look, palette, font, mark]),
+    p: palette, base: palette, theme, skin: useMemo(() => look.skin(palette, font, mark), [look, palette, font, mark]),
     mark, index, still, dynamic, enableVideo,
   };
   const { Backdrop } = look;

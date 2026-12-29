@@ -53,10 +53,20 @@ describe("contraste", () => {
   });
 
   it("tema já legível mantém as cores escolhidas", () => {
-    const p = resolvePalette(THEMES["profissional-azul"]);
-    expect(p).toMatchObject({ bg: "#0F172A", ink: "#F1F5F9", accent: "#3B82F6", dark: true });
-    const v = resolvePalette(TYPE_IDENTITIES.academico.palettes[0]);
-    expect(v).toMatchObject({ bg: "#FCFCFA", ink: "#1B1F24", accent: "#7A1F2B", dark: false });
+    expect(resolvePalette(THEMES["profissional-azul"])).toMatchObject({ bg: "#0F172A", ink: "#F1F5F9", dark: true });
+    expect(resolvePalette(TYPE_IDENTITIES.academico.palettes[0])).toMatchObject({ bg: "#FCFCFA", ink: "#1B1F24", accent: "#7A1F2B", dark: false });
+  });
+
+  it("destaque vivo de meio-tom escurece só o bastante para levar texto branco", () => {
+    for (const id of ["profissional-azul", "vibrante-colorido"]) {
+      const p = resolvePalette(THEMES[id]);
+      expect(p.onAccent, id).toBe("#FFFFFF");
+      expect(ratio("#FFFFFF", p.accent), id).toBeLessThan(5);
+      expect(ratio("#FFFFFF", THEMES[id].accent), id).toBeLessThan(4.5);
+      expect(colorDistance(THEMES[id].accent, p.accent), id).toBeLessThan(12);
+    }
+    // Claro demais para virar fundo de texto branco: continua como veio.
+    expect(resolvePalette(THEMES["verde-natureza"])).toMatchObject({ accent: "#34D399", onAccent: "#050507" });
   });
 
   it("cor inválida vinda da IA não quebra", () => {

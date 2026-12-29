@@ -8,9 +8,9 @@
 //     corpo mínimo quando nem assim cabe;
 //   • um padrão de movimento: mesma curva, mesma duração, ordem de leitura.
 import {
-  createContext, useCallback, useContext, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject,
+  createContext, useCallback, useContext, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject,
 } from "react";
-import { motion, type HTMLMotionProps } from "framer-motion";
+import { motion, type HTMLMotionProps, type MotionStyle } from "framer-motion";
 import { formatAnimatedNumber, parseNumberFromString, useAnimatedNumber } from "@/lib/animations";
 import { anchorLayoutId, ANCHOR_LAYOUT_TRANSITION } from "@/lib/morphing";
 import { useChoreo, type ElementRole } from "@/lib/slideChoreography";
@@ -18,7 +18,7 @@ import type { SlideContent } from "@/components/SlideRenderer";
 import type { ThemeColors } from "@/lib/slugify";
 import type { DesignMark } from "../../../supabase/functions/_shared/designModel.ts";
 import type { DeckFields } from "../../../supabase/functions/_shared/deckFields.ts";
-import type { DeckPalette, Tone } from "../../../supabase/functions/_shared/palette.ts";
+import { paletteOn, type DeckPalette, type Tone } from "../../../supabase/functions/_shared/palette.ts";
 
 export type DeckContent = SlideContent & DeckFields;
 
@@ -35,6 +35,10 @@ export interface Skin {
   /** Cores do cartão de número `i` numa série. */
   card: (i: number) => Tone;
   cardStyle?: CSSProperties;
+  /** Tamanho do ícone do cartão em relação ao rótulo (padrão 1,5). */
+  icon?: number;
+  /** Espaço entre cartões, fotos e blocos vizinhos (padrão 26); com 0 eles se colam e cobrem a área. */
+  space?: number;
   /** Raio dos cartões e das fotos, em px de 1920. */
   radius: number;
   photoRadius: number;
@@ -51,7 +55,10 @@ export interface Deck {
   type: string;
   layout: string;
   c: DeckContent;
+  /** Cores do lugar em que o elemento está: as do slide, ou as do bloco cheio (Ground). */
   p: DeckPalette;
+  /** Cores do slide, para desenhos que não carregam informação. */
+  base: DeckPalette;
   theme: ThemeColors;
   skin: Skin;
   mark: DesignMark;
@@ -234,6 +241,30 @@ export function Enter({ order, role, kind, ...rest }: { order: number; role?: El
   return <motion.div {...enter(order, role, kind)} {...rest} />;
 }
 
+interface GroundProps extends Omit<HTMLMotionProps<"div">, "children"> {
+  fill: string;
+  /** Com ordem, o bloco entra animado; sem, já está lá (fundo do slide). */
+  order?: number;
+  role?: ElementRole;
+  kind?: Kind;
+  children?: ReactNode;
+}
+
+/** Bloco de cor cheia: dentro dele, texto, marcador e fio já saem legíveis sobre `fill`. */
+export function Ground({ fill, order, role = "card", kind, style, children, ...rest }: GroundProps) {
+  const deck = useDeck();
+  const enter = useEnter();
+  const inner = useMemo<Deck>(() => {
+    const p = paletteOn(fill, deck.p);
+    return { ...deck, p, skin: { ...deck.skin, title: { ...deck.skin.title, color: p.ink } } };
+  }, [deck, fill]);
+  return (
+    <motion.div {...(order === undefined ? {} : enter(order, role, kind))} {...rest} style={{ background: fill, color: inner.p.ink, ...style }}>
+      <DeckProvider value={inner}>{children}</DeckProvider>
+    </motion.div>
+  );
+}
+
 /** Traço de SVG que se desenha. */
 export function useDraw() {
   const { still, skin } = useDeck();
@@ -264,8 +295,10 @@ interface TextProps {
 export function T({ as = "p", size, floor, color, weight, face = "body", order, role, kind, className, style, children }: TextProps) {
   const { skin } = useDeck();
   const enter = useEnter();
+  // Fonte larga diminui, miúda cresce; o piso continua o mesmo.
+  const px = face === "display" ? Math.max(Math.min(size, floor ?? 26), size * (skin.title.scale ?? 1)) : size;
   const css: CSSProperties = {
-    fontSize: fs(size, floor), color, fontWeight: face === "display" ? skin.strong : weight, fontFamily: skin[face], lineHeight: 1.4, letterSpacing: "normal", margin: 0, ...style,
+    fontSize: fs(px, floor), color, fontWeight: face === "display" ? skin.strong : weight, fontFamily: skin[face], lineHeight: 1.4, letterSpacing: "normal", margin: 0, ...style,
   };
   const small = floor !== undefined && floor < 26 ? "" : undefined;
   if (order === undefined) {
@@ -284,7 +317,7 @@ interface TitleProps {
   order?: number;
   color?: string;
   className?: string;
-  style?: CSSProperties;
+  style?: MotionStyle;
   children?: ReactNode;
 }
 
@@ -359,4 +392,4 @@ export function volumeOf(c: DeckContent): number {
 }
 
 /** Corpo do texto corrido conforme o volume: pouco texto não fica perdido no slide. */
-export const bodySize = (words: number) => (words <= 16 ? 46 : words <= 40 ? 40 : words <= 70 ? 36 : words <= 110 ? 32 : 29);
+export const bodySize = (words: number) => (words <= 9 ? 54 : words <= 16 ? 46 : words <= 40 ? 40 : words <= 70 ? 36 : words <= 110 ? 32 : 29);

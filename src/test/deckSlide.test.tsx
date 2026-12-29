@@ -5,7 +5,12 @@ import { designMark } from "../../supabase/functions/_shared/designModel.ts";
 
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { functions: { invoke: vi.fn() } } }));
 
-const mark = designMark("original", "Corporativo", "Horta do bairro");
+const TITLE = "Horta do bairro";
+const original = designMark("original", "Corporativo", TITLE);
+const LOOKS = [
+  { look: "Original", mark: original },
+  ...["Escolar", "Acadêmico", "Científico", "Corporativo", "Marketing", "Criativo", "Pitch"].map((type) => ({ look: `Estúdio ${type}`, mark: designMark("studio", type, TITLE) })),
+];
 const LAYOUTS = [
   "title-only", "section", "statement", "closing", "gallery", "full-image", "cards", "metrics", "image-left", "image-right",
   "title-content", "two-columns", "centered", "stat-highlight", "quote", "data-chart", "diagram-full", "modelo-que-nao-existe",
@@ -15,21 +20,40 @@ const draw = (layout_template: string, content: Record<string, unknown>, slide_t
   return render(<div style={{ width: 960, height: 540 }}><SlideRenderer slide={slide} themeId="corporativo-azul" fontId="modern-sans" noAnimate /></div>).container;
 };
 
+/** Sem espaços nem caixa: o Marketing quebra o título em palavra gigante e resto. */
+const plain = (text: string | null) => (text ?? "").toLowerCase().replace(/\s+/g, "");
+
 describe("slide com marca de modelo", () => {
   it("usa o desenho novo só quando a marca existe", () => {
     expect(draw("title-content", { body_text: "Texto" }).querySelector(".deck")).toBeNull();
-    expect(draw("title-content", { body_text: "Texto", design: mark }).querySelector(".deck")).not.toBeNull();
+    expect(draw("title-content", { body_text: "Texto", design: original }).querySelector(".deck")).not.toBeNull();
     // Marca de uma versão futura ou quebrada não derruba o slide.
     const unknown = draw("title-content", { body_text: "Texto", design: { v: 99 } });
     expect(unknown.querySelector(".deck")).toBeNull();
     expect(unknown.textContent).toContain("Texto");
   });
 
+  it("o mesmo slide tem sete desenhos diferentes no Estúdio, e o Original não muda com o tipo", () => {
+    const slide = { headline: TITLE, body_text: "Texto corrido", bullets: ["Um", "Dois"] };
+    const html = (design: unknown) => draw("title-content", { ...slide, design }).innerHTML;
+    expect(new Set(LOOKS.map(({ mark }) => html(mark))).size).toBe(8);
+    expect(html(designMark("original", "Escolar", TITLE))).toBe(html(original));
+  });
+
+  it("textos fixos seguem o idioma da apresentação", () => {
+    const en = designMark("original", "Escolar", "Garden", { language: "en" });
+    const text = draw("title-content", { design: en, body_text: "Text", source: "Garden log", aside: "Rain matters.", references: ["Guide, 2024"] }).textContent;
+    for (const shown of ["Source: Garden log", "Don't mix up", "References"]) expect(text).toContain(shown);
+    expect(draw("title-content", { design: original, body_text: "Texto", source: "Dados ilustrativos" }).textContent).not.toContain("Fonte: Dados");
+  });
+});
+
+describe.each(LOOKS)("$look", ({ mark }) => {
   it.each(LAYOUTS)("%s mostra tudo o que o slide tem, nos dois arranjos", (layout) => {
     for (const layout_variant of ["a", "b"]) {
       const el = draw(layout, { design: mark, layout_variant, subtitle: "Linha de apoio", body_text: "Texto corrido", bullets: ["Primeiro ponto", "Segundo ponto"], image_url: "/foto.jpg" });
       expect(el.querySelector("img")?.getAttribute("src")).toBe("/foto.jpg");
-      expect(el.textContent).toContain("Título do slide");
+      expect(plain(el.textContent)).toContain(plain("Título do slide"));
       if (layout !== "title-only") expect(el.textContent).toContain("Primeiro ponto");
     }
   });
@@ -41,13 +65,6 @@ describe("slide com marca de modelo", () => {
       const text = draw(layout, { design: mark, layout_variant, aside: "Vale a pena lembrar.", source: "Caderno da horta", references: ["Guia de hortas, 2024"], ...extra }).textContent;
       for (const shown of ["Vale a pena lembrar.", "Fonte: Caderno da horta", "Referências", "Guia de hortas, 2024"]) expect(text, `${layout_variant} ${Object.keys(extra)}`).toContain(shown);
     }
-  });
-
-  it("textos fixos seguem o idioma da apresentação", () => {
-    const en = designMark("original", "Escolar", "Garden", { language: "en" });
-    const text = draw("title-content", { design: en, body_text: "Text", source: "Garden log", aside: "Rain matters.", references: ["Guide, 2024"] }).textContent;
-    for (const shown of ["Source: Garden log", "Don't mix up", "References"]) expect(text).toContain(shown);
-    expect(draw("title-content", { design: mark, body_text: "Texto", source: "Dados ilustrativos" }).textContent).not.toContain("Fonte: Dados");
   });
 
   it.each(LAYOUTS.filter((l) => l !== "title-only"))("%s não esconde número nem citação", (layout) => {
@@ -72,6 +89,6 @@ describe("slide com marca de modelo", () => {
     expect(draw("gallery", { design: mark, gallery }).querySelectorAll("img")).toHaveLength(2);
     const pending = draw("image-right", { design: mark, body_text: "Texto", image_url: null, asset: { status: "pending" } });
     expect(pending.querySelector("img")).toBeNull();
-    expect(pending.innerHTML).toContain("55fr 45fr");
+    expect(pending.querySelector("[data-photo]"), "lugar da foto").not.toBeNull();
   });
 });
