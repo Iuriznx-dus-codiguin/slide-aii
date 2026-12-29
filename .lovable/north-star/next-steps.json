@@ -1,0 +1,81 @@
+{
+  "version": 1,
+  "run_id": "01a2c2f1-510f-7892-8a84-00a5a82acf53",
+  "refreshed_at": "2026-12-29T17:57:19.124027965Z",
+  "nudged_at": "2026-12-29T17:31:49.207Z",
+  "title": "Próximos passos: apresentações geradas com sucesso",
+  "period": "22 a 29 de dezembro de 2026",
+  "window": {
+    "from": "2026-12-22",
+    "to": "2026-12-29",
+    "visits": 42
+  },
+  "reports": [],
+  "steps": [
+    {
+      "id": "align-checkout-prices",
+      "lane": "polish",
+      "title": "Conferir na Cakto se os preços batem com o site",
+      "status": "open",
+      "problem": "Quem assina pode ver no pagamento um preço diferente do site",
+      "cause": "Na última conferência, cinco ofertas da Cakto cobravam preços antigos, e os planos EDU e PRO mudaram depois. Um preço maior no pagamento faz a pessoa desistir ou desconfiar.",
+      "kind": "change",
+      "source": "code",
+      "target": {
+        "metric": "Apresentações geradas com sucesso por semana",
+        "window_days": 28
+      },
+      "cta": "Conferir preços na Cakto",
+      "change": "Ajuste na Cakto cada oferta avulsa, EDU e PRO ao preço do site, para cobrar o que a página promete.",
+      "message": "Quero conferir se os preços das ofertas na Cakto batem com os preços do site (avulso, EDU e PRO), já que a última conferência achou ofertas com preços antigos. Me diga oferta por oferta o preço que o site mostra, para eu ajustar na Cakto, e me pergunte o que eu encontrar lá. Passo align-checkout-prices em .lovable/north-star/next-steps.json.",
+      "context": "O plano de marketing salvo (31/10/2026) registrou que cinco ofertas da Cakto cobravam preços antigos (ex.: PRO mensal R$ 49,90 na Cakto contra R$ 34,90 esperado) e uma taxa de serviço de R$ 0,99 em todos os checkouts. O roadmap ainda deixa aberto alinhar as ofertas EDU e PRO e verificar um pagamento real de cliente (crédito, renovação, estorno). Preços atuais do site em supabase/functions/_shared/plans.ts (PLAN_PRICE_CENTS): avulso 1490, EDU 1990/4990/15790, PRO 3490/8890/27690. Não há conexão com a Cakto: o usuário ajusta as ofertas na conta dele. Nesta semana: 42 visitas, 7 abriram a página de criar apresentação; nenhuma visita registrada na página de sucesso do pagamento."
+    },
+    {
+      "id": "run-security-scan",
+      "lane": "launch",
+      "title": "Verificar se cada pessoa vê só as próprias apresentações",
+      "status": "open",
+      "problem": "Ninguém confirmou ainda que as contas ficam separadas entre si",
+      "cause": "O app guarda contas, apresentações e pagamentos, e nunca passou por uma verificação de segurança completa. Ela confere se alguém consegue ver ou mudar o que é de outra pessoa.",
+      "kind": "change",
+      "source": "security-scan",
+      "cta": "Rodar a verificação",
+      "change": "Rode uma verificação de segurança completa, para saber o que corrigir antes de atrair mais gente.",
+      "message": "Quero rodar uma verificação de segurança completa do app, para confirmar que cada pessoa só vê e muda as próprias apresentações e dados. Ela nunca foi feita. Passo run-security-scan em .lovable/north-star/next-steps.json.",
+      "context": "Fato do projeto: última verificação de segurança profunda: nunca. O app tem login, apresentações por conta, links públicos, portfólio, suporte e pagamentos. Fazer pela verificação de segurança profunda do Lovable e trazer o resultado para o usuário escolher o que corrigir."
+    },
+    {
+      "id": "check-app-for-bugs",
+      "lane": "launch",
+      "title": "Revisar o app em busca de bugs",
+      "status": "open",
+      "problem": "O app mudou desde a última revisão de bugs",
+      "cause": "A última revisão foi em 30 de setembro de 2026, antes dos novos planos e do novo atendimento corporativo. Uma revisão olha o app inteiro e lista o que está quebrado, para você escolher o que corrigir.",
+      "kind": "change",
+      "source": "qa-review",
+      "cta": "Revisar o app",
+      "change": "Faça uma revisão do app inteiro, para ver numa lista o que está quebrado antes que alguém ache.",
+      "message": "Quero uma revisão do app em busca de bugs, porque a última foi em 30 de setembro de 2026 e o app mudou bastante desde então. Só quero a lista do que encontrar. Passo check-app-for-bugs em .lovable/north-star/next-steps.json.",
+      "context": "Estado do projeto: revisão de QA vencida, última em 30/09/2026, 660 arquivos. O app tem backend e login. Fazer com a skill check-for-bugs; não corrigir nada sem o usuário escolher."
+    },
+    {
+      "id": "pitch-review-site",
+      "lane": "reach",
+      "title": "Pedir uma avaliação ao site de resenhas ResenhaSaaS",
+      "status": "open",
+      "why": "32 das 42 visitas da semana chegaram direto, e só 5 vieram do Google.",
+      "problem": "Poucas pessoas que procuram criar slides com IA encontram o SlideAI",
+      "cause": "Quase todas as visitas chegam direto, e o SlideAI ainda não aparece nos sites que comparam ferramentas de apresentação com IA.",
+      "kind": "change",
+      "source": "growth",
+      "target": {
+        "metric": "Apresentações geradas com sucesso por semana",
+        "window_days": 30
+      },
+      "cta": "Enviar o pedido",
+      "change": "Envie à ResenhaSaaS o pedido de avaliação já pronto, para o SlideAI aparecer entre as ferramentas.",
+      "message": "Quero pedir uma avaliação do SlideAI à ResenhaSaaS, usando a mensagem já preparada no plano de marketing. Só 5 das 42 visitas da semana vieram do Google. Revise a mensagem comigo antes de eu enviar. Passo pitch-review-site em .lovable/north-star/next-steps.json.",
+      "context": "Visitas de 22 a 29/12/2026: 42 (sem robôs detectados); ele pede enviar depois de alinhar os preços da Cakto (passo align-checkout-prices). Seguir a skill marketing. O usuário envia pelo contato do site de resenhas."
+    }
+  ]
+}
