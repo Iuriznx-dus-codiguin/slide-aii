@@ -6,18 +6,14 @@ import { motion } from "framer-motion";
 import { sceneIcon } from "@/components/scene/sceneIcons";
 import { useImageInsight, type ImageInsight } from "@/lib/imageAnalysis";
 import { anchorLayoutId } from "@/lib/morphing";
+import { splitBullet } from "../../../supabase/functions/_shared/arrangement.ts";
+import { DECK_LABELS } from "../../../supabase/functions/_shared/deckLabels.ts";
 import { identityOf } from "../../../supabase/functions/_shared/typeIdentity.ts";
 import type { CardItem, GalleryPhoto, Metric } from "../../../supabase/functions/_shared/deckFields.ts";
 import { toneOn, type Tone } from "../../../supabase/functions/_shared/palette.ts";
-import { bodySize, Count, Enter, fs, gap, T, u, useDeck, useEnter, volumeOf, type DeckContent } from "./kit";
+import { bodySize, Count, Enter, fs, gap, T, u, useDeck, useEnter, volumeOf } from "./kit";
 
 // ── Foto ─────────────────────────────────────────────────────────────
-
-/** A foto do slide: pronta, a caminho (o lugar fica reservado) ou nenhuma. */
-export function photoOf(c: DeckContent): { url: string | null } | null {
-  if (c.image_url) return { url: c.image_url };
-  return c.asset?.status === "pending" ? { url: null } : null;
-}
 
 /** Ponto da foto que não pode sair do quadro: onde há mais detalhe. */
 function focusOf(insight: ImageInsight | null): string {
@@ -68,12 +64,6 @@ export function Photo({ url, alt = "", order = 1, radius, hero = true, className
 }
 
 // ── Listas e texto corrido ───────────────────────────────────────────
-
-/** "Termo: explicação" → rótulo e detalhe; frase comum fica inteira. */
-export function splitBullet(text: string): CardItem {
-  const m = text.match(/^([^:.?!]{2,44}):\s+(\S.*)$/s);
-  return m ? { label: m[1], detail: m[2] } : { label: text };
-}
 
 export function Marker({ size, color }: { size: number; color: string }) {
   const { skin } = useDeck();
@@ -203,7 +193,7 @@ export function MetricGrid({ items, feature, order = 2 }: { items: Metric[]; fea
   const rest = Math.max(1, items.length - 1);
   // Todos os números no mesmo corpo, o maior que o valor mais longo permite.
   const longest = Math.max(...items.map((m) => m.value.length));
-  const size = (lead: boolean) => Math.min(lead ? 200 : 132, (lead ? 800 : feature ? 620 : 1560 / items.length - 80) / (Math.max(2, lead ? items[0].value.length : longest) * 0.62));
+  const size = (lead: boolean) => Math.min(lead ? 200 : 132, (lead ? 800 : feature ? 620 : 1560 / items.length - 80) / (Math.max(2, lead ? items[0].value.length : longest) * 0.54));
   return (
     <div
       data-box="" className="grid h-full min-h-0 w-full"
@@ -232,9 +222,6 @@ export function MetricGrid({ items, feature, order = 2 }: { items: Metric[]; fea
 
 // ── Galeria ──────────────────────────────────────────────────────────
 
-/** Fotos que existem ou estão a caminho; a que falhou não deixa buraco. */
-export const galleryOf = (c: DeckContent): GalleryPhoto[] => (c.gallery ?? []).filter((g) => g.image_url || g.asset?.status === "pending");
-
 export function GalleryGrid({ photos, row, order = 1, space = 20 }: { photos: GalleryPhoto[]; row?: boolean; order?: number; space?: number }) {
   const { p, skin } = useDeck();
   const n = photos.length;
@@ -261,18 +248,20 @@ export function GalleryGrid({ photos, row, order = 1, space = 20 }: { photos: Ga
 
 // ── Recado, fonte e referências ──────────────────────────────────────
 
-/** Rótulo do recado lateral deste tipo de apresentação. */
-export function useAsideLabel(): string {
-  return identityOf(useDeck().mark.identity).aside;
+/** Textos fixos no idioma da apresentação, com o rótulo do recado deste tipo. */
+export function useLabels() {
+  const { mark } = useDeck();
+  const lang = mark.lang ?? "pt";
+  return { ...DECK_LABELS[lang], aside: identityOf(mark.identity).aside[lang] };
 }
 
 export function Aside({ order = 6, tone, size = 28, style }: { order?: number; tone?: Tone; size?: number; style?: CSSProperties }) {
   const { c, p, skin } = useDeck();
-  const label = useAsideLabel();
+  const labels = useLabels();
   if (!c.aside) return null;
   return (
     <Enter order={order} role="label" style={{ color: tone?.ink ?? p.ink, ...style }}>
-      <T as="div" face="display" size={size} color={tone?.accent ?? p.accentText} style={{ letterSpacing: skin.title.tracking, lineHeight: 1.25 }}>{label}</T>
+      <T as="div" face="display" size={size} color={tone?.accent ?? p.accentText} style={{ letterSpacing: skin.title.tracking, lineHeight: 1.25 }}>{labels.aside}</T>
       <T size={size} color={tone?.muted ?? p.muted} style={{ marginTop: gap(6), lineHeight: 1.36 }}>{c.aside}</T>
     </Enter>
   );
@@ -280,18 +269,21 @@ export function Aside({ order = 6, tone, size = 28, style }: { order?: number; t
 
 export function Source({ text, order = 7, color, align, style }: { text?: string; order?: number; color?: string; align?: CSSProperties["textAlign"]; style?: CSSProperties }) {
   const { c, p } = useDeck();
+  const labels = useLabels();
   const source = text ?? c.source;
   if (!source) return null;
-  return <T as="div" size={22} floor={20} order={order} role="label" kind="fade" color={color ?? p.muted} style={{ textAlign: align, lineHeight: 1.3, ...style }}>{/^fontes?\b/i.test(source) ? source : `Fonte: ${source}`}</T>;
+  const complete = source === labels.illustrative || /^(?:fontes?|sources?|fuentes?)\b/i.test(source);
+  return <T as="div" size={22} floor={20} order={order} role="label" kind="fade" color={color ?? p.muted} style={{ textAlign: align, lineHeight: 1.3, ...style }}>{complete ? source : `${labels.source}: ${source}`}</T>;
 }
 
 export function References({ order = 5, color, columns = 1 }: { order?: number; color?: string; columns?: 1 | 2 }) {
   const { c, p } = useDeck();
+  const labels = useLabels();
   const list = c.references ?? [];
   if (!list.length) return null;
   return (
     <Enter order={order} role="label" kind="fade" style={{ color: color ?? p.muted }}>
-      <T as="div" size={24} floor={20} weight={700}>Referências</T>
+      <T as="div" size={24} floor={20} weight={700}>{labels.references}</T>
       <ul className="m-0 grid list-none p-0" style={{ marginTop: u(8), columnGap: u(48), rowGap: u(6), gridTemplateColumns: columns === 2 && list.length > 2 ? "1fr 1fr" : "1fr" }}>
         {list.map((r, i) => <T key={i} as="li" size={22} floor={20} style={{ lineHeight: 1.32 }}>{r}</T>)}
       </ul>

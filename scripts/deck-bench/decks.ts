@@ -35,6 +35,7 @@ const slugify = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, ""
 // A cópia antiga usada em compare-legacy.ts não tem a marca de modelo.
 const designUrl = new URL("../../supabase/functions/_shared/designModel.ts", import.meta.url);
 const design = existsSync(designUrl) ? await import(designUrl.href) : null;
+const identity = design ? await import(new URL("../../supabase/functions/_shared/typeIdentity.ts", import.meta.url).href) : null;
 
 export function buildDecks(opts: BuildOptions): BenchDeck[] {
   const out: BenchDeck[] = [];
@@ -43,8 +44,8 @@ export function buildDecks(opts: BuildOptions): BenchDeck[] {
     if (opts.types?.length && !opts.types.includes(slugify(deck.type).split("-")[0])) continue;
     for (const images of opts.images) for (const len of opts.lens) for (const dynamic of opts.modes) for (const theme of opts.themes) {
       const aiSlides = deck.slides(len);
-      const dynamicTheme = theme === "auto" ? { name: "bancada", ...deck.palette } : null;
       const mark = design?.designMark(model, deck.type, deck.title);
+      const dynamicTheme = theme !== "auto" ? null : model === "studio" ? identity.studioPalette(mark.identity, deck.domain, mark.seed) : { name: "bancada", ...deck.palette };
       const options = {
         title: deck.title,
         includeImages: images,
@@ -64,7 +65,7 @@ export function buildDecks(opts: BuildOptions): BenchDeck[] {
       out.push({
         slug: [model, slugify(deck.type).split("-")[0], images ? "com" : "sem", len, dynamic ? "din" : "cla", theme].join("_"),
         type: deck.type, model, images, len, dynamic, theme, dynamicTheme,
-        fontId: autoFontForContext(deck.type, theme, deck.title),
+        fontId: autoFontForContext(deck.type, theme, deck.title, model as never),
         report: report as unknown as Record<string, unknown>,
         slides: slides.map((s) => {
           const content = structuredClone(s.content) as Record<string, unknown>;

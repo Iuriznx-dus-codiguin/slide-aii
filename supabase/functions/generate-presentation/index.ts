@@ -52,7 +52,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { buildCreativeBriefWithMeta, type CreativeBrief } from "../_shared/creativeDirector.ts";
 import { buildStoryOutlineWithMeta, type StoryOutline } from "../_shared/storyEngine.ts";
 import { createLogger } from "../_shared/observability.ts";
-import { slideDisplaysMedia, type SlideAsset } from "../_shared/sceneMedia.ts";
+import { assetsOf, slideDisplaysMedia } from "../_shared/sceneMedia.ts";
 import { composeDeck, type ComposeReport } from "../_shared/deckComposer.ts";
 import { resolveDeckTitle, type DeckTitleResult } from "../_shared/deckTitle.ts";
 import { planDeck, stableHash } from "../_shared/visualPlanner.ts";
@@ -719,7 +719,9 @@ Deno.serve(async (req) => {
           budgetMode,
           textDepth: body.textDepth ?? "balanced",
           palette: { bg: palette.bg, text: palette.text, accent: palette.accent, accent2: palette.accent2 },
-          design: designMark(designModel, body.type, deckTitle.title),
+          // O id da geração varia a composição de quem gera de novo o mesmo tema.
+          design: designMark(designModel, body.type, deckTitle.title, { salt: attemptRef, language: body.language }),
+          userText: `${body.title}\n${body.description ?? ""}`,
         },
       });
       resolveMs = Date.now() - tResolve;
@@ -778,11 +780,10 @@ Deno.serve(async (req) => {
     let imagesDisplayed = 0;
     if (persistOnServer) {
       for (const r of rows) {
-        const a = r.content.asset as SlideAsset | undefined;
-        if (!a) continue;
-        if (a.source === "ai") imagesAi++;
-        else imagesPexels++;
-        if (slideDisplaysMedia(r)) imagesDisplayed++;
+        const assets = assetsOf(r.content);
+        imagesAi += assets.filter((a) => a.source === "ai").length;
+        imagesPexels += assets.filter((a) => a.source !== "ai").length;
+        if (assets.length && slideDisplaysMedia(r)) imagesDisplayed += assets.length;
       }
     } else {
       imagesPexels = legacySlides.filter((s: any) => s.image_strategy === "pexels").length;

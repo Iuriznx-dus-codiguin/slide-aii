@@ -7,13 +7,10 @@
 //   • Frame     — o esqueleto do slide: onde ficam título, miolo, foto e rodapé;
 //   • scenes    — cenas de slide inteiro que o modelo desenha do seu jeito.
 import { createContext, useContext, type ReactNode } from "react";
+import type { Place, SceneName } from "../../../supabase/functions/_shared/arrangement.ts";
 import type { DesignMark } from "../../../supabase/functions/_shared/designModel.ts";
 import type { DeckPalette } from "../../../supabase/functions/_shared/palette.ts";
 import type { Skin } from "./kit";
-
-export type SceneName = "cover" | "section" | "statement" | "quote" | "stat" | "closing" | "full-image" | "gallery";
-/** Onde fica o miolo em relação ao título. */
-export type Place = "under" | "beside" | "center" | "photo-left" | "photo-right";
 
 export interface FrameProps {
   place: Place;

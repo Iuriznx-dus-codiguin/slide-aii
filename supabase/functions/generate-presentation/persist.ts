@@ -13,7 +13,7 @@
 // progressiva e retomável. O brief certo é gravado por construção.
 
 import { generateSlug } from "../_shared/slug.ts";
-import type { SlideAsset } from "../_shared/sceneMedia.ts";
+import { assetsOf } from "../_shared/sceneMedia.ts";
 
 export interface PersistSlide {
   slide_type: string;
@@ -53,9 +53,8 @@ const isMissingColumn = (err: { code?: string; message?: string } | null, column
 export function countAssets(slides: PersistSlide[]): { ai: number; photo: number } {
   let ai = 0;
   let photo = 0;
-  for (const s of slides) {
-    const a = s.content.asset as SlideAsset | undefined;
-    if (!a || a.status !== "pending") continue;
+  for (const a of slides.flatMap((s) => assetsOf(s.content))) {
+    if (a.status !== "pending") continue;
     if (a.source === "ai") ai++;
     else {
       photo++;

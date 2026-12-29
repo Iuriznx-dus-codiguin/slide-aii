@@ -34,6 +34,22 @@ describe("slide com marca de modelo", () => {
     }
   });
 
+  it.each(LAYOUTS.filter((l) => l !== "title-only"))("%s mostra recado, fonte e referências", (layout) => {
+    for (const layout_variant of ["a", "b"]) for (const extra of [
+      { stat_value: "92%" }, { quote_text: "Quem planta junto conversa." }, { bullets: ["Um", "Dois"] }, { image_url: "/foto.jpg" }, {},
+    ]) {
+      const text = draw(layout, { design: mark, layout_variant, aside: "Vale a pena lembrar.", source: "Caderno da horta", references: ["Guia de hortas, 2024"], ...extra }).textContent;
+      for (const shown of ["Vale a pena lembrar.", "Fonte: Caderno da horta", "Referências", "Guia de hortas, 2024"]) expect(text, `${layout_variant} ${Object.keys(extra)}`).toContain(shown);
+    }
+  });
+
+  it("textos fixos seguem o idioma da apresentação", () => {
+    const en = designMark("original", "Escolar", "Garden", { language: "en" });
+    const text = draw("title-content", { design: en, body_text: "Text", source: "Garden log", aside: "Rain matters.", references: ["Guide, 2024"] }).textContent;
+    for (const shown of ["Source: Garden log", "Don't mix up", "References"]) expect(text).toContain(shown);
+    expect(draw("title-content", { design: mark, body_text: "Texto", source: "Dados ilustrativos" }).textContent).not.toContain("Fonte: Dados");
+  });
+
   it.each(LAYOUTS.filter((l) => l !== "title-only"))("%s não esconde número nem citação", (layout) => {
     const el = draw(layout, { design: mark, stat_value: "92%", stat_label: "de aprovação", quote_text: "Quem planta junto conversa.", quote_author: "Moradora", body_text: "Texto corrido" });
     const shown = [el.textContent!.includes("92%"), el.textContent!.includes("Quem planta junto conversa.")];

@@ -50,6 +50,16 @@ export const SCENE_ONLY_LAYOUTS = ["visual-hero", "diagram-full"] as const;
 
 export const SLIDE_LAYOUTS = [...LEGACY_SLIDE_LAYOUTS, ...SCENE_ONLY_LAYOUTS] as const;
 
+/** Modelos que só os slides com marca de modelo de design desenham (src/components/deck). */
+export const DECK_ONLY_LAYOUTS = ["section", "statement", "cards", "metrics", "gallery", "closing"] as const;
+
+/** Repertório dos slides com marca, fora a capa. */
+export const DECK_LAYOUTS = [
+  "title-content", "two-columns", "centered", "cards", "statement", "section", "image-right", "image-left", "full-image", "gallery",
+  "stat-highlight", "metrics", "quote", "data-chart", "visual-hero", "diagram-full", "closing",
+] as const;
+export type DeckLayout = (typeof DECK_LAYOUTS)[number];
+
 export type SlideLayout = (typeof SLIDE_LAYOUTS)[number];
 
 /** Modelos em que a imagem divide a tela com o texto — os "imagem + texto". */

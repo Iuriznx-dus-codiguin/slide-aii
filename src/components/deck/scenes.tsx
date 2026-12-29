@@ -5,10 +5,11 @@ import type { CSSProperties, ReactNode } from "react";
 import { motion } from "framer-motion";
 import { useImageInsight } from "@/lib/imageAnalysis";
 import { rgba } from "@/lib/scene/color";
+import { photoOf, photosOf, type SceneName } from "../../../supabase/functions/_shared/arrangement.ts";
 import { toneOn, type Tone } from "../../../supabase/functions/_shared/palette.ts";
-import { Aside, Body, Bullets, galleryOf, GalleryGrid, Photo, photoOf, References, Source, useAccentTone } from "./blocks";
+import { Aside, Body, Bullets, GalleryGrid, Photo, References, Source, useAccentTone } from "./blocks";
 import { BigNumber, Enter, gap, T, Title, u, useDeck, useEnter } from "./kit";
-import { useLook, type SceneName } from "./look";
+import { useLook } from "./look";
 
 /** Linha de apoio do título. */
 export function Lead({ size = 36, order = 1, color, style }: { size?: number; order?: number; color?: string; style?: CSSProperties }) {
@@ -17,15 +18,20 @@ export function Lead({ size = 36, order = 1, color, style }: { size?: number; or
   return <T size={size} order={order} role="subtitle" color={color ?? p.muted} style={{ lineHeight: 1.34, textWrap: "pretty", ...style }}>{c.subtitle}</T>;
 }
 
-/** Recado e fonte, no rodapé do conteúdo. */
-export function Foot({ order = 7 }: { order?: number }) {
+/** Recado, fonte e referências, no fim do conteúdo: nenhuma cena esconde o que o slide tem. */
+export function Foot({ order = 7, tone, center, columns = 2, style }: { order?: number; tone?: Tone; center?: boolean; columns?: 1 | 2; style?: CSSProperties }) {
   const { c } = useDeck();
-  if (c.references?.length) return <References order={order} columns={2} />;
-  if (!c.aside && !c.source) return null;
+  if (!c.aside && !c.source && !c.references?.length) return null;
+  const align = center ? "center" as const : undefined;
   return (
-    <div className="flex flex-wrap items-end justify-between" style={{ columnGap: u(64), rowGap: gap(14) }}>
-      {c.aside && <div className="min-w-0" style={{ flex: `1 1 ${u(560)}` }}><Aside order={order} /></div>}
-      {c.source && <div className="min-w-0" style={{ flex: c.aside ? `0 1 ${u(420)}` : undefined }}><Source order={order + 1} /></div>}
+    <div className="flex min-w-0 flex-col" style={{ gap: gap(18), alignSelf: "stretch", ...style }}>
+      {(c.aside || c.source) && (
+        <div className="flex flex-wrap items-end justify-between" style={{ columnGap: u(64), rowGap: gap(14) }}>
+          {c.aside && <div className="min-w-0" style={{ flex: `1 1 ${u(560)}`, textAlign: align }}><Aside order={order} tone={tone} /></div>}
+          {c.source && <div className="min-w-0" style={{ flex: c.aside ? `0 1 ${u(420)}` : center ? "1 1 100%" : undefined }}><Source order={order + 1} color={tone?.muted} align={align} /></div>}
+        </div>
+      )}
+      <References order={order + 1} columns={columns} color={tone?.muted} />
     </div>
   );
 }
@@ -74,20 +80,20 @@ function Cover() {
       return (
         <div className="grid h-full" style={wide(photo ? "66fr 34fr" : "1fr")}>
           <Column style={{ gap: gap(40) }}><CoverWords size={photo ? 132 : 176} lines={photo ? 5 : 4} /></Column>
-          {photo && <Photo url={photo.url} radius={0} className="h-full" />}
+          {photo && <Photo url={photo.image_url} radius={0} className="h-full" />}
         </div>
       );
     case "minimal-centered":
       return (
         <div className="grid h-full" style={{ gridTemplateRows: photo ? "46fr 54fr" : "1fr" }}>
-          {photo && <Photo url={photo.url} radius={0} className="h-full" />}
+          {photo && <Photo url={photo.image_url} radius={0} className="h-full" />}
           <Column style={{ padding: `${u(56)} ${u(220)}` }}><CoverWords size={photo ? 88 : 116} lines={3} center /></Column>
         </div>
       );
     case "asymmetric-grid":
       return (
         <div className="grid h-full" style={{ gridTemplateColumns: "33fr 67fr", gridTemplateRows: "68fr 32fr", gap: u(20), padding: u(40) }}>
-          {photo ? <Photo url={photo.url} className="h-full" /> : <ShapePanel />}
+          {photo ? <Photo url={photo.image_url} className="h-full" /> : <ShapePanel />}
           <Column style={{ gridColumn: 2, gridRow: "1 / span 2", padding: `${u(40)} ${u(72)}` }}><CoverWords size={118} lines={5} /></Column>
           <Enter aria-hidden order={2} role="decoration" kind="growX" style={{ background: p.accent2, transformOrigin: "left" }} />
         </div>
@@ -96,18 +102,18 @@ function Cover() {
       return (
         <div className="grid h-full items-center" style={wide(photo ? "60fr 40fr" : "1fr")}>
           <Column style={{ gap: gap(40) }}><CoverWords size={photo ? 112 : 148} lines={4} /></Column>
-          {photo && <div style={{ paddingRight: u(96) }}><Photo url={photo.url} radius={400} style={{ aspectRatio: "1 / 1", width: "100%" }} /></div>}
+          {photo && <div style={{ paddingRight: u(96) }}><Photo url={photo.image_url} radius={400} style={{ aspectRatio: "1 / 1", width: "100%" }} /></div>}
         </div>
       );
     case "full-bleed-image":
-      if (photo) return <PhotoWithBand url={photo.url}><CoverWords size={108} lines={3} tone={toneOn(p.bg, { ...p, muted: p.ink })} /></PhotoWithBand>;
+      if (photo) return <PhotoWithBand url={photo.image_url}><CoverWords size={108} lines={3} tone={toneOn(p.bg, { ...p, muted: p.ink })} /></PhotoWithBand>;
   }
   // "split-hero", e a tela cheia quando a foto não veio.
   return (
     <div className="grid h-full" style={wide("54fr 46fr")}>
       <Column style={{ gap: gap(36) }}><CoverWords size={104} lines={5} /></Column>
       {photo
-        ? <Photo url={photo.url} radius={0} className="h-full" />
+        ? <Photo url={photo.image_url} radius={0} className="h-full" />
         : <ShapePanel />}
     </div>
   );
@@ -153,9 +159,10 @@ function Section() {
             <Title size={132} lines={4} color={accent.ink} order={1} />
             <Lead size={40} color={accent.ink} order={2} style={{ maxWidth: u(1100) }} />
             <Body size={34} color={accent.ink} order={3} style={{ maxWidth: u(1100) }} />
+            <Foot order={4} tone={accent} />
           </div>
         </Column>
-        {photo && <Photo url={photo.url} radius={0} className="h-full" />}
+        {photo && <Photo url={photo.image_url} radius={0} className="h-full" />}
       </div>
     );
   }
@@ -168,10 +175,11 @@ function Section() {
             <Title size={104} lines={5} color={p.ink} order={1} />
             <Lead size={38} order={2} />
             <Body size={34} order={3} />
+            <Foot order={4} />
           </div>
         </div>
       </Column>
-      {photo && <Photo url={photo.url} radius={0} className="h-full" />}
+      {photo && <Photo url={photo.image_url} radius={0} className="h-full" />}
     </div>
   );
 }
@@ -191,8 +199,9 @@ function Statement() {
         </div>
         <Lead size={40} order={2} style={left ? { maxWidth: u(1200), marginLeft: u(66) } : undefined} />
         <Body size={36} order={3} style={left ? { maxWidth: u(1200), marginLeft: u(66) } : undefined} />
+        <Foot order={4} center={!left} style={left ? { marginLeft: u(66) } : undefined} />
       </Column>
-      {photo && <Photo url={photo.url} radius={0} className="h-full" />}
+      {photo && <Photo url={photo.image_url} radius={0} className="h-full" />}
     </div>
   );
 }
@@ -222,14 +231,14 @@ function Quote() {
   if (c.layout_variant === "b" || photo) {
     return (
       <div className="grid h-full" style={{ gridTemplateColumns: "34fr 66fr" }}>
-        {photo ? <Photo url={photo.url} radius={0} className="h-full" /> : <Enter order={0} role="card" kind="slide" className="flex items-center justify-center" style={{ background: accent.bg }}><QuoteMark size={260} color={accent.ink} /></Enter>}
+        {photo ? <Photo url={photo.image_url} radius={0} className="h-full" /> : <Enter order={0} role="card" kind="slide" className="flex items-center justify-center" style={{ background: accent.bg }}><QuoteMark size={260} color={accent.ink} /></Enter>}
         <Column style={{ gap: gap(44) }}>
           {photo && <QuoteMark size={96} color={p.accent} />}
           {kicker}
           {text(74, "left")}
           {c.quote_author && <T as="div" size={34} color={p.muted} order={2} role="author" weight={600}>{c.quote_author}</T>}
           <Body size={32} order={3} color={p.muted} />
-          <Source order={4} />
+          <Foot order={4} />
         </Column>
       </div>
     );
@@ -247,7 +256,7 @@ function Quote() {
         </Enter>
       )}
       <Body size={32} order={3} color={p.muted} style={{ textAlign: "center", maxWidth: u(1200) }} />
-      <Source order={4} align="center" />
+      <Foot order={4} center />
     </Column>
   );
 }
@@ -262,8 +271,8 @@ function Stat() {
       <T size={46} order={2} role="label" weight={600} style={{ lineHeight: 1.26, textAlign: align, textWrap: "balance" }}>{label}</T>
       {c.subtitle && <Lead size={34} order={3} style={{ textAlign: align }} />}
       <Body size={34} order={4} color={p.muted} style={{ textAlign: align }} />
-      {!!c.bullets?.length && <Bullets items={c.bullets} order={4} size={34} />}
-      <Source order={6} align={align} />
+      {!!c.bullets?.length && <div style={{ textAlign: "left" }}><Bullets items={c.bullets} order={4} size={34} /></div>}
+      <Foot order={6} center={align === "center"} columns={1} />
     </>
   );
   if (c.layout_variant === "b" || photo) {
@@ -275,9 +284,8 @@ function Stat() {
             <BigNumber value={c.stat_value!} size={photo ? 230 : 280} />
             <div className="flex min-w-0 flex-col" style={{ gap: gap(20), borderLeft: photo ? undefined : `${u(4)} solid ${p.line}`, paddingLeft: photo ? 0 : u(56) }}>{extra("left")}</div>
           </div>
-          <Aside />
         </Column>
-        {photo && <Photo url={photo.url} radius={0} className="h-full" />}
+        {photo && <Photo url={photo.image_url} radius={0} className="h-full" />}
       </div>
     );
   }
@@ -286,7 +294,6 @@ function Stat() {
       {title && <Title size={56} lines={2} order={0} />}
       <BigNumber value={c.stat_value!} size={340} style={{ width: "100%" }} />
       {extra("center")}
-      <Aside />
     </Column>
   );
 }
@@ -298,13 +305,12 @@ function Closing() {
   const photo = photoOf(c);
   const accent = useAccentTone();
   const { Eyebrow } = useLook();
-  const refs = (c.references?.length ?? 0) > 0;
   const points = c.bullets ?? [];
   if (c.layout_variant === "b" || photo) {
     return (
       <div className="grid h-full" style={{ gridTemplateColumns: "44fr 56fr" }}>
         {photo
-          ? <Photo url={photo.url} radius={0} className="h-full" />
+          ? <Photo url={photo.image_url} radius={0} className="h-full" />
           : (
             <Enter data-box="" order={0} role="card" kind="slide" className="flex min-h-0 flex-col justify-center" style={{ background: accent.bg, padding: `${u(84)} ${u(80)}`, gap: gap(28) }}>
               <Title size={96} lines={5} color={accent.ink} order={1} />
@@ -315,8 +321,7 @@ function Closing() {
           {photo && <><Eyebrow /><Title size={84} lines={4} order={1} /><Lead order={2} /></>}
           <Body order={3} />
           {points.length > 0 && <Bullets items={points} order={3} />}
-          <Aside order={5} />
-          {refs ? <References order={6} /> : <Source order={6} />}
+          <Foot order={5} columns={1} />
         </Column>
       </div>
     );
@@ -328,8 +333,7 @@ function Closing() {
       <Lead size={40} />
       <Body order={2} />
       {points.length > 0 && <div style={{ textAlign: "left" }}><Bullets items={points} order={3} /></div>}
-      <Aside order={5} />
-      {refs ? <div style={{ width: "100%", textAlign: "left", marginTop: gap(16) }}><References order={6} columns={2} /></div> : <Source order={6} align="center" />}
+      <Foot order={5} center={!c.references?.length} style={c.references?.length ? { textAlign: "left", marginTop: gap(16) } : undefined} />
     </Column>
   );
 }
@@ -343,7 +347,7 @@ const ANCHORS: Record<string, CSSProperties> = {
 function FullImage() {
   const { c, p, skin } = useDeck();
   const photo = photoOf(c)!;
-  const insight = useImageInsight(photo.url);
+  const insight = useImageInsight(photo.image_url);
   const { Eyebrow } = useLook();
   const words = (
     <>
@@ -352,13 +356,13 @@ function FullImage() {
       <Lead size={34} color={p.ink} />
       <Body size={32} order={2} />
       {!!c.bullets?.length && <Bullets items={c.bullets} size={32} order={3} />}
-      <Source order={4} />
+      <Foot order={4} columns={1} />
     </>
   );
-  if (c.layout_variant === "b") return <PhotoWithBand url={photo.url}>{words}</PhotoWithBand>;
+  if (c.layout_variant === "b") return <PhotoWithBand url={photo.image_url}>{words}</PhotoWithBand>;
   return (
     <div className="relative h-full">
-      <Photo url={photo.url} radius={0} style={{ position: "absolute", inset: 0 }} />
+      <Photo url={photo.image_url} radius={0} style={{ position: "absolute", inset: 0 }} />
       <Enter data-box="" order={1} role="card" className="absolute flex flex-col justify-center" style={{ ...ANCHORS[insight?.safeAnchor ?? "bottom-left"], margin: u(72), maxHeight: `calc(100% - ${u(144)})`, width: "44%", background: p.bg, borderRadius: u(skin.radius), padding: `${u(52)} ${u(60)}`, gap: gap(22) }}>{words}</Enter>
     </div>
   );
@@ -372,7 +376,7 @@ function Gallery() {
     <Frame
       place={row ? "under" : "beside"} fill
       head={<div className="flex flex-col" style={{ gap: gap(22) }}><Eyebrow /><Title size={row ? 64 : 78} lines={row ? 2 : 5} /><Lead /><Body size={32} order={2} />{!!c.bullets?.length && <Bullets items={c.bullets} size={32} order={2} />}</div>}
-      main={<GalleryGrid photos={galleryOf(c)} row={row} order={2} />}
+      main={<GalleryGrid photos={photosOf(c)} row={row} order={2} />}
       foot={<Foot />}
     />
   );

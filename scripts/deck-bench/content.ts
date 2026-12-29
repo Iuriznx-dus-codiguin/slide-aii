@@ -16,11 +16,11 @@ const it = (l: Len, label: string, a: string, b: string, value?: number) => ({
   ...(value !== undefined ? { value } : {}),
 });
 
-export const TYPE_DECKS: TypeDeck[] = [
+const BASE_DECKS: TypeDeck[] = [
   {
     type: "Escolar",
     title: "Fotossíntese",
-    domain: "nature",
+    domain: "science",
     palette: { bg: "#0C1F14", text: "#F1FAF3", accent: "#4CAF50", accent2: "#F4C542" },
     slides: (l) => [
       {
@@ -669,7 +669,7 @@ export const TYPE_DECKS: TypeDeck[] = [
   {
     type: "Criativo",
     title: "Cidades Que Desenhei",
-    domain: "art",
+    domain: "general",
     palette: { bg: "#F4EDE4", text: "#211A1D", accent: "#C8401F", accent2: "#2E6F95" },
     slides: (l) => [
       {
@@ -882,3 +882,125 @@ export const TYPE_DECKS: TypeDeck[] = [
     ],
   },
 ];
+
+/** Slides com os campos novos (cartões, indicadores, galeria, recado, partes), por tipo: [posição, slide]. */
+const MORE: Record<string, (l: Len) => [number, S][]> = {
+  Escolar: (l) => [
+    [4, {
+      slide_type: "content",
+      headline: F(l, "Camadas da folha", "A folha é feita de camadas, uma sobre a outra"),
+      visual: {
+        command: "LAYERED_VIEW",
+        items: [
+          it(l, "Cutícula", "Capa de cera", "Película de cera que protege a folha e evita que a água evapore"),
+          it(l, "Epiderme", "Pele da folha", "Camada fina e transparente que deixa a luz passar"),
+          it(l, "Mesofilo", "Onde há cloroplastos", "Miolo verde, cheio de cloroplastos, onde a fotossíntese acontece"),
+          it(l, "Estômatos", "Poros de entrada do ar", "Poros na parte de baixo, por onde os gases entram e saem"),
+        ],
+      },
+      aside: F(l, "Folha não é uma coisa só.", "A cor verde vem do mesofilo, e não da pele da folha, que é transparente."),
+    }],
+    [8, {
+      slide_type: "content",
+      headline: F(l, "Palavras novas", "Três palavras novas para guardar"),
+      cards: [
+        { label: "Clorofila", detail: F(l, "O verde que captura luz", "Pigmento verde que captura a luz, como um painel solar em miniatura"), icon: "Leaf" },
+        { label: "Estômato", detail: F(l, "A porta de entrada do ar", "Poro que abre e fecha, como uma janelinha na parte de baixo da folha"), icon: "Wind" },
+        { label: "Glicose", detail: F(l, "O açúcar da planta", "Açúcar que a planta fabrica e usa como combustível, como o pão no café da manhã"), icon: "Sprout" },
+      ],
+    }],
+  ],
+  Acadêmico: (l) => [
+    [2, { slide_type: "content", headline: F(l, "O que faz um estudante ler além do que a prova exige?", "O que faz um estudante de graduação ler além do que a disciplina exige?") }],
+    [6, {
+      slide_type: "content",
+      headline: F(l, "Impresso e digital", "O livro impresso e o digital comparados pelos participantes"),
+      visual: {
+        command: "FEATURE_COMPARISON",
+        items: [
+          ["Concentração", "Maior, sem avisos", "Cai com notificações"], ["Custo", "Mais caro", "Muitas opções gratuitas"], ["Acesso", "Depende da biblioteca", "Imediato, no celular"],
+        ].flatMap(([label, a, b]) => [{ label, group: "Impresso", detail: F(l, a, `${a}, segundo as entrevistas`) }, { label, group: "Digital", detail: F(l, b, `${b}, segundo as entrevistas`) }]),
+      },
+      aside: F(l, "Amostra pequena.", "A comparação vem das entrevistas, com grupo reduzido, e não permite generalizar para todos os cursos."),
+    }],
+  ],
+  Científico: (l) => [
+    [3, {
+      slide_type: "content",
+      headline: F(l, "Amostra", "O experimento em números"),
+      metrics: [{ value: "24", label: F(l, "vasos", "vasos idênticos, com a mesma terra") }, { value: "3", label: F(l, "regimes de luz", "regimes de luz, com oito vasos em cada um") }, { value: "21 dias", label: F(l, "de observação", "de observação, com medida a cada dois dias") }],
+      source: X,
+    }],
+    [7, {
+      slide_type: "content",
+      headline: F(l, "Massa seca", "Quanto cada grupo acumulou de massa seca"),
+      visual: { command: "SCALE_COMPARISON", items: [["Luz plena", 4.2], ["Meia sombra", 2.6], ["Escuro", 0.9]].map(([label, value], i) => ({ label, value, unit: "g", detail: F(l, "por planta", ["média de oito plantas expostas ao sol da manhã", "média de oito plantas sob tela de sombreamento", "média de oito plantas dentro do armário"][i]) })) },
+      source: X,
+      aside: F(l, "Pesagem após secagem.", "As plantas foram pesadas depois de 48 horas de secagem, para descontar a água."),
+    }],
+  ],
+  Corporativo: (l) => [
+    [3, {
+      slide_type: "content",
+      headline: F(l, "O trimestre em números", "Quatro indicadores resumem o trimestre da empresa"),
+      metrics: [
+        { value: "R$ 4,8 mi", label: F(l, "receita", "receita líquida do trimestre") }, { value: "+12%", label: F(l, "sobre o 2º tri", "de crescimento sobre o trimestre anterior") },
+        { value: "91%", label: F(l, "retenção", "dos contratos renovados no período") }, { value: "38", label: F(l, "clientes novos", "clientes novos, em sete estados") },
+      ],
+      source: X,
+    }],
+    [8, {
+      slide_type: "content",
+      headline: F(l, "Quem faz o quê", "Quem conduz cada etapa da virada do trimestre"),
+      visual: {
+        command: "WORKFLOW",
+        items: [["Fechar metas", "Diretoria"], ["Priorizar projetos", "Produto"], ["Alocar equipe", "Pessoas"], ["Entregar piloto", "Produto"], ["Medir resultado", "Diretoria"]]
+          .map(([label, group], i) => ({ label, group, detail: F(l, ["até dia 10", "até dia 15", "até dia 20", "no 2º mês", "no fim do tri"][i], ["Metas por área fechadas até o dia 10", "Lista única de projetos, por impacto e esforço", "Pessoas e orçamento definidos por projeto", "Primeira versão em uso com três clientes", "Comparação com a meta e decisão de escala"][i]) })),
+      },
+    }],
+  ],
+  Marketing: (l) => [
+    [2, { slide_type: "content", headline: F(l, "Leve como o verão pede", "Roupa leve para quem vive o verão na rua"), subtitle: F(l, "", "Uma promessa só, em todos os canais") }],
+    [5, {
+      slide_type: "image_text",
+      headline: F(l, "Três looks", "Três looks que contam a coleção"),
+      gallery: [{ image_query: "beach", caption: F(l, "Praia", "Praia: linho e cores claras") }, { image_query: "city", caption: F(l, "Cidade", "Cidade: camisa solta e tênis") }, { image_query: "night", caption: F(l, "Noite", "Noite: vestido leve e sandália") }],
+    }],
+  ],
+  Criativo: (l) => [
+    [5, {
+      slide_type: "image_text",
+      headline: F(l, "Três cidades", "Três cidades que voltaram comigo no caderno"),
+      gallery: [{ image_query: "old town", caption: "Ouro Preto" }, { image_query: "skyline", caption: "São Paulo" }, { image_query: "harbor", caption: "Paraty" }],
+    }],
+    [8, { slide_type: "section_divider", headline: F(l, "Parte 2: mão", "Parte 2: da rua para a mesa de desenho"), body_text: F(l, "Do esboço à cor.", "Como o esboço de cinco minutos vira uma imagem terminada em casa.") }],
+  ],
+  "Pitch de negócios": (l) => [
+    [1, { slide_type: "content", headline: F(l, "Entrega de bicicleta, no mesmo dia, sem emissão", "Entregamos compras do bairro de bicicleta, no mesmo dia e sem emissão") }],
+    [6, {
+      slide_type: "content",
+      headline: F(l, "O piloto", "O que o piloto mostrou em três meses"),
+      metrics: [{ value: "1.240", label: F(l, "entregas", "entregas feitas no piloto") }, { value: "38 min", label: F(l, "tempo médio", "da loja até a porta do cliente") }, { value: "4,8", label: F(l, "nota média", "nota média dada pelos clientes") }],
+      source: X,
+    }],
+    [8, {
+      slide_type: "content",
+      headline: F(l, "Por que nós", "O que muda diante de quem entrega de moto"),
+      visual: {
+        command: "FEATURE_COMPARISON",
+        items: [["Custo por entrega", "Menor", "Combustível e manutenção"], ["Emissão", "Zero", "Alta no trânsito"], ["Raio", "Até 5 km", "Cidade toda"]]
+          .flatMap(([label, a, b]) => [{ label, group: "Moto", detail: b }, { label, group: "Rota Verde", detail: a }]),
+      },
+    }],
+  ],
+};
+
+export const TYPE_DECKS: TypeDeck[] = BASE_DECKS.map((d) => ({
+  ...d,
+  slides: (l) => {
+    const out = d.slides(l);
+    // De trás para a frente: a posição se refere ao deck original.
+    for (const [at, slide] of [...(MORE[d.type]?.(l) ?? [])].reverse()) out.splice(at, 0, slide);
+    return out;
+  },
+}));

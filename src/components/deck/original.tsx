@@ -5,10 +5,10 @@ import type { CSSProperties, ReactNode } from "react";
 import { motion } from "framer-motion";
 import { useAmbientVideo, videoQueryForSlide } from "@/components/AmbientBackdrop";
 import { rgba } from "@/lib/scene/color";
+import { arrangementOf } from "../../../supabase/functions/_shared/arrangement.ts";
 import { mixColors, toneOn, type DeckPalette } from "../../../supabase/functions/_shared/palette.ts";
 import { fontMetrics } from "./fonts";
 import { Enter, gap, u, useDeck, useEnter } from "./kit";
-import { cardsFrom, sceneOf } from "./layouts";
 import type { FrameProps, Look } from "./look";
 
 const PAD = `${u(84)} ${u(104)}`;
@@ -110,10 +110,9 @@ function AmbientVideo() {
 /** Cenas de texto ganham brilho e decoração; dado, diagrama e foto pedem fundo limpo. */
 function Backdrop() {
   const deck = useDeck();
-  const { p, theme, c, index, layout } = deck;
-  const scene = sceneOf(deck);
-  const cards = c.cards?.length || (layout !== "title-content" && !c.body_text && cardsFrom(c.bullets ?? []));
-  const clean = !scene && (c.visual || c.chart || c.image_url || c.metrics?.length || cards);
+  const { p, theme, c, index } = deck;
+  const { scene, block, place } = arrangementOf(deck);
+  const clean = !scene && (block !== "text" || place.startsWith("photo"));
   const flip = index % 2 === 1;
   const orb = (x: string, y: string, color: string, r: string) => `radial-gradient(circle at ${x} ${y}, ${color}, ${rgba(color, 0)} ${r})`;
   const glows = scene === "gallery" || scene === "full-image" || clean ? [] : [

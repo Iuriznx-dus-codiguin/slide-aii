@@ -7,6 +7,7 @@
 import type { CSSProperties, ReactNode } from "react";
 import { motion } from "framer-motion";
 import { sceneIcon } from "@/components/scene/sceneIcons";
+import type { DeckDiagram } from "../../../supabase/functions/_shared/arrangement.ts";
 import { formatChartValue } from "../../../supabase/functions/_shared/chartSpec.ts";
 import { mixColors, toneOn, type DeckPalette, type Tone } from "../../../supabase/functions/_shared/palette.ts";
 import { analyzeItems, type SceneVisual, type VisualItem } from "../../../supabase/functions/_shared/visualBlock.ts";
@@ -740,23 +741,15 @@ function LayerStack({ items, order, tall }: DrawProps) {
 
 // ── Escolha do desenho ───────────────────────────────────────────────
 
-const DRAWINGS: Record<string, (props: DrawProps) => JSX.Element> = {
+const DRAWINGS: Record<DeckDiagram, (props: DrawProps) => JSX.Element> = {
   TIMELINE: Timeline, PROCESS_FLOW: ProcessFlow, STEP_BY_STEP: StepByStep, SEQUENCE: Sequence, PIPELINE: Pipeline, WORKFLOW: Workflow,
   CYCLE: Cycle, LOOP: Loop, EVOLUTION: Evolution, PROGRESSION: Progression,
   SIDE_BY_SIDE: Sides, BEFORE_AFTER: BeforeAfter, FEATURE_COMPARISON: Features, SCALE_COMPARISON: Scale,
   FUNNEL: Funnel, PYRAMID: Pyramid, CONCEPTUAL_MODEL: ConceptMap, LAYERED_VIEW: LayerStack,
 };
 
-/** Desenhos que só funcionam na largura toda. */
-const WIDE_ONLY = new Set(["WORKFLOW", "LOOP", "EVOLUTION", "PROGRESSION", "FEATURE_COMPARISON", "SCALE_COMPARISON"]);
-
-/** O diagrama fica ao lado do título (arranjo "b") ou embaixo dele; com muitos itens, só embaixo. */
-export const drawsBeside = (visual: SceneVisual, variant: "a" | "b") => variant === "b" && visual.items.length <= 5 && !WIDE_ONLY.has(visual.command);
-
-export const canDraw = (visual?: SceneVisual | null): visual is SceneVisual => !!visual && visual.command in DRAWINGS && visual.items.length >= 2;
-
 export function Diagram({ visual, order = 2, tall = false }: { visual: SceneVisual; order?: number; tall?: boolean }) {
-  const Draw = DRAWINGS[visual.command];
+  const Draw = DRAWINGS[visual.command as DeckDiagram];
   const { nodes, rows, groups } = analyzeItems(visual.items);
   return <Draw items={nodes} rows={rows} groups={groups} subject={visual.subject} order={order} tall={tall} />;
 }

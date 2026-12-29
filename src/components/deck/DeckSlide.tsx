@@ -4,11 +4,12 @@
 import { useMemo } from "react";
 import type { SlideData } from "@/components/SlideRenderer";
 import type { ThemeColors } from "@/lib/slugify";
+import { sceneOf } from "../../../supabase/functions/_shared/arrangement.ts";
 import type { DesignMark } from "../../../supabase/functions/_shared/designModel.ts";
 import { resolvePalette, type DeckPalette } from "../../../supabase/functions/_shared/palette.ts";
 import { textScale } from "./fonts";
 import { DeckProvider, FitRoot, type Deck } from "./kit";
-import { Framed, sceneOf } from "./layouts";
+import { Framed } from "./layouts";
 import { LookProvider, type FontPair } from "./look";
 import { originalLook } from "./original";
 import { BASE_SCENES } from "./scenes";

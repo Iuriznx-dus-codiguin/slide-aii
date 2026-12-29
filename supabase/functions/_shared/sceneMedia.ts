@@ -11,6 +11,8 @@
 // reserva o slot de mídia). Por construção, imagens solicitadas = imagens
 // exibidas — e um teste garante que continue assim.
 
+import { photosOf } from "./arrangement.ts";
+import { readDesign } from "./designModel.ts";
 import { getCommand, type RenderMode } from "./visualCommands.ts";
 import type { ImageRecipe } from "./imageDirector.ts";
 import type { MotionSpec } from "./motionPresets.ts";
@@ -104,6 +106,7 @@ export function visualRenderMode(visual: SceneVisual | undefined | null): Render
 /**
  * Este slide EXIBE mídia raster (foto ou imagem gerada)?
  *
+ * - Com marca de modelo: toda foto que o slide tem (_shared/arrangement.ts).
  * - Capa: só as variantes que desenham imagem (sem variante, o renderer usa
  *   full-bleed quando há imagem — então também conta).
  * - Motor v2: bloco visual generated/hybrid, ou fundo "photo-duotone".
@@ -111,6 +114,8 @@ export function visualRenderMode(visual: SceneVisual | undefined | null): Render
  */
 export function slideDisplaysMedia(p: MediaProbe): boolean {
   const c = p.content ?? {};
+  // Slide com marca de modelo mostra a foto em qualquer modelo de página.
+  if (readDesign(c)) return photosOf(c).length > 0;
   if (isCoverSlide(p)) {
     const v = c.cover_variant;
     return !v || (IMAGE_COVER_VARIANTS as readonly string[]).includes(v);
@@ -121,6 +126,12 @@ export function slideDisplaysMedia(p: MediaProbe): boolean {
     return c.background?.kind === "photo-duotone";
   }
   return p.layout_template === "image-left" || p.layout_template === "image-right" || p.layout_template === "full-image";
+}
+
+/** Pedidos de mídia do slide: o principal e os da galeria. */
+export function assetsOf(content: Record<string, unknown> | null | undefined): SlideAsset[] {
+  const gallery = Array.isArray(content?.gallery) ? (content!.gallery as { asset?: SlideAsset }[]) : [];
+  return [content?.asset as SlideAsset | undefined, ...gallery.map((g) => g?.asset)].filter((a): a is SlideAsset => !!a);
 }
 
 /** Proporção pedida ao provedor: recorte lateral é quadrado; o resto é 16:9 nativo. */

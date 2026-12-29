@@ -12,6 +12,7 @@
 // O Playwright vem da instalação global (NODE_PATH=$(npm root -g)).
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { arrangementOf } from "../../supabase/functions/_shared/arrangement.ts";
 import { buildCatalog } from "./catalog.ts";
 import { buildDecks, type BenchDeck } from "./decks.ts";
 import { arg, CACHE, contrasts, launch, measure, openPage, pool, serve, show, type TextItem } from "./lib.ts";
@@ -67,8 +68,8 @@ try {
     if (it.fontSize < (it.small ? MIN_SMALL : MIN_SIZE) - 0.1) add("texto pequeno", r, `${label} ${it.fontSize}px`);
   }
   for (const deck of CATALOG ? [] : decks) {
-    const key = (i: number) => `${deck.slides[i].layout_template}/${deck.slides[i].content.layout_variant ?? ""}/${(deck.slides[i].content.visual as { command?: string })?.command ?? ""}`;
-    for (let i = 1; i < deck.slides.length; i++) if (key(i) === key(i - 1)) problems.push({ kind: "layout repetido", where: `${deck.slug} #${i + 1}`, detail: key(i) });
+    const keys = deck.slides.map((s) => arrangementOf({ type: s.slide_type, layout: s.layout_template, c: s.content }).key);
+    keys.forEach((key, i) => { if (i && key === keys[i - 1]) problems.push({ kind: "layout repetido", where: `${deck.slug} #${i + 1}`, detail: key }); });
   }
 
   const kinds = new Map<string, typeof problems>();

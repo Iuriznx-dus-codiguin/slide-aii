@@ -2,6 +2,7 @@
 // diagrama, com texto curto e no limite do que o compositor deixa passar. Os
 // decks de content.ts mostram a apresentação real; aqui se garante que nenhum
 // desenho fica sem conferência.
+import { fitsBeside } from "../../supabase/functions/_shared/arrangement.ts";
 import { designMark } from "../../supabase/functions/_shared/designModel.ts";
 import { autoFontForContext } from "../../supabase/functions/_shared/typography.ts";
 import type { BenchDeck } from "./decks.ts";
@@ -65,7 +66,10 @@ function slides(len: Len, photo: () => string): { slide_type: string; layout_tem
     ...both("data-chart", { chart: chart("pie", ["Consumo das famílias", "Escola", "Vizinhos", "Troca"], [58, 22, 14, 6]) }, "data_chart"),
     s("data-chart", { chart: chart("donut", ["Consumo", "Escola", "Vizinhos"], [58, 27, 15]), subtitle: sub }, "data_chart"),
   ];
-  const visual = (command: string, n: number, extra: Content = {}, list?: Content[]) => both("diagram-full", { visual: { command, intent: "process", items: list ?? items(n), render_mode: "native", ...extra }, engine_version: 2 });
+  const visual = (command: string, n: number, extra: Content = {}, list?: Content[]) => {
+    const block = { command, intent: "SHOW_PROCESS" as const, items: (list ?? items(n)) as never, render_mode: "native" as const, ...extra };
+    return (fitsBeside(block) ? ["diagram-full", "visual-hero"] : ["diagram-full"]).map((layout) => s(layout, { visual: block, engine_version: 2 }));
+  };
   const valued = (n: number, values: number[], unit?: string) => items(n).map((it, i) => ({ ...it, value: values[i], unit }));
   const grouped = items(5).map((it, i) => ({ ...it, group: ["Associação", "Famílias", "Escola"][i % 3] }));
   const features = ["Custo", "Manutenção", "Colheita", "Convívio"].flatMap((label, i) => ["Horta individual", "Horta coletiva"].map((group, g) => ({ label, group, detail: g ? t(DETAILS[i], LONG_DETAILS[i].slice(0, 70)) : t("Por família", "Cada família resolve por conta própria") })));

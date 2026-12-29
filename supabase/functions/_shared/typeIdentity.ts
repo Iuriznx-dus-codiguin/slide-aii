@@ -7,10 +7,14 @@
 // fonte da lista `studio` são a assinatura do modelo Estúdio.
 // Módulo puro (Deno e Vite).
 
+import type { DeckLang } from "./deckLabels.ts";
 import type { DesignModel, IdentityId } from "./designModel.ts";
 import type { Domain, NarrativeActName } from "./sceneCatalog.ts";
+import type { COVER_VARIANTS } from "./sceneResolver.ts";
 import type { ThemeColors } from "./themes.ts";
 import type { FontPairingId } from "./typography.ts";
+
+type CoverVariant = (typeof COVER_VARIANTS)[number];
 
 export interface OutlineSection {
   act: NarrativeActName;
@@ -28,8 +32,8 @@ export interface TypeIdentity {
   outline: readonly OutlineSection[];
   /** O que o texto deste tipo precisa ter (regra do prompt de conteúdo). */
   guidance: string;
-  /** Rótulo do recado lateral (campo `aside`). */
-  aside: string;
+  /** Rótulo do recado lateral (campo `aside`), por idioma. */
+  aside: Record<DeckLang, string>;
   /** Diagramas do tipo, do mais ao menos indicado. */
   diagrams: readonly string[];
   /** Protagonistas esperados em 10 slides. */
@@ -37,6 +41,8 @@ export interface TypeIdentity {
   fonts: Record<DesignModel, readonly FontPairingId[]>;
   /** Intensidade do movimento: 1 discreto, 2 médio, 3 forte. */
   motion: 1 | 2 | 3;
+  /** Capas do modelo Original que combinam com o tipo. */
+  covers: readonly CoverVariant[];
   /** Decorações do modelo Original que combinam com o tipo e o teto por slide. */
   accents: { pool: readonly string[]; max: 1 | 2 | 3 };
   /** O último slide lista as fontes citadas. */
@@ -59,7 +65,7 @@ export const TYPE_IDENTITIES: Record<IdentityId, TypeIdentity> = {
       { act: "climax", job: "Fecho com a ideia principal em uma frase" },
     ],
     guidance: "Didático: frases curtas, um exemplo do dia a dia por conceito. Inclua um slide \"Palavras novas\" com 3 bullets \"Termo: explicação com uma comparação do cotidiano\" e um slide \"Revisão\" com 3-4 perguntas (as respostas vão em speaker_notes).",
-    aside: "Não confunda",
+    aside: { pt: "Não confunda", en: "Don't mix up", es: "No confundir" },
     diagrams: ["STEP_BY_STEP", "CYCLE", "SIDE_BY_SIDE", "LAYERED_VIEW", "SCALE_COMPARISON", "SEQUENCE", "TIMELINE"],
     mix: { photos: 3, visuals: 3, charts: 1, metrics: 0 },
     fonts: {
@@ -67,6 +73,7 @@ export const TYPE_IDENTITIES: Record<IdentityId, TypeIdentity> = {
       studio: ["school-round", "bold-display", "unbounded-pop"],
     },
     motion: 2,
+    covers: ["gradient-mesh", "split-hero", "full-bleed-image", "minimal-centered"],
     accents: { pool: ["floating-shapes", "animated-blob", "dot-grid", "orbital-rings"], max: 2 },
     references: false,
     palettes: [
@@ -88,7 +95,7 @@ export const TYPE_IDENTITIES: Record<IdentityId, TypeIdentity> = {
       { act: "climax", job: "Conclusão que responde à pergunta" },
     ],
     guidance: "Sóbrio e impessoal: pergunta de pesquisa, método em etapas, resultados com medida, um slide de limites e conclusão que responde à pergunta. Cite só fontes que o usuário informou ou obras cuja existência você tem certeza; na dúvida, não cite.",
-    aside: "Limites",
+    aside: { pt: "Limites", en: "Limits", es: "Límites" },
     diagrams: ["PROCESS_FLOW", "CONCEPTUAL_MODEL", "SIDE_BY_SIDE", "TIMELINE", "FEATURE_COMPARISON", "PYRAMID", "EVOLUTION"],
     mix: { photos: 2, visuals: 3, charts: 2, metrics: 0 },
     fonts: {
@@ -96,6 +103,7 @@ export const TYPE_IDENTITIES: Record<IdentityId, TypeIdentity> = {
       studio: ["scholar-serif", "dm-editorial", "classic-serif"],
     },
     motion: 1,
+    covers: ["minimal-centered", "asymmetric-grid", "split-hero", "typographic-bold"],
     accents: { pool: ["dot-grid", "diagonal-lines", "layered-panels"], max: 1 },
     references: true,
     palettes: [
@@ -116,7 +124,7 @@ export const TYPE_IDENTITIES: Record<IdentityId, TypeIdentity> = {
       { act: "climax", job: "Conclusão: a hipótese se sustenta?" },
     ],
     guidance: "Todo número com unidade e fonte (chart.unit e chart.source; em outros números, o campo source). Informe amostra e condições, separe medida de interpretação e inclua um slide de limites.",
-    aside: "Observação",
+    aside: { pt: "Observação", en: "Note", es: "Observación" },
     diagrams: ["STEP_BY_STEP", "SEQUENCE", "BEFORE_AFTER", "SCALE_COMPARISON", "LAYERED_VIEW", "PYRAMID", "LOOP"],
     mix: { photos: 2, visuals: 3, charts: 3, metrics: 1 },
     fonts: {
@@ -124,6 +132,7 @@ export const TYPE_IDENTITIES: Record<IdentityId, TypeIdentity> = {
       studio: ["lab-plex", "mono-technical", "space-editorial"],
     },
     motion: 1,
+    covers: ["asymmetric-grid", "split-hero", "full-bleed-image", "typographic-bold"],
     accents: { pool: ["dot-grid", "pulse-grid", "diagonal-lines"], max: 1 },
     references: true,
     palettes: [
@@ -143,7 +152,7 @@ export const TYPE_IDENTITIES: Record<IdentityId, TypeIdentity> = {
       { act: "climax", job: "Decisão pedida e próximos passos" },
     ],
     guidance: "Direto: a headline já diz a conclusão. Reúna os indicadores em metrics (2-4 números do mesmo assunto), roadmap com datas, riscos com a resposta prevista e, no fim, a decisão pedida.",
-    aside: "Atenção",
+    aside: { pt: "Atenção", en: "Watch out", es: "Atención" },
     diagrams: ["TIMELINE", "PIPELINE", "SIDE_BY_SIDE", "WORKFLOW", "FEATURE_COMPARISON", "FUNNEL", "PROCESS_FLOW"],
     mix: { photos: 2, visuals: 3, charts: 2, metrics: 1 },
     fonts: {
@@ -151,6 +160,7 @@ export const TYPE_IDENTITIES: Record<IdentityId, TypeIdentity> = {
       studio: ["corporate-jakarta", "modern-sans", "minimal-clean"],
     },
     motion: 1,
+    covers: ["split-hero", "asymmetric-grid", "typographic-bold", "minimal-centered"],
     accents: { pool: ["diagonal-lines", "layered-panels", "dot-grid", "gradient-drift"], max: 1 },
     references: false,
     palettes: [
@@ -170,7 +180,7 @@ export const TYPE_IDENTITIES: Record<IdentityId, TypeIdentity> = {
       { act: "climax", job: "Chamada para ação" },
     ],
     guidance: "Ousado e curto: headline de até 4 palavras, benefício antes da característica, uma prova concreta e uma chamada para ação no último slide.",
-    aside: "Destaque",
+    aside: { pt: "Destaque", en: "Highlight", es: "Destacado" },
     diagrams: ["FUNNEL", "BEFORE_AFTER", "LOOP", "TIMELINE", "PROGRESSION", "SIDE_BY_SIDE", "PIPELINE"],
     mix: { photos: 4, visuals: 2, charts: 1, metrics: 1 },
     fonts: {
@@ -178,6 +188,7 @@ export const TYPE_IDENTITIES: Record<IdentityId, TypeIdentity> = {
       studio: ["archivo-poster", "unbounded-pop", "kinetic-brutal"],
     },
     motion: 3,
+    covers: ["typographic-bold", "full-bleed-image", "gradient-mesh"],
     accents: { pool: ["animated-blob", "gradient-drift", "floating-shapes", "layered-panels", "diagonal-lines"], max: 2 },
     references: false,
     palettes: [
@@ -197,7 +208,7 @@ export const TYPE_IDENTITIES: Record<IdentityId, TypeIdentity> = {
       { act: "climax", job: "Fecho autoral, em uma frase" },
     ],
     guidance: "Autoral: imagem antes de texto e frases curtas. Abra as partes com slide_type section_divider, inclua um slide com gallery (3 fotos) quando houver imagens e feche com uma frase própria.",
-    aside: "Nota",
+    aside: { pt: "Nota", en: "Note", es: "Nota" },
     diagrams: ["SIDE_BY_SIDE", "STEP_BY_STEP", "EVOLUTION", "LOOP", "CONCEPTUAL_MODEL", "SEQUENCE", "BEFORE_AFTER"],
     mix: { photos: 4, visuals: 2, charts: 0, metrics: 0 },
     fonts: {
@@ -205,6 +216,7 @@ export const TYPE_IDENTITIES: Record<IdentityId, TypeIdentity> = {
       studio: ["instrument-luxe", "syne-editorial", "fraunces-warm"],
     },
     motion: 3,
+    covers: ["full-bleed-image", "asymmetric-grid", "typographic-bold", "gradient-mesh"],
     accents: { pool: ["floating-shapes", "gradient-drift", "animated-blob", "orbital-rings", "particle-field"], max: 2 },
     references: false,
     palettes: [
@@ -225,7 +237,7 @@ export const TYPE_IDENTITIES: Record<IdentityId, TypeIdentity> = {
       { act: "climax", job: "O pedido: quanto e para quê" },
     ],
     guidance: "Narrativa de investimento: problema, solução, mercado, tração, time e pedido (quanto e para quê). Só use números que o usuário informou ou que tenham fonte; sem o número, descreva sem inventar e avise em speaker_notes.",
-    aside: "Por quê",
+    aside: { pt: "Por quê", en: "Why", es: "Por qué" },
     diagrams: ["BEFORE_AFTER", "PIPELINE", "FEATURE_COMPARISON", "PYRAMID", "TIMELINE", "PROGRESSION", "FUNNEL"],
     mix: { photos: 2, visuals: 3, charts: 2, metrics: 1 },
     fonts: {
@@ -233,6 +245,7 @@ export const TYPE_IDENTITIES: Record<IdentityId, TypeIdentity> = {
       studio: ["neo-futurist", "space-editorial", "archivo-poster"],
     },
     motion: 2,
+    covers: ["full-bleed-image", "typographic-bold", "gradient-mesh", "split-hero"],
     accents: { pool: ["orbital-rings", "gradient-drift", "pulse-grid", "layered-panels"], max: 1 },
     references: false,
     palettes: [

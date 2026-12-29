@@ -10,14 +10,14 @@ import {
 } from "../../../supabase/functions/_shared/chartSpec.ts";
 import { quieter } from "../../../supabase/functions/_shared/palette.ts";
 import { BigNumber, Count, delayOf, EASE_OUT, Enter, fs, gap, T, u, useBox, useDeck, useDraw, useEnter } from "./kit";
-import { Source } from "./blocks";
+import { Source, useLabels } from "./blocks";
 
 /** Fatias além da sexta viram "Outros": mais que isso não se distingue por cor. */
-function slicesOf(chart: ChartSpec): { label: string; value: number }[] {
+function slicesOf(chart: ChartSpec, others: string): { label: string; value: number }[] {
   const all = chart.labels.map((label, i) => ({ label, value: chart.values[i] }));
   if (all.length <= 6) return all;
   const small = new Set([...all].sort((a, b) => a.value - b.value).slice(0, all.length - 5));
-  return [...all.filter((s) => !small.has(s)), { label: "Outros", value: [...small].reduce((n, s) => n + s.value, 0) }];
+  return [...all.filter((s) => !small.has(s)), { label: others, value: [...small].reduce((n, s) => n + s.value, 0) }];
 }
 
 /** Colunas com nomes que não cabem embaixo delas viram barras deitadas. */
@@ -156,7 +156,7 @@ function Line({ chart, order }: { chart: ChartSpec; order: number }) {
 function Slices({ chart, order }: { chart: ChartSpec; order: number }) {
   const { p, skin } = useDeck();
   const enter = useEnter();
-  const slices = slicesOf(chart);
+  const slices = slicesOf(chart, useLabels().others);
   const total = slices.reduce((s, x) => s + x.value, 0) || 1;
   const hole = chart.type === "donut" ? 112 : 0;
   let turn = -Math.PI / 2;

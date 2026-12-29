@@ -9,6 +9,7 @@
 // Slide SEM marca é de apresentação antiga e continua sendo desenhado
 // exatamente como antes. Módulo puro (Deno e Vite).
 
+import { deckLang, type DeckLang } from "./deckLabels.ts";
 import { normalizePresentationType } from "./presentationType.ts";
 
 export const DESIGN_VERSION = 1;
@@ -24,8 +25,10 @@ export interface DesignMark {
   v: 1;
   model: DesignModel;
   identity: IdentityId;
-  /** 0 a 9999, derivado do título: varia a composição entre apresentações. */
+  /** 0 a 9999: varia a composição entre apresentações. */
   seed: number;
+  /** Idioma dos textos fixos ("Fonte", "Referências"); ausente = português. */
+  lang?: Exclude<DeckLang, "pt">;
 }
 
 const IDENTITY_BY_TYPE: Record<string, IdentityId> = {
@@ -57,12 +60,20 @@ const seedOf = (text: string): number => {
   return (h >>> 0) % 10000;
 };
 
-export const designMark = (model: DesignModel, type: string | null | undefined, title: string): DesignMark => ({
-  v: DESIGN_VERSION,
-  model,
-  identity: identityForType(type),
-  seed: seedOf(title.trim().toLowerCase()),
-});
+/**
+ * Marca de uma apresentação nova. `salt` (o id da geração) faz duas
+ * apresentações com o mesmo título saírem com composições diferentes.
+ */
+export function designMark(model: DesignModel, type: string | null | undefined, title: string, opts: { salt?: string; language?: string } = {}): DesignMark {
+  const lang = deckLang(opts.language);
+  return {
+    v: DESIGN_VERSION,
+    model,
+    identity: identityForType(type),
+    seed: seedOf(`${title.trim().toLowerCase()}${opts.salt ?? ""}`),
+    ...(lang === "pt" ? {} : { lang }),
+  };
+}
 
 /** Marca do slide, ou null em apresentação antiga. Campos desconhecidos caem no neutro. */
 export function readDesign(content: unknown): DesignMark | null {
@@ -76,6 +87,7 @@ export function readDesign(content: unknown): DesignMark | null {
     model: d.model,
     identity: isOneOf(IDENTITY_IDS, d.identity) ? d.identity : NEUTRAL_IDENTITY,
     seed: Number.isFinite(seed) ? Math.abs(Math.trunc(seed)) % 10000 : 0,
+    ...(d.lang === "en" || d.lang === "es" ? { lang: d.lang } : {}),
   };
 }
 
