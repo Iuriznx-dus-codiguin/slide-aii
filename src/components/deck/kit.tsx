@@ -325,7 +325,8 @@ interface TitleProps {
 /**
  * Artigo, preposição e número andam com a palavra seguinte ("da Linha", "3 meses"):
  * o equilíbrio das linhas às vezes os deixava sozinhos numa delas. Só prende
- * pares que cabem onde a maior palavra já cabe.
+ * o que cabe onde a maior palavra já cabe; palavra de três letras fica livre,
+ * porque prender muitas piora o equilíbrio.
  */
 export function tie(text: string): string {
   const words = text.split(" ");
@@ -333,7 +334,7 @@ export function tie(text: string): string {
   let tied = false;
   return words.reduce((out, word, i) => {
     const before = words[i - 1];
-    tied = !tied && before.length <= 3 && /^[\p{L}\p{N}]+$/u.test(before) && before.length + 1 + word.length <= longest;
+    tied = !tied && /^(\p{L}{1,2}|\d{1,3})$/u.test(before) && before.length + 1 + word.length <= longest;
     return `${out}${tied ? "\u00a0" : " "}${word}`;
   });
 }

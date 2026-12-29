@@ -27,7 +27,7 @@ const plain = (text: string | null) => (text ?? "").toLowerCase().replace(/\s+/g
 describe("quebra de linha dos títulos", () => {
   it("artigo, preposição e número não ficam sozinhos numa linha", () => {
     expect(tie("Lançamento da Linha Verão")).toBe("Lançamento da\u00a0Linha Verão");
-    expect(tie("Em 3 meses a horta deu certo")).toBe("Em\u00a03 meses a\u00a0horta deu\u00a0certo");
+    expect(tie("Em 3 meses a horta deu certo")).toBe("Em\u00a03 meses a\u00a0horta deu certo");
     // Palavra comprida continua livre: prender alargaria o que já é o mais largo.
     expect(tie("A sustentabilidade")).toBe("A sustentabilidade");
     expect(tie("Só")).toBe("Só");

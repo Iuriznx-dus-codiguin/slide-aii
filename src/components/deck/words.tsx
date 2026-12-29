@@ -3,7 +3,7 @@
 import type { CSSProperties, ReactNode } from "react";
 import { motion } from "framer-motion";
 import { Aside, Body, Bullets, References, Source } from "./blocks";
-import { gap, Ground, T, tie, Title, u, useDeck, useEnter, type Kind } from "./kit";
+import { bodySize, gap, Ground, T, tie, Title, u, useDeck, useEnter, volumeOf, type Kind } from "./kit";
 import { useLook } from "./look";
 
 /** Linha de apoio do título. */
@@ -101,7 +101,7 @@ export function QuoteWords({ size, order = 1, author }: { size: number; order?: 
   return (
     <>
       {c.headline && c.headline !== c.quote_text && <T as="div" size={32} weight={600} order={order} role="kicker" kind="fade" color={p.accentText}>{c.headline}</T>}
-      <T as="blockquote" face="display" size={length > 180 ? size * 0.78 : length > 100 ? size * 0.9 : size} order={order} role="quote" style={{ lineHeight: 1.24, textWrap: "balance", letterSpacing: "-0.01em", fontStyle: skin.quoteStyle, fontWeight: skin.quoteWeight ?? skin.strong }}>{tie(c.quote_text ?? "")}</T>
+      <T as="blockquote" face="display" size={size * (length > 180 ? 0.78 : length > 100 ? 0.9 : length > 40 ? 1 : 1.5)} order={order} role="quote" style={{ lineHeight: 1.24, textWrap: "balance", letterSpacing: "-0.01em", fontStyle: skin.quoteStyle, fontWeight: skin.quoteWeight ?? skin.strong }}>{tie(c.quote_text ?? "")}</T>
       {name && (author ? author(name) : <T as="div" size={33} color={p.muted} weight={600} order={order + 1} role="author">{c.quote_author}</T>)}
       <Body size={32} order={order + 2} color={p.muted} />
       <Foot order={order + 3} />
@@ -133,5 +133,7 @@ export function ClosingHead({ size, lines = 5, lead = 36, order = 1 }: { size: n
 }
 export function ClosingBody({ order = 3, numbered, foot }: { order?: number; numbered?: boolean; foot?: FootProps }) {
   const { c } = useDeck();
-  return <><Body order={order} />{!!c.bullets?.length && <Bullets items={c.bullets} order={order} numbered={numbered} />}<Foot order={order + 2} columns={1} {...foot} /></>;
+  // Recado final sozinho no slide fala mais alto que um texto de apoio.
+  const alone = c.bullets?.length ? undefined : bodySize(volumeOf(c)) + 8;
+  return <><Body order={order} size={alone} />{!!c.bullets?.length && <Bullets items={c.bullets} order={order} numbered={numbered} />}<Foot order={order + 2} columns={1} {...foot} /></>;
 }

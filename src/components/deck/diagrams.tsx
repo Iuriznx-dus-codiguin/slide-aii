@@ -506,7 +506,7 @@ function Sides({ items, order, tall }: DrawProps) {
         return (
           <Enter key={i} order={order + i} role="card" className={`flex justify-center ${tall && Icon ? "items-center" : "flex-col"}`} style={{ background: tone.bg, borderRadius: u(skin.radius), padding: `${u(tall ? 32 : 44)} ${u(60)}`, gap: tall ? u(44) : gap(24), minHeight: tall ? undefined : u(500) }}>
             {Icon && <Icon aria-hidden color={tone.accent} strokeWidth={1.6} style={{ width: u(84), height: u(84), flexShrink: 0 }} />}
-            <Words item={item} tone={tone} size={label} detail={detail} style={{ gap: gap(tall ? 12 : 20), flex: tall ? 1 : undefined }} />
+            <Words item={item} tone={tone} size={label} detail={detail} style={{ gap: gap(tall ? 12 : 20), flex: tall && Icon ? 1 : undefined }} />
           </Enter>
         );
       })}
