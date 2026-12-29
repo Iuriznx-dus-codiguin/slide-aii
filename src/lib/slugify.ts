@@ -28,6 +28,11 @@ export const FONTS: Record<string, { family: string; name: string; display?: str
   "space-editorial": { family: "'Sora', sans-serif", display: "'Space Grotesk', 'Sora', sans-serif", name: "Space Editorial", mood: "startup,product,tech" },
   "fraunces-warm":   { family: "'Manrope', sans-serif", display: "'Fraunces', 'Playfair Display', serif", name: "Fraunces Warm", mood: "history,culture,humanities" },
   "archivo-poster":  { family: "'Outfit', sans-serif", display: "'Archivo Black', 'Outfit', sans-serif", name: "Archivo Poster", mood: "sport,impact,bold" },
+  // Assinaturas do modelo Estúdio.
+  "school-round":      { family: "'Nunito', sans-serif", display: "'Fredoka', 'Nunito', sans-serif", name: "School Round", mood: "school,didactic,friendly" },
+  "scholar-serif":     { family: "'Source Sans 3', sans-serif", display: "'Newsreader', 'Georgia', serif", name: "Scholar Serif", mood: "academic,thesis,sober" },
+  "lab-plex":          { family: "'IBM Plex Sans', sans-serif", display: "'IBM Plex Sans', sans-serif", name: "Lab Plex", mood: "scientific,data,precise" },
+  "corporate-jakarta": { family: "'Plus Jakarta Sans', sans-serif", display: "'Plus Jakarta Sans', sans-serif", name: "Corporate Jakarta", mood: "corporate,executive,direct" },
 };
 
 /** Valida um par tipográfico sugerido pela IA, com fallback contextual. */

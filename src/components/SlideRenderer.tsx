@@ -183,7 +183,7 @@ const AnimatedStat = ({ value, color, enabled }: { value: string; color: string;
   return (
     <span style={{ color }}>
       {parsed.prefix}
-      {formatAnimatedNumber(animated, parsed.num, parsed.decimalSep)}
+      {formatAnimatedNumber(animated, parsed.num, parsed.decimalSep, parsed.groupSep, parsed.decimals)}
       {parsed.suffix}
     </span>
   );
@@ -542,8 +542,8 @@ const ImageSplitSlide = ({ c, theme, containerStyle, variants, motionMode, reque
     : requestedSide;
   return (
     <div className="w-full h-full grid grid-cols-12 gap-[3%] p-[4%] relative overflow-hidden" style={containerStyle}>
-      <CornerBrackets theme={theme} noAnimate={false} intensity={0.5} />
-      <OrbitalRings theme={theme} noAnimate={false} position={imageSide === "left" ? "right" : "left"} intensity={0.35} />
+      <CornerBrackets theme={theme} noAnimate={noAnimate} intensity={0.5} />
+      <OrbitalRings theme={theme} noAnimate={noAnimate} position={imageSide === "left" ? "right" : "left"} intensity={0.35} />
       {imageSide === "left" && (
         <motion.div
           layoutId={anchorLayoutId("hero-media", anchorsActive)}
@@ -551,7 +551,7 @@ const ImageSplitSlide = ({ c, theme, containerStyle, variants, motionMode, reque
           transition={anchorsActive ? { duration: 0.9, ease: EASE.editorial as any, layout: ANCHOR_LAYOUT_TRANSITION } : { duration: 0.9, ease: EASE.editorial as any }}
           className="col-span-5 rounded-3xl overflow-hidden relative"
         >
-          <motion.img src={c.image_url!} alt="" className="absolute inset-0 w-full h-full object-cover" variants={kenBurnsVariants} initial="initial" animate="animate" />
+          <motion.img src={c.image_url!} alt="" className="absolute inset-0 w-full h-full object-cover" variants={kenBurnsVariants} initial="initial" animate={noAnimate ? "initial" : "animate"} />
         </motion.div>
       )}
       <motion.div {...motionMode} variants={variants.container} exit={choreo.exitFor("card")} className={`col-span-7 flex flex-col justify-center ${imageSide === "left" ? "" : "pr-[2%]"}`}>
@@ -585,7 +585,7 @@ const ImageSplitSlide = ({ c, theme, containerStyle, variants, motionMode, reque
           transition={anchorsActive ? { duration: 0.9, ease: EASE.editorial as any, layout: ANCHOR_LAYOUT_TRANSITION } : { duration: 0.9, ease: EASE.editorial as any }}
           className="col-span-5 rounded-3xl overflow-hidden relative"
         >
-          <motion.img src={c.image_url!} alt="" className="absolute inset-0 w-full h-full object-cover" variants={kenBurnsVariants} initial="initial" animate="animate" />
+          <motion.img src={c.image_url!} alt="" className="absolute inset-0 w-full h-full object-cover" variants={kenBurnsVariants} initial="initial" animate={noAnimate ? "initial" : "animate"} />
         </motion.div>
       )}
     </div>
@@ -618,7 +618,7 @@ const FullImageSlide = ({ c, theme, containerStyle, variants, motionMode, noAnim
       <motion.img
         src={c.image_url!} alt={c.headline || ""} exit={choreo.exitFor("image")}
         layoutId={anchorLayoutId("hero-media", anchorsActive)}
-        className="absolute inset-0 w-full h-full object-cover" variants={kenBurnsVariants} initial="initial" animate="animate"
+        className="absolute inset-0 w-full h-full object-cover" variants={kenBurnsVariants} initial="initial" animate={noAnimate ? "initial" : "animate"}
       />
       <div className="absolute inset-0" style={{
         background: `linear-gradient(${gradientDir}, ${hexToRgba(overlayColor, overlayAlpha)} 0%, ${hexToRgba(overlayColor, overlayAlpha * 0.3)} 55%, transparent 90%)`,

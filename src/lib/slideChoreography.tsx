@@ -175,6 +175,16 @@ function makeChoreography(name: ChoreographyName, seed: number): SlideChoreograp
   return { name, exitFor };
 }
 
+/**
+ * Saída do modo dinâmico: só opacidade, curta. No magic move o título, a imagem
+ * e o número viajam para o slide seguinte; girar, encolher ou desfocar o
+ * elemento que sai competia com essa viagem.
+ */
+export const NEUTRAL_CHOREOGRAPHY: SlideChoreography = {
+  name: "drift-fade",
+  exitFor: () => ({ opacity: 0, transition: { duration: 0.2, ease: "linear" } }),
+};
+
 // ---------- Seleção determinística ----------
 export const ALL_CHOREOGRAPHIES: ChoreographyName[] = [
   "scatter", "implode", "liftoff", "peel-3d", "dissolve", "stagger-up",

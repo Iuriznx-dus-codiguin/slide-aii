@@ -17,11 +17,12 @@
 import { useEffect, useRef, useState } from "react";
 import { motion, AnimatePresence, LayoutGroup } from "framer-motion";
 import { SlideRenderer, type SlideData } from "@/components/SlideRenderer";
-import { ChoreographyProvider, useSlideChoreography, type ChoreographyName, type AnimationIntent } from "@/lib/slideChoreography";
+import { ChoreographyProvider, NEUTRAL_CHOREOGRAPHY, useSlideChoreography, type ChoreographyName, type AnimationIntent } from "@/lib/slideChoreography";
 import { pickTransition, getTransitionConfig, REDUCED_MOTION_TRANSITION_CONFIG, type SlideTransition } from "@/lib/slideTransitions";
 import type { NarrativeAct } from "@/components/CinematicHUD";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 import type { CreativeBrief } from "@/lib/creativeBrief";
+import { readDesign } from "../../supabase/functions/_shared/designModel.ts";
 
 export interface SlideStageProps {
   /** Identificador estável do slide (id do banco, ou um id de rascunho local) — usado como key do AnimatePresence. Cai para `idx` se ausente. */
@@ -60,6 +61,8 @@ export const SlideStage = ({
   const choreoHint = slide?.content?.choreography as ChoreographyName | undefined;
   const animationIntent = slide?.content?.animation_intent as AnimationIntent | undefined;
   const narrativeAct = slide?.content?.narrative_act as NarrativeAct | undefined;
+  // Slide com a marca do modelo de design; sem ela, tudo segue como antes.
+  const marked = !!readDesign(slide?.content);
 
   // Fase 3 (Motion Director): decide a transição a partir de narrative_act/
   // animation_intent (sempre presentes em conteúdo gerado por IA) e, quando
@@ -69,11 +72,13 @@ export const SlideStage = ({
     animationIntent,
     allowed: creativeBrief?.allowed_transitions as SlideTransition[] | undefined,
     forbidden: creativeBrief?.forbidden_effects,
+    strict: marked,
   });
   const prefersReducedMotion = usePrefersReducedMotion();
   const cfg = prefersReducedMotion ? REDUCED_MOTION_TRANSITION_CONFIG : getTransitionConfig(slideTransition, accent);
-  const choreo = useSlideChoreography(idx, slide?.slide_type, choreoHint, animationIntent);
+  const classicChoreo = useSlideChoreography(idx, slide?.slide_type, choreoHint, animationIntent);
   const dynamicMode = slideTransition === "dynamic" && !prefersReducedMotion;
+  const choreo = marked && dynamicMode ? NEUTRAL_CHOREOGRAPHY : classicChoreo;
 
   const direction: 1 | -1 = idx >= prevIdxRef.current ? 1 : -1;
   const Overlay = cfg.Overlay;
@@ -103,7 +108,8 @@ export const SlideStage = ({
 
   return (
     <LayoutGroup id={`stage-${layoutGroupId}`}>
-      <AnimatePresence mode={cfg.mode ?? "sync"} initial={false}>
+      {/* Com marca, o primeiro slide também entra animado; antes a capa abria parada. */}
+      <AnimatePresence mode={cfg.mode ?? "sync"} initial={marked}>
         <motion.div
           key={key}
           initial={cfg.enter.initial}

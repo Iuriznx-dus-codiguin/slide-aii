@@ -60,6 +60,7 @@ import { resolveScenes, type ResolveReport } from "../_shared/sceneResolver.ts";
 import { ensureReadableTheme } from "../_shared/qualityGate.ts";
 import { resolveTheme } from "../_shared/themes.ts";
 import { autoFontForContext, resolveFontPairingId } from "../_shared/typography.ts";
+import { designMark, normalizeDesignModel } from "../_shared/designModel.ts";
 import {
   budgetModeFromUsd,
   estimateAiImageUsd,
@@ -133,6 +134,8 @@ interface GenerateRequest {
   preferDynamic?: boolean;
   /** 1 = motor atual, 2 = motor de cenas. Ausente = rollout do servidor. */
   engineVersion?: 1 | 2;
+  /** Modelo de design escolhido no formulário (_shared/designModel.ts). Ausente = original. */
+  designModel?: string;
   /** "server" = o cliente espera receber o slug de um deck já gravado. */
   persist?: "server";
 }
@@ -526,6 +529,7 @@ Deno.serve(async (req) => {
     const budgetMode = budgetModeFromUsd(imageBudgetUsd);
     const pexelsOnly = budgetMode === "economy";
     const preferDynamic = body.preferDynamic !== false;
+    const designModel = normalizeDesignModel(body.designModel);
 
     // ───────────── Direção: Creative Director + Story Engine em paralelo ─────────────
     // Nenhum lança exceção: qualquer falha cai no fallback determinístico
@@ -715,6 +719,7 @@ Deno.serve(async (req) => {
           budgetMode,
           textDepth: body.textDepth ?? "balanced",
           palette: { bg: palette.bg, text: palette.text, accent: palette.accent, accent2: palette.accent2 },
+          design: designMark(designModel, body.type, deckTitle.title),
         },
       });
       resolveMs = Date.now() - tResolve;
@@ -749,7 +754,7 @@ Deno.serve(async (req) => {
     const contentMs = Date.now() - tContent - planMs - resolveMs;
 
     // Direção de arte tipográfica escolhida pela IA para este assunto.
-    const fontStyle = resolveFontPairingId(fontPairingRaw, autoFontForContext(body.type, body.theme, body.title));
+    const fontStyle = resolveFontPairingId(fontPairingRaw, autoFontForContext(body.type, body.theme, body.title, designModel));
 
     // ───────────── Métricas: tokens reais, custo e imagens ─────────────
     const textCalls = [
@@ -918,6 +923,7 @@ Deno.serve(async (req) => {
           ai_visuals_used: resolveReport.ai_visuals_used,
         } : {}),
         ...(composeReport ? {
+          design_model: designModel,
           elements: composeReport.elements,
           layouts: composeReport.layouts,
           commands: composeReport.visuals,

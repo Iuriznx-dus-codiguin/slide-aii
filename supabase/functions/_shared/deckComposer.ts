@@ -22,6 +22,7 @@
 // profundidade dos textos.
 
 import { accentsFor } from "./slideComposition.ts";
+import { designMark, type DesignMark } from "./designModel.ts";
 import { checkCommand, resolveCommandChain, sanitizeVisual, type SceneVisual } from "./visualBlock.ts";
 import { getCommand, type VisualCommandSpec, type VisualComponent } from "./visualCommands.ts";
 import {
@@ -92,6 +93,8 @@ export interface ComposeOptions {
   budgetMode: BudgetMode;
   textDepth: TextDepth;
   palette: { bg: string; text: string; accent: string; accent2?: string };
+  /** Marca do modelo de design, gravada em todos os slides. */
+  design?: DesignMark;
 }
 
 export interface ComposeBrief {
@@ -220,6 +223,7 @@ export function composeDeck(input: ComposeInput): { slides: ComposedSlide[]; rep
   const contentCount = Math.max(0, n - 1);
   const photoCap = options.includeImages ? Math.max(1, Math.round(contentCount * PHOTO_SHARE)) : 0;
   const transition = options.preferDynamic ? "dynamic" : "fade";
+  const design = options.design ?? designMark("original", null, options.title);
   const report: ComposeReport = {
     elements: [], layouts: [], visuals: [], charts: [], photos: 0, trims: 0,
     dropped: { charts_disabled: 0, invalid_charts: 0, invalid_visuals: 0, photos_over_cap: 0, images_disabled: 0 },
@@ -250,6 +254,7 @@ export function composeDeck(input: ComposeInput): { slides: ComposedSlide[]; rep
         narrative_act: act ?? "hook",
         animation_intent: "hero-impact",
         transition,
+        design,
         visual_accents: accentsFor({ slide_type: "title_slide", animation_intent: "hero-impact" }, 0, brief.element_density),
       };
       if (options.includeImages) {
@@ -430,6 +435,7 @@ export function composeDeck(input: ComposeInput): { slides: ComposedSlide[]; rep
       narrative_act: act,
       animation_intent: intent,
       transition,
+      design,
       visual_accents: accentsFor({ slide_type: slideType, animation_intent: intent, hasImage: hasVisual }, i, brief.element_density),
     });
 

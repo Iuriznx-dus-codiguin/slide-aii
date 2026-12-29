@@ -73,6 +73,12 @@ export interface MotionDirectorContext {
   allowed?: SlideTransition[];
   /** creative_brief.forbidden_effects (Creative Director Engine), quando disponível. */
   forbidden?: string[];
+  /**
+   * Proibido é proibido: quando o filtro esvazia as opções da narrativa, a
+   * escolha fica no que a direção criativa permite. Decks antigos (sem marca de
+   * modelo) seguem na regra anterior, que nesse caso voltava a sortear todas.
+   */
+  strict?: boolean;
 }
 
 // Mapeamento por posição no Círculo Narrativo — usado quando não há
@@ -114,6 +120,13 @@ function candidateTransitions(context: MotionDirectorContext | undefined, exclud
   if (pool.length === 0) pool = universe;
   if (context?.forbidden?.length) pool = pool.filter((t) => !context.forbidden!.includes(t));
   if (excludeDynamic) pool = pool.filter((t) => t !== "dynamic");
+  if (pool.length === 0 && context?.strict) {
+    const legal = (list: SlideTransition[]) =>
+      list.filter((t) => !(excludeDynamic && t === "dynamic") && !context.forbidden?.includes(t));
+    const allowed = legal(universe);
+    const rest = allowed.length ? allowed : legal(ALL_TRANSITIONS);
+    return rest.length ? rest : ["morph"];
+  }
   if (pool.length === 0) pool = excludeDynamic ? ALL_TRANSITIONS : (["dynamic", ...ALL_TRANSITIONS] as SlideTransition[]);
   return pool;
 }

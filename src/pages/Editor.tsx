@@ -35,6 +35,7 @@ import { HOSTING_GRACE_DAYS } from "@/lib/hosting";
 import { SlideRendererWithChoreo } from "@/components/SlideRendererWithChoreo";
 import { SlideStage } from "@/components/SlideStage";
 import { ExportMenu, type ExportDeck } from "@/components/ExportMenu";
+import { newSlideContent } from "@/lib/newSlide";
 import { mergeAiEdits } from "@/lib/aiEditMerge";
 import { THEMES, FONTS, resolveTheme, type ThemeColors } from "@/lib/slugify";
 import { toast } from "sonner";
@@ -528,7 +529,7 @@ const Editor = () => {
       layout_template: "title-content",
       animation_transition: "fade",
       speaker_notes: "",
-      content: { headline: "Novo slide", subtitle: "", body_text: "", animation: "fade" },
+      content: newSlideContent(slides),
     };
     setSlides((p) => [...p, newSlide]);
     setActiveIdx(slides.length);

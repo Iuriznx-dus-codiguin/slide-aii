@@ -17,6 +17,8 @@ import type { BenchDeck } from "./decks.ts";
 import { arg, CACHE, launch, openPage, pool, ROOT, serve, show } from "./lib.ts";
 
 const REF = arg("ref", "456626a");
+/** Até esta fração dos pixels, as duas capturas são a mesma. */
+const SAME = 0.0002;
 const OUT = resolve(arg("out", join(CACHE, "antigos")));
 // Fora de node_modules: o Node não executa TypeScript lá dentro.
 const OLD = join(tmpdir(), `deck-bench-${REF}`);
@@ -71,9 +73,16 @@ try {
     const input = { slide: deck.slides[i], themeId: deck.theme, fontId: deck.fontId, dynamicTheme: deck.dynamicTheme, index: i, noAnimate: !deck.slides[i].content.image_url };
     const then = old.get(page)!;
     await Promise.all([show(page, input), show(then, input)]);
-    const [a, b] = await Promise.all([then.screenshot({ type: "png" }), page.screenshot({ type: "png" })]);
-    const share = await difference(page, a, b);
-    if (share > 0.0002) {
+    const capture = () => Promise.all([then.screenshot({ type: "png" }), page.screenshot({ type: "png" })]);
+    let [a, b] = await capture();
+    let share = await difference(page, a, b);
+    // Gráfico ainda se desenhando com a máquina ocupada: confere de novo antes de acusar.
+    if (share > SAME) {
+      await page.waitForTimeout(1200);
+      [a, b] = await capture();
+      share = await difference(page, a, b);
+    }
+    if (share > SAME) {
       const name = `${deck.slug}_${String(i + 1).padStart(2, "0")}`;
       writeFileSync(join(OUT, `${name}_antes.png`), a);
       writeFileSync(join(OUT, `${name}_agora.png`), b);
