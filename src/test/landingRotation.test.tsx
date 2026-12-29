@@ -2,7 +2,7 @@ import { act, render, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AutoProgress } from "@/components/landing/AutoRotateControls";
 import type { AutoRotate } from "@/components/landing/useAutoRotate";
-import { DEMO_SLIDE_MS, useHeroDemo } from "@/components/landing/useHeroDemo";
+import { echoOf, HERO_EXAMPLES, HERO_HOLD_MS, useHeroDemo } from "@/components/landing/useHeroDemo";
 
 describe("landing rotation clock", () => {
   beforeEach(() => vi.useFakeTimers());
@@ -31,18 +31,52 @@ describe("landing rotation clock", () => {
     act(() => { vi.advanceTimersByTime(1600); });
     expect(result.current.running).toBe(true);
     for (const next of [1, 2, 0]) {
-      for (let slide = 0; slide < 4; slide++) {
-        act(() => { vi.advanceTimersByTime(DEMO_SLIDE_MS); });
-      }
+      act(() => { vi.advanceTimersByTime(HERO_HOLD_MS); });
       expect(result.current.example).toBe(next);
-      act(() => { vi.advanceTimersByTime(2500); });
-      expect(result.current.ready).toBe(true);
+      expect(result.current.open).toBe(false);
+      act(() => { vi.advanceTimersByTime(2000); });
+      expect(result.current.typed).toBe(HERO_EXAMPLES[next].theme);
+      expect(result.current.open).toBe(true);
     }
     act(() => result.current.toggle());
     const current = result.current.example;
     act(() => { vi.advanceTimersByTime(30000); });
     expect(result.current.example).toBe(current);
     expect(result.current.running).toBe(false);
+  });
+
+  it("waits while the visitor writes, repeats their theme and brings the example back when it is cleared", () => {
+    const { result } = renderHook(() => useHeroDemo());
+    act(() => { vi.advanceTimersByTime(1600); });
+    act(() => { result.current.setWriting(true); result.current.hear("Revolução Francesa"); });
+    expect(result.current.open).toBe(false);
+    act(() => { vi.advanceTimersByTime(500); });
+    expect(result.current.echo).toBe("Francesa! Francesa!");
+    act(() => result.current.setWriting(false));
+    act(() => { vi.advanceTimersByTime(HERO_HOLD_MS * 4); });
+    expect(result.current.example).toBe(0);
+    act(() => result.current.hear(""));
+    expect(result.current.open).toBe(true);
+    act(() => { vi.advanceTimersByTime(HERO_HOLD_MS); });
+    expect(result.current.example).toBe(1);
+  });
+
+  it("keeps the theme on screen when the visitor writes during a change of example", () => {
+    const { result } = renderHook(() => useHeroDemo());
+    act(() => result.current.pick(2));
+    act(() => { vi.advanceTimersByTime(400); });
+    act(() => result.current.hear("Vendas"));
+    act(() => { vi.advanceTimersByTime(3000); });
+    expect([result.current.open, result.current.echo]).toEqual([false, "Vendas! Vendas!"]);
+    act(() => result.current.hear(""));
+    expect([result.current.open, result.current.typed]).toEqual([true, HERO_EXAMPLES[2].theme]);
+  });
+
+  it("repeats the last word and never overflows the balloon", () => {
+    expect(echoOf("Por que o céu é azul?")).toBe("Azul! Azul!");
+    expect(echoOf("Guerra Fria, 1947 a 1991")).toBe("1991! 1991!");
+    expect(echoOf("Internacionalização")).toBe("Anotado! Anotado!");
+    expect(echoOf("  ?! ")).toBe("");
   });
 
   it("starts a fresh interval when automatic rotation is explicitly resumed", () => {

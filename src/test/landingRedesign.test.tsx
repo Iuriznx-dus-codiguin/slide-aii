@@ -210,10 +210,15 @@ describe("landing — trocas automáticas", () => {
     }
   });
 
-  it("um tema sugerido preenche a caixa sem sair da página", () => {
-    render(<MemoryRouter><ThemeForm location="topo" label="Tema" suggestions={["Fotossíntese"]} /><Where /></MemoryRouter>);
-    fireEvent.click(screen.getByRole("button", { name: "Fotossíntese" }));
-    expect(screen.getByLabelText("Tema")).toHaveValue("Fotossíntese");
-    expect(screen.getByTestId("where")).toHaveTextContent(/^\/$/);
+  it("cada público tem uma apresentação inteira de exemplo no topo", () => {
+    for (const e of HERO_EXAMPLES) {
+      expect(e.slides, e.tab).toHaveLength(6);
+      expect(new Set(e.slides.map((s) => s.alt)).size, e.tab).toBe(6);
+      for (const s of e.slides) expect(s.src, s.alt).toMatch(/topo-.+\.webp$/);
+    }
+    // A primeira já vem no HTML; as outras só entram depois que a página carregou.
+    expect(home).toContain("topo-aula-1-400");
+    expect(home).not.toContain("topo-tcc-1-400");
+    expect(home).toContain("Zuzu, a arara-azul do SlideAI");
   });
 });

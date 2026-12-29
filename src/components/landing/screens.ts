@@ -1,4 +1,4 @@
-// Telas reais do produto usadas na home. As imagens são geradas por
+// Imagens da home. As telas do produto são geradas por
 // scripts/landing-screens/capture.ts, que abre o próprio app com
 // apresentações de exemplo. Para atualizar depois de mudar o editor, rode o
 // script de novo (veja o cabeçalho dele).
@@ -59,6 +59,36 @@ export const EXAMPLE_SLIDES = {
     slide("luz-e-crescimento", 1, "Capa Efeito da Luz no Crescimento do Feijão"),
     slide("luz-e-crescimento", 2, "Gráfico de linha com a altura dos brotos em 15 dias, em dados de exemplo"),
   ],
+};
+
+/** Slides do leque do topo (scripts/landing-screens/hero-slides.ts). */
+const heroSlides = (deck: string, alts: string[]) => alts.map((alt, i) => ({ ...load(`topo-${deck}-${i + 1}`, [400, 800], 16 / 9), alt }));
+
+export const HERO_SLIDES = {
+  aula: heroSlides("aula", [
+    "Capa Por que o céu é azul?, com sol, nuvem e colinas",
+    "Três cartões: luz do Sol, ar e olhos",
+    "O caminho da luz em três passos",
+    "Frase em destaque: a luz azul se espalha mais no ar",
+    "Comparação entre o meio-dia e o pôr do sol",
+    "Três perguntas para revisar com a turma",
+  ]),
+  negocio: heroSlides("negocio", [
+    "Capa Rota Verde, entregas de bicicleta no mesmo dia",
+    "Problema, solução e pedido em três cartões",
+    "O pedido de R$ 600 mil dividido em três partes, em dados de exemplo",
+    "Frase em destaque: entregas de bicicleta no mesmo dia",
+    "Comparação entre a van no trânsito e a bicicleta na ciclovia",
+    "Próximos 12 meses em três etapas",
+  ]),
+  tcc: heroSlides("tcc", [
+    "Capa Hábitos de leitura na graduação, com um livro em traço fino",
+    "Método da pesquisa em quatro etapas",
+    "Gráfico de barras com onde a turma lê, em dados de exemplo",
+    "Pergunta da pesquisa: o que leva alguém a ler por escolha?",
+    "Três objetivos numerados",
+    "Limites do estudo em tópicos",
+  ]),
 };
 
 const PHONE = 390 / 720;

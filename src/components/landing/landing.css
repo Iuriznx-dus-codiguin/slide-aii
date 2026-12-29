@@ -123,7 +123,7 @@
   transform: none;
 }
 
-/* Skeleton enquanto a imagem baixa ou a demonstração monta o slide. */
+/* Skeleton enquanto a imagem baixa. */
 .landing-page .screen-skeleton {
   background-image: linear-gradient(100deg, transparent 30%, hsl(0 0% 100% / 0.75) 50%, transparent 70%);
   background-size: 220% 100%;
@@ -185,6 +185,13 @@
   pointer-events: none;
 }
 
+.landing-page .theme-box-wide {
+  border-color: transparent;
+  box-shadow: 0 26px 50px -22px hsl(250 80% 12% / 0.6);
+}
+
+.landing-page .theme-box-wide::before { box-shadow: 0 0 0 7px hsl(0 0% 100% / 0.28); }
+
 .landing-page .theme-box:focus-within {
   border-color: hsl(var(--primary));
 }
@@ -201,31 +208,22 @@
 .landing-page .phrase {
   opacity: 0;
   transform: translateY(0.35em);
-  transition: opacity 0.75s ease, transform 0.85s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: opacity 0.2s ease, transform 0.3s ease;
 }
 
 .landing-page .phrase[data-on="true"] {
   opacity: 1;
   transform: none;
-  transition-delay: 0.15s;
+  transition: opacity 0.6s ease 0.2s, transform 0.7s cubic-bezier(0.22, 1, 0.36, 1) 0.2s;
 }
 
 /* Grifo de marca-texto sob as palavras-chave. */
-.landing-page .mark,
-.landing-page .phrase-mark {
+.landing-page .mark {
   background: linear-gradient(hsl(42 100% 62% / 0.75), hsl(42 100% 62% / 0.75)) no-repeat 0 92% / 100% 0.22em;
 }
 
 .landing-page .mark {
   white-space: nowrap;
-}
-
-.landing-page .phrase-mark {
-  transition: background-size 0.7s cubic-bezier(0.22, 1, 0.36, 1) 0.35s;
-}
-
-.landing-page .phrase[data-on="false"] .phrase-mark {
-  background-size: 0% 0.22em;
 }
 
 .landing-page [data-reveal="hidden"] .mark {
@@ -239,7 +237,6 @@
 /* Contornos do fundo violeta: quase parados. */
 .landing-page .float-a { rotate: -14deg; animation: landing-float 14s ease-in-out infinite alternate; }
 .landing-page .float-b { rotate: -8deg; animation: landing-float 18s ease-in-out infinite alternate-reverse; }
-.landing-page .float-c { rotate: 10deg; animation: landing-float 16s ease-in-out infinite alternate; }
 
 @keyframes landing-float {
   to { transform: translate(-22px, 18px); }
@@ -268,27 +265,179 @@
   to { transform: scaleX(1); }
 }
 
-/* Demonstração do topo. */
-.landing-page .demo-caret {
-  display: inline-block;
-  width: 2px;
-  height: 1.1em;
-  margin-left: 2px;
-  vertical-align: text-bottom;
-  background: hsl(var(--primary));
-  animation: landing-caret 0.9s steps(2) infinite;
+/* Topo: campo de cor, a Zuzu e o leque de slides (Hero.tsx, HeroStage.tsx). */
+.landing-page .hero-field {
+  --field: hsl(var(--primary));
+  --field-ink: hsl(0 0% 100%);
+  --sun: hsl(45 100% 62%);
+  background: var(--field);
+  color: var(--field-ink);
 }
 
-@keyframes landing-caret {
-  50% { opacity: 0; }
+.landing-page .hero-field p { text-wrap: balance; }
+
+.landing-page .hero-badge { background-color: hsl(0 0% 100% / 0.14); }
+
+.landing-page .hero-mark { color: var(--sun); }
+
+.landing-page .hero-pill {
+  background: hsl(250 80% 20% / 0.28);
+  color: hsl(0 0% 100%);
+}
+.landing-page .hero-pill[aria-pressed="true"] { background: hsl(0 0% 100%); color: hsl(var(--primary-deep)); }
+.landing-page .hero-pill:focus-visible { outline: 3px solid var(--sun); outline-offset: 2px; }
+
+.landing-page .hero-stage {
+  --leaf: min(41vw, 11.5rem);
+  --bird: min(48vw, 13rem);
+  --rise: 11.75rem;
+  position: relative;
+  height: var(--rise);
+  margin-top: 0.75rem;
 }
 
-.landing-page .demo-pop {
-  animation: landing-pop 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+.landing-page .hero-zuzu {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  z-index: 4;
+  width: var(--bird);
+  margin-left: calc(var(--bird) / -2);
 }
 
-@keyframes landing-pop {
-  from { opacity: 0; transform: translateY(35%); }
+.landing-page .hero-sun {
+  position: absolute;
+  /* Meio sol: a base fica atrás da caixa. */
+  left: 50%;
+  bottom: -1.5rem;
+  width: min(82vw, var(--rise) * 2 + 3rem);
+  aspect-ratio: 2;
+  translate: -50% 0;
+  border-radius: 100vw 100vw 0 0;
+  background: var(--sun);
+}
+
+/* Cada slide nasce atrás da Zuzu e vai para o seu lugar na asa. */
+.landing-page .hero-fan {
+  position: absolute;
+  inset: 0;
+  visibility: hidden;
+  transition: visibility 0s 0.45s;
+}
+.landing-page .hero-fan[data-on="true"] { visibility: visible; transition-delay: 0s; }
+
+.landing-page .hero-fan > li {
+  position: absolute;
+  left: 50%;
+  top: 18%;
+  width: var(--leaf);
+  margin-left: calc(var(--leaf) / -2);
+  opacity: 0;
+  transform: translateY(35%) scale(0.45);
+  transition: transform 0.42s cubic-bezier(0.5, 0, 0.75, 0), opacity 0.3s ease 0.1s;
+}
+
+.landing-page .hero-fan[data-on="true"] > li {
+  opacity: 1;
+  transform: translate(calc(var(--x) * var(--leaf)), calc(var(--y) * var(--leaf))) rotate(var(--r));
+  transition: transform 0.85s cubic-bezier(0.2, 1.1, 0.3, 1), opacity 0.25s ease;
+  transition-delay: calc(var(--d) * 70ms);
+}
+
+.landing-page .hero-fan img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: calc(var(--leaf) * 0.045);
+  background: hsl(250 100% 88%);
+  box-shadow: 0 16px 32px -14px hsl(250 80% 15% / 0.55);
+}
+
+.landing-page .hero-fan > :nth-child(1) { --x: -0.7; --y: -0.04; --r: -7deg; --d: 0; z-index: 3; }
+.landing-page .hero-fan > :nth-child(2) { --x: 0.7; --y: -0.04; --r: 7deg; --d: 0; z-index: 3; }
+.landing-page .hero-fan > :nth-child(3) { --x: 0.94; --y: 0.5; --r: 14deg; --d: 1; z-index: 2; }
+.landing-page .hero-fan > :nth-child(4) { --x: -0.94; --y: 0.5; --r: -14deg; --d: 1; z-index: 2; }
+.landing-page .hero-fan > :nth-child(n + 5) { display: none; }
+
+@media (min-width: 640px) {
+  .landing-page .hero-stage { --leaf: 230px; --bird: 190px; --rise: 13rem; }
+  .landing-page .hero-fan > :nth-child(n + 5) { display: block; }
+  .landing-page .hero-fan > :nth-child(1) { --x: -0.84; --y: -0.04; --r: -5deg; }
+  .landing-page .hero-fan > :nth-child(2) { --x: 0.84; --y: -0.04; --r: 5deg; }
+  .landing-page .hero-fan > :nth-child(3) { --x: 1.5; --y: 0.1; --r: 10deg; }
+  .landing-page .hero-fan > :nth-child(4) { --x: -1.5; --y: 0.1; --r: -10deg; }
+  .landing-page .hero-fan > :nth-child(5) { --x: -2.08; --y: 0.36; --r: -16deg; --d: 2; z-index: 1; }
+  .landing-page .hero-fan > :nth-child(6) { --x: 2.08; --y: 0.36; --r: 16deg; --d: 2; z-index: 1; }
+}
+@media (min-width: 1024px) {
+  .landing-page .hero-stage { --leaf: 300px; --bird: 230px; --rise: 14rem; margin-top: 1rem; }
+}
+@media (min-width: 1536px) {
+  .landing-page .hero-stage { --leaf: 340px; --bird: 260px; --rise: 16rem; }
+}
+
+@media (hover: hover) {
+  .landing-page .hero-fan[data-on="true"] > li:hover {
+    z-index: 5;
+    transform: translate(calc(var(--x) * var(--leaf)), calc(var(--y) * var(--leaf) - 6%)) rotate(0deg) scale(1.16);
+    transition-duration: 0.35s;
+    transition-delay: 0s;
+  }
+}
+
+/* Balão da Zuzu, enquanto os slides estão recolhidos. */
+.landing-page .hero-echo {
+  position: absolute;
+  left: calc(50% + var(--bird) * 0.36);
+  top: 6%;
+  z-index: 5;
+  max-width: 8.25rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: 1.125rem 1.125rem 1.125rem 0.25rem;
+  background: hsl(0 0% 100%);
+  color: hsl(var(--primary-deep));
+  font-size: 0.9375rem;
+  font-weight: 800;
+  line-height: 1.2;
+  text-align: left;
+  transform-origin: 0 100%;
+  animation: hero-echo 0.4s cubic-bezier(0.3, 1.5, 0.5, 1);
+}
+@media (min-width: 640px) {
+  .landing-page .hero-echo { max-width: none; padding: 0.75rem 1.25rem; border-radius: 1.75rem 1.75rem 1.75rem 0.375rem; font-size: 1.375rem; }
+}
+
+@keyframes hero-echo {
+  from { opacity: 0; transform: scale(0.5) rotate(-8deg); }
+}
+
+/* Zuzu: o penacho anda primeiro, depois as asas e o rosto. */
+.landing-page .zuzu { overflow: visible; pointer-events: none; }
+.landing-page .zuzu g { transform-box: view-box; }
+.landing-page .zuzu-body { transform-origin: 320px 620px; animation: zuzu-sway 5s ease-in-out infinite; }
+.landing-page .zuzu-crest { transform-origin: 322px 150px; transition: transform 0.4s cubic-bezier(0.34, 1.8, 0.5, 1); }
+.landing-page .zuzu-wing-open { transform-origin: 176px 376px; transition: transform 0.55s cubic-bezier(0.3, 1.5, 0.5, 1) 0.1s, opacity 0.12s linear 0.1s; }
+.landing-page .zuzu-wing-down { transform-origin: 150px 356px; transition: transform 0.35s ease 0.1s, opacity 0.12s linear 0.1s; }
+.landing-page .zuzu-pupils { transition: transform 0.3s ease 0.1s; }
+.landing-page .zuzu-mouth { transform-origin: 320px 340px; transition: transform 0.25s ease 0.12s; }
+.landing-page .zuzu-smile { opacity: 0; }
+.landing-page .zuzu-eyes { transform-origin: 320px 274px; animation: zuzu-blink 5.5s linear infinite; }
+
+.landing-page .zuzu[data-mood="apresentando"] .zuzu-crest { transform: scale(1.14); }
+.landing-page .zuzu[data-mood="apresentando"] .zuzu-wing-down { opacity: 0; transform: rotate(40deg); }
+.landing-page .zuzu[data-mood="ouvindo"] .zuzu-crest { transform: rotate(-9deg) scale(0.92); }
+.landing-page .zuzu[data-mood="ouvindo"] .zuzu-wing-open { opacity: 0; transform: rotate(-55deg) scale(0.6); }
+.landing-page .zuzu[data-mood="ouvindo"] .zuzu-mouth { transform: scaleY(0); }
+.landing-page .zuzu[data-mood="ouvindo"] .zuzu-pupils,
+.landing-page .zuzu[data-attentive] .zuzu-pupils { transform: translateY(17px); }
+
+@keyframes zuzu-sway {
+  0%, 100% { transform: rotate(-1.6deg); }
+  50% { transform: rotate(1.6deg); }
+}
+@keyframes zuzu-blink {
+  0%, 94%, 100% { transform: none; }
+  97% { transform: scaleY(0.08); }
 }
 
 /* Troca de aba: os painéis ocupam a mesma célula e um passa por cima do outro. */
