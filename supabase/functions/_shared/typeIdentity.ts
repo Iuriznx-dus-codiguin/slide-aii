@@ -7,6 +7,7 @@
 // fonte da lista `studio` são a assinatura do modelo Estúdio.
 // Módulo puro (Deno e Vite).
 
+import type { DeckDiagram } from "./arrangement.ts";
 import type { DeckLang } from "./deckLabels.ts";
 import type { DesignModel, IdentityId } from "./designModel.ts";
 import type { Domain, NarrativeActName } from "./sceneCatalog.ts";
@@ -32,10 +33,12 @@ export interface TypeIdentity {
   outline: readonly OutlineSection[];
   /** O que o texto deste tipo precisa ter (regra do prompt de conteúdo). */
   guidance: string;
+  /** Tom da paleta que a IA cria no modelo Original. */
+  palette: string;
   /** Rótulo do recado lateral (campo `aside`), por idioma. */
   aside: Record<DeckLang, string>;
   /** Diagramas do tipo, do mais ao menos indicado. */
-  diagrams: readonly string[];
+  diagrams: readonly DeckDiagram[];
   /** Protagonistas esperados em 10 slides. */
   mix: { photos: number; visuals: number; charts: number; metrics: number };
   fonts: Record<DesignModel, readonly FontPairingId[]>;
@@ -64,10 +67,11 @@ export const TYPE_IDENTITIES: Record<IdentityId, TypeIdentity> = {
       { act: "proof", job: "Revisão: perguntas para a turma responder" },
       { act: "climax", job: "Fecho com a ideia principal em uma frase" },
     ],
-    guidance: "Didático: frases curtas, um exemplo do dia a dia por conceito. Inclua um slide \"Palavras novas\" com 3 bullets \"Termo: explicação com uma comparação do cotidiano\" e um slide \"Revisão\" com 3-4 perguntas (as respostas vão em speaker_notes).",
+    guidance: "didática, com frases curtas e um exemplo do dia a dia por conceito. Inclua um slide \"Palavras novas\" com 3 cards (label = termo; detail = explicação com uma comparação do cotidiano) e um slide \"Revisão\" com 3-4 perguntas em bullets (as respostas vão em speaker_notes). aside = confusão comum que vale desfazer.",
+    palette: "alegre: fundo claro e dois destaques vivos e amigáveis",
     aside: { pt: "Não confunda", en: "Don't mix up", es: "No confundir" },
     diagrams: ["STEP_BY_STEP", "CYCLE", "SIDE_BY_SIDE", "LAYERED_VIEW", "SCALE_COMPARISON", "SEQUENCE", "TIMELINE"],
-    mix: { photos: 3, visuals: 3, charts: 1, metrics: 0 },
+    mix: { photos: 4, visuals: 3, charts: 1, metrics: 0 },
     fonts: {
       original: ["bold-display", "fraunces-warm", "dm-editorial", "unbounded-pop"],
       studio: ["school-round", "bold-display", "unbounded-pop"],
@@ -94,7 +98,8 @@ export const TYPE_IDENTITIES: Record<IdentityId, TypeIdentity> = {
       { act: "tension", job: "Limites do estudo" },
       { act: "climax", job: "Conclusão que responde à pergunta" },
     ],
-    guidance: "Sóbrio e impessoal: pergunta de pesquisa, método em etapas, resultados com medida, um slide de limites e conclusão que responde à pergunta. Cite só fontes que o usuário informou ou obras cuja existência você tem certeza; na dúvida, não cite.",
+    guidance: "sóbria e impessoal: pergunta de pesquisa, método em etapas, resultados com medida, um slide de limites e conclusão que responde à pergunta. aside = limite ou ressalva do dado mostrado.",
+    palette: "sóbria: fundo claro e um destaque escuro e fechado",
     aside: { pt: "Limites", en: "Limits", es: "Límites" },
     diagrams: ["PROCESS_FLOW", "CONCEPTUAL_MODEL", "SIDE_BY_SIDE", "TIMELINE", "FEATURE_COMPARISON", "PYRAMID", "EVOLUTION"],
     mix: { photos: 2, visuals: 3, charts: 2, metrics: 0 },
@@ -123,10 +128,11 @@ export const TYPE_IDENTITIES: Record<IdentityId, TypeIdentity> = {
       { act: "tension", job: "Limites e fontes de erro" },
       { act: "climax", job: "Conclusão: a hipótese se sustenta?" },
     ],
-    guidance: "Todo número com unidade e fonte (chart.unit e chart.source; em outros números, o campo source). Informe amostra e condições, separe medida de interpretação e inclua um slide de limites.",
+    guidance: "precisa: todo número com unidade e fonte; informe amostra e condições, separe medida de interpretação e inclua um slide de limites. aside = observação sobre como a medida foi feita.",
+    palette: "precisa: fundo muito claro ou muito escuro, destaque frio e um contraponto quente",
     aside: { pt: "Observação", en: "Note", es: "Observación" },
     diagrams: ["STEP_BY_STEP", "SEQUENCE", "BEFORE_AFTER", "SCALE_COMPARISON", "LAYERED_VIEW", "PYRAMID", "LOOP"],
-    mix: { photos: 2, visuals: 3, charts: 3, metrics: 1 },
+    mix: { photos: 3, visuals: 3, charts: 3, metrics: 1 },
     fonts: {
       original: ["mono-technical", "space-editorial", "minimal-clean", "modern-sans"],
       studio: ["lab-plex", "mono-technical", "space-editorial"],
@@ -151,10 +157,11 @@ export const TYPE_IDENTITIES: Record<IdentityId, TypeIdentity> = {
       { act: "tension", job: "Riscos e resposta prevista" },
       { act: "climax", job: "Decisão pedida e próximos passos" },
     ],
-    guidance: "Direto: a headline já diz a conclusão. Reúna os indicadores em metrics (2-4 números do mesmo assunto), roadmap com datas, riscos com a resposta prevista e, no fim, a decisão pedida.",
+    guidance: "direta: a headline já diz a conclusão. Indicadores do período reunidos em metrics, roadmap com datas, riscos com a resposta prevista e, no fim, a decisão pedida. aside = ponto de atenção.",
+    palette: "institucional: fundo claro, destaque profundo e o segundo só para chamar atenção",
     aside: { pt: "Atenção", en: "Watch out", es: "Atención" },
     diagrams: ["TIMELINE", "PIPELINE", "SIDE_BY_SIDE", "WORKFLOW", "FEATURE_COMPARISON", "FUNNEL", "PROCESS_FLOW"],
-    mix: { photos: 2, visuals: 3, charts: 2, metrics: 1 },
+    mix: { photos: 3, visuals: 3, charts: 2, metrics: 1 },
     fonts: {
       original: ["modern-sans", "minimal-clean", "space-editorial", "bold-display"],
       studio: ["corporate-jakarta", "modern-sans", "minimal-clean"],
@@ -175,11 +182,13 @@ export const TYPE_IDENTITIES: Record<IdentityId, TypeIdentity> = {
       { act: "tension", job: "O desejo ou a dor do público" },
       { act: "journey", job: "A promessa, em uma linha" },
       { act: "proof", job: "Prova concreta de que funciona" },
+      { act: "tension", job: "Antes e depois para quem experimenta" },
       { act: "journey", job: "A oferta e o que está incluído" },
       { act: "journey", job: "Calendário ou canais da campanha" },
       { act: "climax", job: "Chamada para ação" },
     ],
-    guidance: "Ousado e curto: headline de até 4 palavras, benefício antes da característica, uma prova concreta e uma chamada para ação no último slide.",
+    guidance: "ousada e curta: headline de até 4 palavras, benefício antes da característica, uma prova concreta e uma chamada para ação no último slide. aside = o detalhe que convence.",
+    palette: "vibrante: contraste máximo e dois destaques saturados",
     aside: { pt: "Destaque", en: "Highlight", es: "Destacado" },
     diagrams: ["FUNNEL", "BEFORE_AFTER", "LOOP", "TIMELINE", "PROGRESSION", "SIDE_BY_SIDE", "PIPELINE"],
     mix: { photos: 4, visuals: 2, charts: 1, metrics: 1 },
@@ -203,14 +212,15 @@ export const TYPE_IDENTITIES: Record<IdentityId, TypeIdentity> = {
       { act: "tension", job: "O ponto de vista de quem conta" },
       { act: "journey", job: "Abertura da primeira parte" },
       { act: "journey", job: "Cena ou detalhe que marca" },
-      { act: "journey", job: "Galeria com três imagens" },
+      { act: "journey", job: "Três recortes do tema, lado a lado" },
       { act: "proof", job: "Como foi feito" },
       { act: "climax", job: "Fecho autoral, em uma frase" },
     ],
-    guidance: "Autoral: imagem antes de texto e frases curtas. Abra as partes com slide_type section_divider, inclua um slide com gallery (3 fotos) quando houver imagens e feche com uma frase própria.",
+    guidance: "autoral: imagem antes de texto, frases curtas, partes abertas com slide_type \"section_divider\" e um fecho com frase própria. aside = bastidor ou nota pessoal.",
+    palette: "autoral: combinação inesperada, com um destaque que surpreende",
     aside: { pt: "Nota", en: "Note", es: "Nota" },
     diagrams: ["SIDE_BY_SIDE", "STEP_BY_STEP", "EVOLUTION", "LOOP", "CONCEPTUAL_MODEL", "SEQUENCE", "BEFORE_AFTER"],
-    mix: { photos: 4, visuals: 2, charts: 0, metrics: 0 },
+    mix: { photos: 4, visuals: 2, charts: 1, metrics: 0 },
     fonts: {
       original: ["instrument-luxe", "syne-editorial", "kinetic-brutal", "fraunces-warm"],
       studio: ["instrument-luxe", "syne-editorial", "fraunces-warm"],
@@ -236,10 +246,11 @@ export const TYPE_IDENTITIES: Record<IdentityId, TypeIdentity> = {
       { act: "journey", job: "Time e por que ele" },
       { act: "climax", job: "O pedido: quanto e para quê" },
     ],
-    guidance: "Narrativa de investimento: problema, solução, mercado, tração, time e pedido (quanto e para quê). Só use números que o usuário informou ou que tenham fonte; sem o número, descreva sem inventar e avise em speaker_notes.",
+    guidance: "narrativa de investimento: problema, solução, mercado, tração, time e pedido (quanto e para quê). Números da empresa, só os que o usuário informou; faltando, descreva sem número e avise em speaker_notes. aside = por que isso importa para quem investe.",
+    palette: "moderna: fundo escuro e um destaque luminoso",
     aside: { pt: "Por quê", en: "Why", es: "Por qué" },
     diagrams: ["BEFORE_AFTER", "PIPELINE", "FEATURE_COMPARISON", "PYRAMID", "TIMELINE", "PROGRESSION", "FUNNEL"],
-    mix: { photos: 2, visuals: 3, charts: 2, metrics: 1 },
+    mix: { photos: 3, visuals: 3, charts: 1, metrics: 1 },
     fonts: {
       original: ["neo-futurist", "space-editorial", "bold-display", "unbounded-pop"],
       studio: ["neo-futurist", "space-editorial", "archivo-poster"],
@@ -266,12 +277,7 @@ export function studioPalette(id: IdentityId, domain: Domain | undefined, seed: 
   return theme;
 }
 
-/**
- * Diagramas oferecidos à IA nesta apresentação: os do tipo mais os que o
- * assunto pede. Cada tipo enxerga uma parte do catálogo, o que varia os decks
- * sem aumentar o prompt.
- */
-const DIAGRAMS_BY_DOMAIN: Partial<Record<Domain, readonly string[]>> = {
+const DIAGRAMS_BY_DOMAIN: Partial<Record<Domain, readonly DeckDiagram[]>> = {
   history: ["TIMELINE", "EVOLUTION"],
   geography: ["LAYERED_VIEW", "SCALE_COMPARISON"],
   science: ["CYCLE", "LAYERED_VIEW"],
@@ -286,7 +292,20 @@ const DIAGRAMS_BY_DOMAIN: Partial<Record<Domain, readonly string[]>> = {
   business: ["TIMELINE", "FUNNEL"],
 };
 
-export function diagramsFor(id: IdentityId, domain: Domain | undefined): string[] {
-  const basics = ["TIMELINE", "PROCESS_FLOW", "SIDE_BY_SIDE"];
-  return [...new Set([...TYPE_IDENTITIES[id].diagrams, ...((domain && DIAGRAMS_BY_DOMAIN[domain]) ?? []), ...basics])];
+const ALWAYS: readonly DeckDiagram[] = ["TIMELINE", "PROCESS_FLOW", "SIDE_BY_SIDE"];
+
+/**
+ * Diagramas oferecidos à IA nesta apresentação: os do tipo mais os que o
+ * assunto pede. Cada tipo enxerga uma parte do catálogo, o que varia os decks
+ * sem aumentar o prompt.
+ */
+export function diagramsFor(id: IdentityId, domain?: Domain): DeckDiagram[] {
+  return [...new Set([...TYPE_IDENTITIES[id].diagrams, ...((domain && DIAGRAMS_BY_DOMAIN[domain]) ?? []), ...ALWAYS])];
+}
+
+/** Seções do tipo distribuídas em `count` slides, na ordem; a última sempre fecha. */
+export function outlineFor(id: IdentityId, count: number): OutlineSection[] {
+  const { outline } = TYPE_IDENTITIES[id];
+  const end = outline.length - 1;
+  return Array.from({ length: Math.max(0, count) }, (_, i) => outline[count === 1 ? end : Math.round((i * end) / (count - 1))]);
 }

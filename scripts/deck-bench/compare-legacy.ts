@@ -7,8 +7,11 @@
 //
 // Opções: --ref 456626a (versão de referência), --themes auto,..., --par 6 e
 // --out pasta (padrão: node_modules/.cache/deck-bench/antigos).
+// As capturas da versão de referência não mudam: ficam guardadas e a segunda
+// execução só desenha a versão atual (--fresh 1 refaz).
 import { execFileSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -22,6 +25,7 @@ const SAME = 0.0002;
 const OUT = resolve(arg("out", join(CACHE, "antigos")));
 // Fora de node_modules: o Node não executa TypeScript lá dentro.
 const OLD = join(tmpdir(), `deck-bench-${REF}`);
+const SAVED = join(CACHE, `antes-${REF}`);
 const here = dirname(fileURLToPath(import.meta.url));
 
 if (!existsSync(join(OLD, "src"))) {
@@ -59,29 +63,41 @@ const browser = await launch();
 const different: { where: string; share: number }[] = [];
 rmSync(OUT, { recursive: true, force: true });
 mkdirSync(OUT, { recursive: true });
+if (arg("fresh", "0") === "1") rmSync(SAVED, { recursive: true, force: true });
+mkdirSync(SAVED, { recursive: true });
 try {
-  const old = new Map<Page, Page>();
+  // A página da versão antiga só abre quando falta alguma captura dela.
+  const old = new Map<Page, Promise<Page>>();
   await pool(jobs, +arg("par", "6"), async () => {
     const now = await openPage(browser, after.url);
-    const then = await openPage(browser, before.url);
-    old.set(now.page, then.page);
-    now.context.on("close", () => void then.context.close().catch(() => {}));
+    now.context.on("close", () => void old.get(now.page)?.then((p) => p.context().close()).catch(() => {}));
     return now;
   }, async ({ deck, i }, page) => {
     // Slides com foto usam o quadro final das animações (o "menos movimento"
     // deles foi corrigido de propósito); os demais, o quadro parado.
     const input = { slide: deck.slides[i], themeId: deck.theme, fontId: deck.fontId, dynamicTheme: deck.dynamicTheme, index: i, noAnimate: !deck.slides[i].content.image_url };
-    const then = old.get(page)!;
-    await Promise.all([show(page, input), show(then, input)]);
-    const capture = () => Promise.all([then.screenshot({ type: "png" }), page.screenshot({ type: "png" })]);
-    let [a, b] = await capture();
-    let share = await difference(page, a, b);
+    const saved = join(SAVED, `${createHash("sha1").update(JSON.stringify(input)).digest("hex")}.png`);
+    const thenPage = () => {
+      if (!old.has(page)) old.set(page, openPage(browser, before.url).then((o) => o.page));
+      return old.get(page)!;
+    };
+    const shot = (p: Page) => p.screenshot({ type: "png" });
+    const compare = async (a: Buffer, b: Buffer) => (a.equals(b) ? 0 : difference(page, a, b));
+    const [a0, b0] = await Promise.all([
+      existsSync(saved) ? readFileSync(saved) : thenPage().then(async (p) => (await show(p, input), shot(p))),
+      show(page, input).then(() => shot(page)),
+    ]);
+    let a = a0, b = b0;
+    let share = await compare(a, b);
     // Gráfico ainda se desenhando com a máquina ocupada: confere de novo antes de acusar.
     if (share > SAME) {
+      const then = await thenPage();
+      await show(then, input);
       await page.waitForTimeout(1200);
-      [a, b] = await capture();
-      share = await difference(page, a, b);
+      [a, b] = await Promise.all([shot(then), shot(page)]);
+      share = await compare(a, b);
     }
+    writeFileSync(saved, a);
     if (share > SAME) {
       const name = `${deck.slug}_${String(i + 1).padStart(2, "0")}`;
       writeFileSync(join(OUT, `${name}_antes.png`), a);

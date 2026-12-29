@@ -61,6 +61,7 @@ import { ensureReadableTheme } from "../_shared/qualityGate.ts";
 import { resolveTheme } from "../_shared/themes.ts";
 import { autoFontForContext, resolveFontPairingId } from "../_shared/typography.ts";
 import { designMark, normalizeDesignModel } from "../_shared/designModel.ts";
+import { studioPalette } from "../_shared/typeIdentity.ts";
 import {
   budgetModeFromUsd,
   estimateAiImageUsd,
@@ -684,6 +685,7 @@ Deno.serve(async (req) => {
           depthText: depthGuide(body.textDepth),
           textDepth: body.textDepth ?? "balanced",
           presenterNames,
+          designModel,
         },
         creativeBrief,
         storyOutline,
@@ -701,9 +703,13 @@ Deno.serve(async (req) => {
       aiDeckTitle = content.deck_title;
       deckTitle = resolveDeckTitle(body.title, content.deck_title, body.language);
 
-      // Tema da IA só com "De acordo com o tema": com paleta fixa, a escolha
-      // do usuário vale (antes a paleta da IA era gravada mesmo assim).
-      dynamicTheme = isAutoTheme ? ensureReadableTheme(content.dynamic_theme as { bg?: string; text?: string } | null).theme ?? null : null;
+      // O id da geração varia a composição de quem gera de novo o mesmo tema.
+      const design = designMark(designModel, body.type, deckTitle.title, { salt: attemptRef, language: body.language });
+      // Com paleta fixa, vale a escolha do usuário. Em "De acordo com o tema",
+      // o Estúdio usa a paleta do tipo para o assunto; o Original, a da IA.
+      dynamicTheme = !isAutoTheme ? null
+        : designModel === "studio" ? { ...studioPalette(design.identity, creativeBrief.domain, design.seed) }
+        : ensureReadableTheme(content.dynamic_theme as { bg?: string; text?: string } | null).theme ?? null;
       const palette = resolveTheme(body.theme, dynamicTheme as any);
 
       const tResolve = Date.now();
@@ -719,8 +725,7 @@ Deno.serve(async (req) => {
           budgetMode,
           textDepth: body.textDepth ?? "balanced",
           palette: { bg: palette.bg, text: palette.text, accent: palette.accent, accent2: palette.accent2 },
-          // O id da geração varia a composição de quem gera de novo o mesmo tema.
-          design: designMark(designModel, body.type, deckTitle.title, { salt: attemptRef, language: body.language }),
+          design,
           userText: `${body.title}\n${body.description ?? ""}`,
         },
       });
