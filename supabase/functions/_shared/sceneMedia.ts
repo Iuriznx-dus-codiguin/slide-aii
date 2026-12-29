@@ -134,6 +134,12 @@ export function assetsOf(content: Record<string, unknown> | null | undefined): S
   return [content?.asset as SlideAsset | undefined, ...gallery.map((g) => g?.asset)].filter((a): a is SlideAsset => !!a);
 }
 
+/** URLs das fotos do slide: a principal e as da galeria. */
+export function imageUrlsOf(content: Record<string, unknown> | null | undefined): string[] {
+  const gallery = Array.isArray(content?.gallery) ? (content!.gallery as { image_url?: unknown }[]) : [];
+  return [content?.image_url, ...gallery.map((g) => g?.image_url)].filter((u): u is string => typeof u === "string" && u.length > 0);
+}
+
 /** Proporção pedida ao provedor: recorte lateral é quadrado; o resto é 16:9 nativo. */
 export function mediaAspectFor(layout: string | null | undefined, kind: AssetKind): "16:9" | "1:1" {
   if (kind === "cutout" && (layout === "image-left" || layout === "image-right" || layout === "two-columns" || layout === "visual-hero")) return "1:1";

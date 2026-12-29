@@ -8,7 +8,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { AI_ENDPOINTS, TEXT_STAGES } from "../_shared/modelRegistry.ts";
 
-import { speechesByPosition } from "./lib.ts";
+import { speechesByPosition, spokenContent } from "./lib.ts";
 const OFFLINE_MESSAGE = "Esta apresentação está fora do ar. Reative um plano ou compre créditos para restaurá-la.";
 
 const corsHeaders = {
@@ -129,7 +129,7 @@ REGRAS:
 - Nunca invente dados que não estejam no slide.
 
 SLIDES ALVO:
-${targets.map((s: any) => `--- SLIDE ${s.position + 1} ---\n${JSON.stringify(s.content ?? {}).slice(0, 1200)}`).join("\n")}`;
+${targets.map((s: any) => `--- SLIDE ${s.position + 1} ---\n${spokenContent(s.content)}`).join("\n")}`;
 
   const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
   if (!LOVABLE_API_KEY) return json({ error: "IA não configurada." }, 500);

@@ -13,24 +13,24 @@
 // O formulário manda: tipo, tema, gráficos, imagens, slide dinâmico e
 // profundidade dos textos.
 
-import { arrangementOf, DECK_DIAGRAMS, fitsBeside, type Arrangement, type ArrangementContent, type DeckDiagram } from "./arrangement.ts";
+import { arrangementOf, DECK_DIAGRAMS, fitsBeside, numberSlides, type Arrangement, type ArrangementContent, type DeckDiagram } from "./arrangement.ts";
 import { chartToBullets, sanitizeChart, type ChartSpec } from "./chartSpec.ts";
-import type { CardItem, GalleryPhoto, Metric } from "./deckFields.ts";
+import { appendNotes, cardLine, dashed, isV1Diagram, metricLine, readCards, readMetrics, readShots, record, resolveDiagram } from "./deckContent.ts";
+import type { GalleryPhoto } from "./deckFields.ts";
 import { DECK_LABELS } from "./deckLabels.ts";
 import { designMark, type DesignMark } from "./designModel.ts";
-import { citesSource, comesFromUser, isMadeUpSource, isNamedAuthor, sourcesInRequest, uniqueSources } from "./honesty.ts";
+import { comesFromUser, isNamedAuthor, sourcesInRequest, uniqueSources, unsourcedNumbers } from "./honesty.ts";
 import type { ImageRecipe } from "./imageDirector.ts";
 import { createLayoutPicker, type LayoutOption } from "./layoutPicker.ts";
 import type { BudgetMode } from "./modelRegistry.ts";
 import type { MotionSpec } from "./motionPresets.ts";
 import { fitToCapacity } from "./qualityGate.ts";
 import type { Domain, NarrativeActName } from "./sceneCatalog.ts";
-import { isSceneIcon } from "./sceneIcons.ts";
 import { SCENE_ENGINE_VERSION, type SlideAsset } from "./sceneMedia.ts";
 import { deriveAnimationIntent, INTENT_ALTERNATIVE, pickBackground, SLIDE_TYPES, str, strList } from "./sceneResolver.ts";
 import { deckCapacity, wordCount, type TextDepth } from "./textMetrics.ts";
 import { identityOf } from "./typeIdentity.ts";
-import { checkCommand, resolveCommandChain, sanitizeVisual, type SceneVisual } from "./visualBlock.ts";
+import { checkCommand, type SceneVisual } from "./visualBlock.ts";
 import { getCommand, type VisualCommandSpec } from "./visualCommands.ts";
 
 /** Diagramas que o motor principal oferece à IA (nativos e sem custo de imagem). */
@@ -57,11 +57,6 @@ export const V1_VISUAL_CONTRACTS: Record<DeckDiagram, string> = {
   SCALE_COMPARISON: "2-5 itens com value numérico real e unit; label, detail",
   LAYERED_VIEW: "3-6 camadas do topo à base; label = camada; detail",
 };
-
-const isDeckDiagram = (id: string): id is DeckDiagram => (DECK_DIAGRAMS as readonly string[]).includes(id);
-
-/** Diagrama aceito nos slides com marca (também os fallbacks da cadeia, como SEQUENCE). */
-export const isV1Diagram = (spec: VisualCommandSpec): boolean => spec.mvp && isDeckDiagram(spec.id);
 
 /** Desenhos que rendem mais na largura toda; os outros preferem a coluna ao lado do título. */
 const WIDE_FIRST: readonly string[] = ["TIMELINE", "PROCESS_FLOW", "SEQUENCE", "PIPELINE", "SIDE_BY_SIDE", "BEFORE_AFTER"];
@@ -133,44 +128,7 @@ export interface ComposeReport {
   unsourced: number;
 }
 
-// ────────────────────────────────────────────────────────────────
-// Leitura da resposta da IA
-// ────────────────────────────────────────────────────────────────
-
 const words = (s: string | undefined) => wordCount(s);
-const record = (v: unknown): Record<string, unknown> => (v && typeof v === "object" ? (v as Record<string, unknown>) : {});
-const listOf = <T,>(raw: unknown, read: (r: Record<string, unknown>) => T | null, max: number): T[] =>
-  (Array.isArray(raw) ? raw : []).map((it) => read(record(it))).filter((x): x is T => x !== null).slice(0, max);
-
-/** Um parágrafo a mais nas notas do orador. */
-const appendNotes = (notes: string | undefined, extra: string | undefined): string | undefined => {
-  const e = extra?.trim();
-  if (!e) return notes;
-  return notes ? `${notes}\n\n${e}` : e;
-};
-const dashed = (items: string[]) => items.map((x) => `• ${x}`).join("\n");
-const cardLine = (c: CardItem) => (c.detail ? `${c.label}: ${c.detail}` : c.label);
-
-const readCard = (r: Record<string, unknown>): CardItem | null => {
-  const label = str(r.label, 70), detail = str(r.detail, 260);
-  if (!label) return detail ? { label: detail } : null;
-  return { label, ...(detail ? { detail } : {}), ...(isSceneIcon(r.icon) ? { icon: r.icon } : {}) };
-};
-const readMetric = (r: Record<string, unknown>): Metric | null => {
-  const value = str(r.value, 16), label = str(r.label, 120);
-  return value && label ? { value, label } : null;
-};
-
-/** Diagrama válido, já pela cadeia de fallback do motor de cenas. */
-function resolveDiagram(raw: unknown, includeCharts: boolean): { visual: SceneVisual | null; invalid: boolean; cut: string[] } {
-  const clean = sanitizeVisual(raw);
-  if (!clean) return { visual: null, invalid: raw !== undefined && raw !== null, cut: [] };
-  const res = resolveCommandChain(clean, (spec) => isV1Diagram(spec) && (includeCharts || !spec.dataVisual));
-  if (!res.visual) return { visual: null, invalid: true, cut: [] };
-  // Itens além do que o desenho comporta seguem nas notas.
-  const cut = clean.items.slice(res.visual.items.length).map((it) => cardLine(it));
-  return { visual: { ...res.visual, render_mode: "native" }, invalid: false, cut };
-}
 
 /** Troca o diagrama que já apareceu no deck por um de mesmo sentido e outro desenho. */
 function varyDiagram(visual: SceneVisual, used: ReadonlyMap<string, number>): SceneVisual {
@@ -335,8 +293,8 @@ export function composeDeck(input: ComposeInput): { slides: ComposedSlide[]; rep
     let stat_label = str(ai.stat_label, 220);
     let quote_text = str(ai.quote_text, 600);
     const quote_author = str(ai.quote_author, 140);
-    let metrics = listOf(ai.metrics, readMetric, 4);
-    let cards = listOf(ai.cards, readCard, 6);
+    let metrics = readMetrics(ai.metrics);
+    let cards = readCards(ai.cards);
     const aside = str(ai.aside, 220);
     let source = str(ai.source, 160);
 
@@ -358,7 +316,7 @@ export function composeDeck(input: ComposeInput): { slides: ComposedSlide[]; rep
     if (diagram.invalid) {
       report.dropped.invalid_visuals++;
       // O conteúdo de um diagrama recusado nunca some: vira tópicos.
-      if (!bullets?.length) bullets = listOf(record(ai.visual).items, readCard, 6).map(cardLine);
+      if (!bullets?.length) bullets = readCards(record(ai.visual).items).map(cardLine);
     }
     let chart: ChartSpec | null = null;
     if (ai.chart) {
@@ -366,10 +324,7 @@ export function composeDeck(input: ComposeInput): { slides: ComposedSlide[]; rep
       else if (!(chart = sanitizeChart(ai.chart))) report.dropped.invalid_charts++;
     }
     const query = str(ai.image_query, 120);
-    const shots = listOf(ai.gallery, (r) => {
-      const q = str(r.image_query ?? r.query, 120);
-      return q ? { image_query: q, caption: str(r.caption, 70) } : null;
-    }, 4);
+    const shots = readShots(ai.gallery);
     if ((query || shots.length) && !options.includeImages) report.dropped.images_disabled++;
     if (!bullets?.length) bullets = undefined;
 
@@ -400,7 +355,7 @@ export function composeDeck(input: ComposeInput): { slides: ComposedSlide[]; rep
       notes = appendNotes(notes, dashed(chartToBullets(chart)));
       chart = null;
     }
-    if (metrics.length && element !== "metrics") notes = appendNotes(notes, dashed(metrics.map((m) => `${m.value} — ${m.label}`)));
+    if (metrics.length && element !== "metrics") notes = appendNotes(notes, dashed(metrics.map(metricLine)));
     if (element !== "quote" && quote_text) {
       notes = appendNotes(notes, `${labels.notes.quote}: "${quote_text}" — ${quote_author}`);
       quote_text = undefined;
@@ -440,8 +395,8 @@ export function composeDeck(input: ComposeInput): { slides: ComposedSlide[]; rep
     }
     const claims = element === "stat" ? [stat_value!] : element === "metrics" ? metrics.map((m) => m.value) : [];
     const claimText = `${headline} ${subtitle ?? ""} ${stat_label ?? ""} ${body_text ?? ""} ${metrics.map((m) => m.label).join(" ")}`;
-    const doubtful = claims.filter((v) => /\d/.test(v) && !comesFromUser(v, options.userText));
-    if (doubtful.length && (!source || isMadeUpSource(source)) && !citesSource(claimText)) {
+    const doubtful = unsourcedNumbers(claims, { source, text: claimText, userText: options.userText });
+    if (doubtful.length) {
       notes = appendNotes(notes, labels.notes.checkNumber(doubtful.join(", ")));
       report.unsourced++;
     }
@@ -467,9 +422,8 @@ export function composeDeck(input: ComposeInput): { slides: ComposedSlide[]; rep
       bullets = bullets!.slice(0, 6);
     }
     const gallery: GalleryPhoto[] = element === "gallery" ? shots.map((g) => ({
-      image_query: g.image_query,
+      ...g,
       image_url: null,
-      ...(g.caption ? { caption: g.caption } : {}),
       asset: photoAsset(g.image_query, `${g.image_query} — ${headline}`, options, brief, "PHOTO", false),
     })) : [];
     const shape: ArrangementContent = {
@@ -567,22 +521,10 @@ export function composeDeck(input: ComposeInput): { slides: ComposedSlide[]; rep
     prevIntent = intent;
   }
 
-  // O número da parte só ajuda quando há mais de uma.
-  const sections = out.filter((s) => s.layout_template === "section");
-  if (sections.length > 1) sections.forEach((s, k) => { s.content.section = k + 1; });
-  return { slides: out, report };
+  return { slides: numberSlides(out), report };
 }
 
 /** Os diagramas oferecidos à IA estão no registro e são nativos (teste de paridade). */
 export function v1DiagramSpecs(): VisualCommandSpec[] {
   return V1_VISUAL_COMMANDS.map((id) => getCommand(id)).filter((s): s is VisualCommandSpec => !!s && isV1Diagram(s));
 }
-
-/** O conteúdo do diagrama cumpre o contrato do comando? (validação usada pelo chat). */
-export function diagramIsValid(visual: SceneVisual): boolean {
-  const spec = getCommand(visual.command);
-  return !!spec && isV1Diagram(spec) && checkCommand(spec, visual).ok;
-}
-
-/** Converte o gráfico recusado em bullets (reexportado para o chat-editor). */
-export { chartToBullets };

@@ -7,6 +7,7 @@
 
 import { sanitizeChart } from "./chartSpec.ts";
 import type { CardItem, DeckFields, GalleryPhoto } from "./deckFields.ts";
+import { readDesign } from "./designModel.ts";
 import type { SlideAsset } from "./sceneMedia.ts";
 import type { SceneVisual } from "./visualBlock.ts";
 
@@ -87,7 +88,8 @@ export function sceneOf({ type, layout, c }: SlideShape): SceneName | null {
   if (type === "title_slide" || layout === "title-only" || layout === "split-hero") return "cover";
   if (canDraw(c.visual) || c.chart || c.cards?.length || c.metrics?.length) return null;
   const list = !!c.bullets?.length, stat = !!c.stat_value, quote = !!c.quote_text;
-  if (layout === "gallery" && !stat && !quote && photosOf(c).length >= 2) return "gallery";
+  // Com duas fotos ou mais, só a galeria mostra todas.
+  if (!stat && !quote && photosOf(c).length >= 2) return "gallery";
   if (layout === "stat-highlight" && stat && !quote) return "stat";
   if (layout === "quote" && quote && !stat && !list) return "quote";
   if (stat || quote) return null;
@@ -121,4 +123,36 @@ export function arrangementOf(slide: SlideShape): Arrangement {
   const cards = !c.body_text && !c.stat_value && !c.quote_text && layout !== "title-content" ? cardsFrom(c.bullets) : null;
   if (cards) return framed("cards", cardsBeside(cards.length, variant) ? "beside" : "under");
   return framed("text", variant === "b" ? "beside" : "under");
+}
+
+/** Slide como o compositor e o editor o guardam. */
+export interface DeckRow { slide_type: string; layout_template: string; content?: unknown }
+export const shapeOf = (s: DeckRow): SlideShape => ({ type: s.slide_type, layout: s.layout_template, c: (s.content ?? {}) as ArrangementContent });
+
+/** O slide mostra um gráfico, um diagrama ou uma foto que se cita como figura? */
+function isFigure(slide: SlideShape): boolean {
+  const scene = sceneOf(slide);
+  return (!scene || scene === "full-image") && (canDraw(slide.c.visual) || !!sanitizeChart(slide.c.chart) || !!photoOf(slide.c));
+}
+
+/**
+ * Numera as partes e as figuras na ordem atual dos slides. Slide que já está
+ * certo volta o mesmo objeto; apresentação antiga (sem marca) não muda.
+ */
+export function numberSlides<T extends DeckRow>(slides: T[]): T[] {
+  const shapes = slides.map((s) => (readDesign(s.content) ? shapeOf(s) : null));
+  // O número da parte só ajuda quando há mais de uma.
+  const parts = shapes.filter((s) => s && sceneOf(s) === "section").length;
+  let part = 0, fig = 0, changed = false;
+  const out = slides.map((slide, i) => {
+    const shape = shapes[i];
+    if (!shape) return slide;
+    const section = parts > 1 && sceneOf(shape) === "section" ? ++part : undefined;
+    const figure = isFigure(shape) ? ++fig : undefined;
+    const { section: oldSection, figure: oldFigure, ...content } = slide.content as DeckFields;
+    if (section === oldSection && figure === oldFigure) return slide;
+    changed = true;
+    return { ...slide, content: { ...content, ...(section ? { section } : {}), ...(figure ? { figure } : {}) } };
+  });
+  return changed ? out : slides;
 }

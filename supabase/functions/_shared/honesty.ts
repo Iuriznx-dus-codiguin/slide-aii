@@ -45,6 +45,19 @@ export function comesFromUser(value: string | number | readonly number[], userTe
 export const citesSource = (text: string | undefined): boolean =>
   !!text && /\b(?:1[89]|20)\d{2}\b|\b(?:segundo|conforme|de acordo com|fonte|according to|source|segun|fuente)\b/i.test(text);
 
+/** O texto saiu do que o usuário escreveu? (a maioria das palavras longas está lá) */
+export function typedByUser(text: string, userText: string | undefined): boolean {
+  const known = new Set(titleKey(userText ?? "").split(" "));
+  const long = titleKey(text).split(" ").filter((w) => w.length > 3);
+  return long.length > 0 && long.filter((w) => known.has(w)).length / long.length >= 0.6;
+}
+
+/** Números do slide que não vieram do usuário e não dizem de onde são. */
+export function unsourcedNumbers(values: readonly string[], from: { source?: string | null; text: string; userText?: string }): string[] {
+  if ((from.source && !isMadeUpSource(from.source)) || citesSource(from.text)) return [];
+  return values.filter((v) => /\d/.test(v) && !comesFromUser(v, from.userText));
+}
+
 /** Fontes que o usuário informou no pedido: endereços e trechos "Fontes: …". */
 export function sourcesInRequest(text: string | undefined): string[] {
   if (!text) return [];

@@ -5,28 +5,64 @@
 // apresentação já cobrada. Agora o servidor grava o deck com os ativos
 // pendentes (content.asset.status = "pending") e é o Editor que os resolve:
 //   • pega os slides pendentes e chama fetch-image com a concorrência atual (5);
-//   • grava cada URL assim que chega (não espera o lote inteiro);
+//   • grava cada slide assim que as fotos dele chegam (não espera o lote inteiro);
+//   • um slide pode ter várias (a principal e as da galeria): buscam juntas e
+//     são gravadas de uma vez, para uma não apagar a outra;
 //   • se a aba fechar, o que faltou continua "pending" no banco e é retomado
 //     na próxima abertura.
 // Visuais nativos já aparecem completos; mídia pendente usa o placeholder do
 // próprio comando até a imagem chegar.
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { fetchSlideAsset } from "@/lib/slideImage";
-import type { SlideAsset } from "../../supabase/functions/_shared/sceneMedia.ts";
+import type { GalleryPhoto } from "../../supabase/functions/_shared/deckFields.ts";
+import { imageUrlsOf, type SlideAsset } from "../../supabase/functions/_shared/sceneMedia.ts";
 
 export interface AssetSlide {
   id: string;
   content: any;
 }
 
+/** O que mudou no `content` do slide: a foto principal, a galeria ou as duas. */
 export interface AssetPatch {
-  image_url: string | null;
-  asset: SlideAsset;
+  image_url?: string | null;
+  asset?: SlideAsset;
+  gallery?: GalleryPhoto[];
 }
 
+/** Uma foto do slide com pedido de mídia; `at` é a posição na galeria (-1 = principal). */
+interface Shot { at: number; asset: SlideAsset; url: string | null; query?: string }
+interface Settled { shot: Shot; url: string | null; asset: SlideAsset }
+
 /** Identidade do pedido de mídia (sem o estado da resolução). */
-const assetKey = (a: SlideAsset | undefined) => (a ? JSON.stringify({ ...a, status: undefined, attempts: undefined }) : "");
+const assetKey = (a: SlideAsset) => JSON.stringify({ ...a, status: undefined, attempts: undefined });
+
+export function shotsOf(content: AssetSlide["content"]): Shot[] {
+  const gallery: GalleryPhoto[] = Array.isArray(content?.gallery) ? content.gallery : [];
+  return [
+    ...(content?.asset ? [{ at: -1, asset: content.asset, url: content.image_url ?? null, query: content.asset.query ?? content.image_query }] : []),
+    ...gallery.flatMap((g, at) => (g?.asset ? [{ at, asset: g.asset, url: g.image_url ?? null, query: g.asset.query ?? g.image_query }] : [])),
+  ];
+}
+const pendingOf = (content: AssetSlide["content"]) => shotsOf(content).filter((s) => s.asset.status === "pending");
+
+/**
+ * Leva as fotos resolvidas ao conteúdo atual do slide. Se a pessoa trocou a
+ * imagem ou o pedido enquanto a busca rodava, a escolha dela vale; foto que só
+ * mudou de lugar na galeria é achada pelo pedido.
+ */
+export function settleShots(content: AssetSlide["content"], settled: Settled[]): AssetPatch | null {
+  const open = shotsOf(content);
+  const patch: AssetPatch = {};
+  for (const { shot, url, asset } of settled) {
+    const i = open.findIndex((s) => (s.at < 0) === (shot.at < 0) && s.url === shot.url && assetKey(s.asset) === assetKey(shot.asset));
+    if (i < 0) continue;
+    const [{ at }] = open.splice(i, 1);
+    if (at < 0) Object.assign(patch, { image_url: url, asset });
+    else (patch.gallery ??= [...content.gallery])[at] = { ...content.gallery[at], image_url: url, asset };
+  }
+  return Object.keys(patch).length ? patch : null;
+}
 
 /**
  * Uma aba por vez resolve cada slide. Editor e visualizador do dono abertos
@@ -39,12 +75,10 @@ const withSlideLock = <T,>(slideId: string, fn: () => Promise<T>): Promise<T> =>
   return locks ? locks.request(`slideai-asset:${slideId}`, fn) as Promise<T> : fn();
 };
 
-/** O que está gravado agora para o slide (outra aba pode já ter resolvido). */
-const storedAsset = async (slideId: string): Promise<AssetPatch | null> => {
+/** Fotos já resolvidas no banco para o slide (outra aba pode ter chegado antes). */
+const storedShots = async (slideId: string): Promise<Shot[]> => {
   const { data } = await supabase.from("slides").select("content").eq("id", slideId).maybeSingle();
-  const content = (data?.content ?? null) as { image_url?: string | null; asset?: SlideAsset } | null;
-  if (!content?.asset || content.asset.status === "pending") return null;
-  return { image_url: content.image_url ?? null, asset: content.asset };
+  return shotsOf(data?.content).filter((s) => s.asset.status !== "pending");
 };
 
 const CONCURRENCY = 5;
@@ -68,71 +102,67 @@ export function useProgressiveAssets(opts: {
   const usedQueries = useRef(new Set<string>());
   const slidesRef = useRef(slides);
   const onResolvedRef = useRef(onResolved);
-  const [running, setRunning] = useState(0);
-  const [done, setDone] = useState(0);
 
   useEffect(() => { slidesRef.current = slides; onResolvedRef.current = onResolved; });
 
   // URLs já exibidas no deck entram no "evitar" da Pexels.
   useEffect(() => {
-    for (const s of slides) if (s.content?.image_url) usedUrls.current.add(s.content.image_url);
+    for (const s of slides) for (const url of imageUrlsOf(s.content)) usedUrls.current.add(url);
   }, [slides]);
+
+  /** Busca (ou gera) uma foto. Nunca lança: sem resultado, ela fica como falha. */
+  const resolve = useCallback(async (shot: Shot, content: AssetSlide["content"]): Promise<Settled> => {
+    const { asset } = shot;
+    // Query desduplicada no deck: a mesma busca não traz a mesma foto duas vezes.
+    let query = shot.query;
+    if (query) {
+      const key = query.toLowerCase();
+      if (usedQueries.current.has(key)) query = `${query} ${QUERY_SUFFIXES[usedQueries.current.size % QUERY_SUFFIXES.length]}`;
+      usedQueries.current.add(query.toLowerCase());
+    }
+    let url: string | null = null;
+    let tries = 0;
+    for (; tries < MAX_ATTEMPTS && !url; tries++) {
+      url = await fetchSlideAsset(asset, {
+        presentationId,
+        avoidUrls: Array.from(usedUrls.current),
+        query,
+        legacy: shot.at < 0 ? { ai_image_prompt: content?.ai_image_prompt, image_style: content?.image_style, image_query: content?.image_query } : undefined,
+      });
+      if (url && usedUrls.current.has(url) && asset.source === "pexels") url = null;
+    }
+    // Marcada já aqui: as outras fotos do mesmo slide estão sendo buscadas agora.
+    if (url) usedUrls.current.add(url);
+    return { shot, url, asset: { ...asset, status: url ? "ready" : "failed", attempts: (asset.attempts ?? 0) + tries } };
+  }, [presentationId]);
 
   const pump = useCallback(() => {
     while (inflight.current < CONCURRENCY && queue.current.length) {
       const id = queue.current.shift()!;
-      const slide = slidesRef.current.find((s) => s.id === id);
-      const asset: SlideAsset | undefined = slide?.content?.asset;
-      if (!slide || !asset || asset.status !== "pending") continue;
-      inflight.current++;
-      setRunning(inflight.current);
-      // Query desduplicada no deck: a mesma busca não traz a mesma foto duas vezes.
-      let query: string | undefined = asset.query ?? slide.content?.image_query;
-      if (query) {
-        const key = query.toLowerCase();
-        if (usedQueries.current.has(key)) query = `${query} ${QUERY_SUFFIXES[usedQueries.current.size % QUERY_SUFFIXES.length]}`;
-        usedQueries.current.add(query.toLowerCase());
-      }
-      const startedImage = slide.content?.image_url ?? null;
+      const content = slidesRef.current.find((s) => s.id === id)?.content;
+      const shots = pendingOf(content);
+      if (!shots.length) continue;
+      inflight.current += shots.length;
       const reuseStored = !fresh.current.delete(id);
       (async () => {
         try {
-          const patch = await withSlideLock(id, async (): Promise<AssetPatch> => {
-            const stored = reuseStored ? await storedAsset(id).catch(() => null) : null;
-            if (stored && assetKey(stored.asset) === assetKey(asset)) return stored;
-            let url: string | null = null;
-            let tries = 0;
-            for (let k = 0; k < MAX_ATTEMPTS && !url; k++) {
-              tries++;
-              url = await fetchSlideAsset(asset, {
-                presentationId,
-                avoidUrls: Array.from(usedUrls.current),
-                query,
-                legacy: { ai_image_prompt: slide.content?.ai_image_prompt, image_style: slide.content?.image_style, image_query: slide.content?.image_query },
-              });
-              if (url && usedUrls.current.has(url) && asset.source === "pexels") url = null;
-            }
-            // Conta as tentativas de fato feitas (antes somava 2 mesmo quando a
-            // primeira dava certo — a métrica enganava).
-            return { image_url: url, asset: { ...asset, status: url ? "ready" : "failed", attempts: (asset.attempts ?? 0) + tries } };
+          const settled = await withSlideLock(id, async () => {
+            const stored = reuseStored ? await storedShots(id).catch(() => []) : [];
+            return Promise.all(shots.map((shot) => {
+              const i = stored.findIndex((s) => assetKey(s.asset) === assetKey(shot.asset));
+              const [done] = i < 0 ? [] : stored.splice(i, 1);
+              return done ? { shot, url: done.url, asset: done.asset } : resolve(shot, content);
+            }));
           });
-          if (patch.image_url) usedUrls.current.add(patch.image_url);
-          // O usuário trocou a imagem ou o pedido de mídia enquanto esta busca
-          // rodava: a escolha dele vale (antes o resultado atrasado a apagava).
-          const latest = slidesRef.current.find((s) => s.id === id);
-          const superseded = !latest
-            || (latest.content?.image_url ?? null) !== startedImage
-            || assetKey(latest.content?.asset) !== assetKey(asset);
-          if (!superseded) await onResolvedRef.current(id, patch);
+          const patch = settleShots(slidesRef.current.find((s) => s.id === id)?.content, settled);
+          if (patch) await onResolvedRef.current(id, patch);
         } finally {
-          inflight.current--;
-          setRunning(inflight.current);
-          setDone((d) => d + 1);
+          inflight.current -= shots.length;
           pump();
         }
       })();
     }
-  }, [presentationId]);
+  }, [resolve]);
 
   // Enfileira todo ativo pendente ainda não visto nesta sessão (inclui os
   // criados depois, por troca de comando no painel Visual ou pelo chat).
@@ -140,7 +170,7 @@ export function useProgressiveAssets(opts: {
     if (!enabled || !presentationId) return;
     let added = false;
     for (const s of slides) {
-      if (s.content?.asset?.status === "pending" && !queued.current.has(s.id)) {
+      if (pendingOf(s.content).length && !queued.current.has(s.id)) {
         queued.current.add(s.id);
         queue.current.push(s.id);
         added = true;
@@ -155,6 +185,6 @@ export function useProgressiveAssets(opts: {
     fresh.current.add(slideId);
   }, []);
 
-  const pending = slides.filter((s) => s.content?.asset?.status === "pending").length;
-  return { pending, running, done, requeue };
+  const pending = slides.reduce((n, s) => n + pendingOf(s.content).length, 0);
+  return { pending, requeue };
 }

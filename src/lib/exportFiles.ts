@@ -86,3 +86,12 @@ export function toPdfText(text: string): string {
   }
   return out.replace(/[ \t]{2,}/g, " ");
 }
+
+/** Posição na tela de um ponto medido no texto reto (TextBlock.tilt, em exportRaster). */
+export function tiltPoint(tilt: { deg: number; x: number; y: number } | undefined, x: number, y: number): [number, number] {
+  if (!tilt) return [x, y];
+  const rad = (tilt.deg * Math.PI) / 180;
+  const dx = x - tilt.x;
+  const dy = y - tilt.y;
+  return [tilt.x + dx * Math.cos(rad) - dy * Math.sin(rad), tilt.y + dx * Math.sin(rad) + dy * Math.cos(rad)];
+}

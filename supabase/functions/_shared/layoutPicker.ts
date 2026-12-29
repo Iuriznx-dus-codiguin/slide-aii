@@ -3,8 +3,10 @@
 // semente da apresentação desempata, para dois decks do mesmo assunto não
 // saírem iguais. Módulo puro (Deno e Vite).
 
-import { arrangementOf, type Arrangement, type ArrangementContent, type LayoutVariant } from "./arrangement.ts";
-import type { DeckLayout } from "./slideComposition.ts";
+import { arrangementOf, type Arrangement, type ArrangementContent, type LayoutVariant, type SlideShape } from "./arrangement.ts";
+import { readDesign } from "./designModel.ts";
+import { COVER_VARIANTS } from "./sceneResolver.ts";
+import { DECK_LAYOUTS, type DeckLayout } from "./slideComposition.ts";
 import { stableHash } from "./visualPlanner.ts";
 
 /** Modelo de página e arranjo, do mais ao menos indicado para o conteúdo. */
@@ -53,3 +55,36 @@ export function createLayoutPicker(seed: number) {
 }
 
 export type LayoutPicker = ReturnType<typeof createLayoutPicker>;
+
+/** Um modelo de página que o conteúdo do slide comporta. */
+export interface PageOption {
+  layout: string;
+  /** O que gravar em `content` para usar este modelo. */
+  patch: { layout_variant: LayoutVariant } | { cover_variant: string };
+  arrangement: Arrangement;
+}
+
+/** Chave do desenho atual, comparável com a de `pageOptions`. */
+export function pageKey(slide: SlideShape): string {
+  const { scene, key } = arrangementOf(slide);
+  return scene === "cover" && readDesign(slide.c)?.model === "studio" ? `cover/${slide.c.layout_variant === "b" ? "b" : "a"}` : key;
+}
+
+/** Modelos de página que mudam de fato o desenho deste conteúdo, um por desenho e sempre na mesma ordem. */
+export function pageOptions(slide: SlideShape): PageOption[] {
+  const { type, layout, c } = slide;
+  const options = new Map<string, PageOption>();
+  const add = (at: string, patch: PageOption["patch"]) => {
+    const next: SlideShape = { type, layout: at, c: { ...c, ...patch } };
+    const key = pageKey(next);
+    if (!options.has(key)) options.set(key, { layout: at, patch, arrangement: { ...arrangementOf(next), key } });
+  };
+  if (arrangementOf(slide).scene === "cover" && readDesign(c)?.model !== "studio") {
+    for (const cover_variant of COVER_VARIANTS) add(layout, { cover_variant });
+  } else {
+    for (const at of arrangementOf(slide).scene === "cover" ? [layout] : DECK_LAYOUTS) {
+      for (const layout_variant of ["a", "b"] as const) add(at, { layout_variant });
+    }
+  }
+  return [...options.values()];
+}

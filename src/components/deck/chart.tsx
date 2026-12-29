@@ -127,7 +127,12 @@ function Line({ chart, order }: { chart: ChartSpec; order: number }) {
   const rises = n > 1 && values[1] > values[0];
   const first = !rises || plot.y + plot.h - y(values[0]) > 70;
   const labelled = new Set([...(first ? [0] : []), n - 1, ...(peak > 0 && peak < n - 2 ? [peak] : [])]);
-  const every = Math.ceil(n / Math.max(2, Math.floor(plot.w / 120)));
+  // Nomes do eixo em passo regular, contado do fim: o último ponto sempre tem nome.
+  const pace = plot.w / Math.max(1, n - 1);
+  const word = Math.max(...labels.flatMap((l) => l.split(/\s+/)).map((s) => s.length));
+  const least = Math.max(1, Math.ceil((word * 15 + 16) / pace));
+  const every = [least, least + 1, least + 2].find((s) => (n - 1) % s === 0 && s * 2 < n) ?? least;
+  const room = Math.min(220, pace * every - 8);
   return (
     <div ref={ref} className="relative h-full min-h-0 w-full">
       <svg viewBox={`0 0 ${w} ${h}`} className="absolute inset-0 h-full w-full" aria-hidden>
@@ -143,8 +148,8 @@ function Line({ chart, order }: { chart: ChartSpec; order: number }) {
       {ticks.map((t) => (
         <T key={t} as="div" size={24} floor={24} color={p.muted} face="mono" className="absolute whitespace-nowrap" style={{ ...at(0, y(t)), width: `${(((plot.x - 16) / w) * 100).toFixed(3)}%`, marginTop: "-0.7em", textAlign: "right", lineHeight: 1.4 }}>{formatChartValue(t, unit)}</T>
       ))}
-      {labels.map((l, i) => (i % every === 0 || i === n - 1) && (
-        <T key={i} as="div" size={26} color={p.muted} className="absolute" style={{ ...at(x(i), plot.y + plot.h + 16), marginLeft: u(-110), width: u(220), textAlign: "center", lineHeight: 1.2 }}>{l}</T>
+      {labels.map((l, i) => (n - 1 - i) % every === 0 && (
+        <T key={i} as="div" size={26} color={p.muted} className="absolute" style={{ ...at(x(i), plot.y + plot.h + 16), marginLeft: u(-room / 2), width: u(room), textAlign: "center", lineHeight: 1.2 }}>{l}</T>
       ))}
       {values.map((v, i) => labelled.has(i) && (
         <T key={i} as="div" size={30} weight={700} order={order + 5 + i} kind="fade" role="label" className="absolute whitespace-nowrap" style={i === n - 1 ? { ...at(x(i) + 22, y(v)), marginTop: "-0.7em", lineHeight: 1.4 } : i === 0 ? { ...at(x(i) - 6, y(v)), marginTop: rises ? "0.45em" : "-1.95em", lineHeight: 1.4 } : { ...at(x(i), y(v)), marginTop: "-1.95em", marginLeft: u(-100), width: u(200), textAlign: "center", lineHeight: 1.4 }}>{formatChartValue(v, unit)}</T>

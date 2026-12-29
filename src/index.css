@@ -307,7 +307,9 @@
   85% { opacity: 0.7; }
   100% { transform: translate3d(0, -110vh, 0); opacity: 0; }
 }
-/* Slides com modelo de design: o texto é medido na posição final. */
+/* Slides com modelo de design: letras sem os ajustes da interface (o PDF não os
+   desenha e abria vãos entre as palavras) e texto medido na posição final. */
+.deck { font-feature-settings: normal; font-variation-settings: normal; }
 .deck[data-measuring] * { transform: none !important; }
 .slideai-orb { will-change: transform; animation-timing-function: ease-in-out; animation-iteration-count: infinite; }
 .slideai-particle { will-change: transform, opacity; animation-name: slideai-particle-rise; animation-timing-function: linear; animation-iteration-count: infinite; }

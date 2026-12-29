@@ -54,8 +54,8 @@ function Arrow({ order, down, size = 52 }: { order: number; down?: boolean; size
   const { p } = useDeck();
   const draw = useDraw();
   return (
-    <svg aria-hidden viewBox="0 0 40 40" className="self-center justify-self-center" style={{ width: u(size), height: u(size), flexShrink: 0, transform: down ? "rotate(90deg)" : undefined }}>
-      <motion.path d="M5 20H33M22 9 33 20 22 31" fill="none" stroke={p.accent} strokeWidth={3.4} strokeLinecap="round" strokeLinejoin="round" {...draw(order, 0.4)} />
+    <svg aria-hidden viewBox="0 0 40 40" className="self-center justify-self-center" style={{ width: u(size), height: u(size), flexShrink: 0 }}>
+      <motion.path d={down ? "M20 5V33M31 22 20 33 9 22" : "M5 20H33M22 9 33 20 22 31"} fill="none" stroke={p.accent} strokeWidth={3.4} strokeLinecap="round" strokeLinejoin="round" {...draw(order, 0.4)} />
     </svg>
   );
 }

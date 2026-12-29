@@ -3,7 +3,7 @@
 import type { CSSProperties, ReactNode } from "react";
 import { motion } from "framer-motion";
 import { Aside, Body, Bullets, References, Source } from "./blocks";
-import { gap, Ground, T, Title, u, useDeck, useEnter, type Kind } from "./kit";
+import { gap, Ground, T, tie, Title, u, useDeck, useEnter, type Kind } from "./kit";
 import { useLook } from "./look";
 
 /** Linha de apoio do título. */
@@ -101,7 +101,7 @@ export function QuoteWords({ size, order = 1, author }: { size: number; order?: 
   return (
     <>
       {c.headline && c.headline !== c.quote_text && <T as="div" size={32} weight={600} order={order} role="kicker" kind="fade" color={p.accentText}>{c.headline}</T>}
-      <T as="blockquote" face="display" size={length > 180 ? size * 0.78 : length > 100 ? size * 0.9 : size} order={order} role="quote" style={{ lineHeight: 1.24, textWrap: "balance", letterSpacing: "-0.01em", fontStyle: skin.quoteStyle, fontWeight: skin.quoteWeight ?? skin.strong }}>{c.quote_text}</T>
+      <T as="blockquote" face="display" size={length > 180 ? size * 0.78 : length > 100 ? size * 0.9 : size} order={order} role="quote" style={{ lineHeight: 1.24, textWrap: "balance", letterSpacing: "-0.01em", fontStyle: skin.quoteStyle, fontWeight: skin.quoteWeight ?? skin.strong }}>{tie(c.quote_text ?? "")}</T>
       {name && (author ? author(name) : <T as="div" size={33} color={p.muted} weight={600} order={order + 1} role="author">{c.quote_author}</T>)}
       <Body size={32} order={order + 2} color={p.muted} />
       <Foot order={order + 3} />
@@ -118,7 +118,7 @@ export function StatWords({ size = 46, order = 2 }: { size?: number; order?: num
   const { c, p } = useDeck();
   return (
     <>
-      <T size={size} order={order} role="label" weight={600} style={{ lineHeight: 1.26, textWrap: "balance" }}>{c.stat_label || c.headline}</T>
+      <T size={size} order={order} role="label" weight={600} style={{ lineHeight: 1.26, textWrap: "balance" }}>{tie(c.stat_label || c.headline || "")}</T>
       <Lead size={34} order={order + 1} />
       <Body size={34} order={order + 2} color={p.muted} />
       {!!c.bullets?.length && <Bullets items={c.bullets} order={order + 2} size={34} />}

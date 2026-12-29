@@ -79,6 +79,7 @@ vi.mock("sonner", () => ({
 }));
 
 import EditorPage from "@/pages/Editor";
+import { designMark } from "../../supabase/functions/_shared/designModel.ts";
 
 const deck = (id: string, slug: string, extra: Row = {}) => ({
   id, user_id: "u1", title: `Deck ${slug}`, slug, theme: "auto", font_style: "modern", include_speeches: false,
@@ -152,5 +153,39 @@ describe("Editor — integridade", () => {
     await waitFor(() => expect(screen.queryByRole("button", { name: "Ir para o slide 2" })).not.toBeInTheDocument());
     expect(await screen.findByRole("button", { name: "Ir para o slide 1" })).toBeInTheDocument();
     expect(screen.getByText("Deck deck-b")).toBeInTheDocument();
+  });
+
+  it("slide com marca: modelos de página e campos próprios; partes renumeradas ao salvar", async () => {
+    const design = designMark("original", "Escolar", "Horta");
+    const part = (id: string, position: number) => ({ ...slideRow(id, "pA", position, `Parte ${id}`), layout_template: "section", content: { headline: `Parte ${id}`, design } });
+    state.slides = [part("s1", 0), part("s2", 1), part("s3", 2)];
+    renderAt("/editor/deck-a");
+    const openTab = (name: string) => fireEvent.mouseDown(screen.getByRole("tab", { name }), { button: 0 });
+    fireEvent.click(await screen.findByRole("button", { name: "Excluir o slide 1" }));
+    openTab("Layout");
+    expect(screen.getAllByRole("radio").length).toBeGreaterThan(1);
+    expect(screen.queryByRole("combobox", { name: "Layout" })).toBeNull();
+    openTab("Animação");
+    expect(screen.queryByText(/Animação de entrada/)).toBeNull();
+    openTab("Texto");
+    fireEvent.change(screen.getByLabelText("Fonte"), { target: { value: "Caderno, 2024" } });
+    await act(async () => { fireEvent.keyDown(window, { key: "s", ctrlKey: true }); });
+    await waitFor(() => expect(state.calls.some((c) => c.op === "upsert")).toBe(true), { timeout: 3000 });
+    const saved = state.calls.find((c) => c.op === "upsert")!.payload as { content: Row }[];
+    expect(saved.map((r) => r.content.section)).toEqual([1, 2]);
+    expect(saved[0].content).toMatchObject({ source: "Caderno, 2024", design });
+  });
+
+  it("apresentação antiga continua com os controles de antes", async () => {
+    renderAt("/editor/deck-a");
+    await screen.findByRole("button", { name: "Ir para o slide 2" });
+    const openTab = (name: string) => fireEvent.mouseDown(screen.getByRole("tab", { name }), { button: 0 });
+    openTab("Layout");
+    expect(screen.getByRole("combobox", { name: "Layout" })).toHaveTextContent("title-content");
+    expect(screen.queryByRole("radio")).toBeNull();
+    openTab("Animação");
+    expect(screen.getByText(/Animação de entrada/)).toBeInTheDocument();
+    openTab("Texto");
+    expect(screen.queryByLabelText("Fonte")).toBeNull();
   });
 });

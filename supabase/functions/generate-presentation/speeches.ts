@@ -5,6 +5,8 @@
 // (ou devolver vazia), sintetiza uma a partir do conteúdo real do slide para
 // que o roteiro NUNCA chegue vazio ao Editor/apresentação.
 
+import { spokenPoints } from "../_shared/deckContent.ts";
+
 type SlideLike = Record<string, unknown> & {
   speaker_notes?: unknown;
   headline?: unknown;
@@ -32,7 +34,7 @@ export function synthSpeech(s: SlideLike, idx: number): string {
     parts.push(idx === 0 ? `Vamos começar falando sobre ${s.headline}.` : `Agora, sobre ${s.headline}.`);
   }
   if (s.subtitle) parts.push(String(s.subtitle).trim());
-  const bullets = Array.isArray(s.bullets) ? s.bullets.slice(0, 3) : [];
+  const bullets = spokenPoints(s).slice(0, 3);
   if (bullets.length) parts.push(`Destaco três pontos: ${bullets.join("; ")}.`);
   if (s.stat_value) parts.push(`Repare no número ${s.stat_value}${s.stat_label ? ` — ${s.stat_label}` : ""}.`);
   if (s.quote_text) parts.push(`Como disse ${s.quote_author || "o autor"}: "${s.quote_text}".`);
@@ -87,7 +89,7 @@ export function fillSpeakerNotes(notes: unknown, s: SlideLike & { visual?: { ite
     .filter(Boolean)
     .slice(0, 6);
   if (items.length) parts.push(`Percorra o visual: ${items.join(" → ")}.`);
-  const bullets = Array.isArray(s.bullets) ? s.bullets.map(text).filter(Boolean).slice(0, 4) : [];
+  const bullets = spokenPoints(s).map(text).filter(Boolean).slice(0, 4);
   if (bullets.length) parts.push(`Pontos a comentar: ${bullets.join("; ")}.`);
   const stat = text(s.stat_value);
   if (stat) parts.push(`Destaque o número ${stat}${text(s.stat_label) ? ` — ${text(s.stat_label)}` : ""}.`);

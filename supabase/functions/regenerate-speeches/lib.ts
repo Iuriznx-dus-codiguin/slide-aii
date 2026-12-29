@@ -24,3 +24,19 @@ export function speechesByPosition(
   }
   return out;
 }
+
+/** Campos que viram fala, na ordem em que o slide se lê. */
+const SPOKEN = [
+  "headline", "subtitle", "body_text", "bullets", "stat_value", "stat_label", "quote_text", "quote_author",
+  "cards", "metrics", "visual", "chart", "aside", "source",
+] as const;
+
+/**
+ * O que o slide diz, para o pedido das falas. O conteúdo inteiro trazia receitas
+ * e endereços de imagem, que gastavam o limite e cortavam o texto do slide.
+ */
+export function spokenContent(content: unknown): string {
+  const c = (content ?? {}) as Record<string, unknown>;
+  const words = Object.fromEntries(SPOKEN.filter((k) => c[k] !== undefined && c[k] !== null && c[k] !== "").map((k) => [k, c[k]]));
+  return JSON.stringify(words).slice(0, 1200);
+}

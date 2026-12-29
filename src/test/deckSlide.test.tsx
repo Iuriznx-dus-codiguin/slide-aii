@@ -1,5 +1,6 @@
 import { render } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
+import { tie } from "@/components/deck/kit";
 import { SlideRenderer, type SlideData } from "@/components/SlideRenderer";
 import { designMark } from "../../supabase/functions/_shared/designModel.ts";
 
@@ -22,6 +23,17 @@ const draw = (layout_template: string, content: Record<string, unknown>, slide_t
 
 /** Sem espaços nem caixa: o Marketing quebra o título em palavra gigante e resto. */
 const plain = (text: string | null) => (text ?? "").toLowerCase().replace(/\s+/g, "");
+
+describe("quebra de linha dos títulos", () => {
+  it("artigo, preposição e número não ficam sozinhos numa linha", () => {
+    expect(tie("Lançamento da Linha Verão")).toBe("Lançamento da\u00a0Linha Verão");
+    expect(tie("Em 3 meses a horta deu certo")).toBe("Em\u00a03 meses a\u00a0horta deu\u00a0certo");
+    // Palavra comprida continua livre: prender alargaria o que já é o mais largo.
+    expect(tie("A sustentabilidade")).toBe("A sustentabilidade");
+    expect(tie("Só")).toBe("Só");
+    expect(tie("")).toBe("");
+  });
+});
 
 describe("slide com marca de modelo", () => {
   it("usa o desenho novo só quando a marca existe", () => {
@@ -71,6 +83,27 @@ describe.each(LOOKS)("$look", ({ mark }) => {
     const el = draw(layout, { design: mark, stat_value: "92%", stat_label: "de aprovação", quote_text: "Quem planta junto conversa.", quote_author: "Moradora", body_text: "Texto corrido" });
     const shown = [el.textContent!.includes("92%"), el.textContent!.includes("Quem planta junto conversa.")];
     expect(shown).toEqual([true, true]);
+  });
+
+  it("o que acompanha um desenho nunca some, com ou sem foto (edição manual e chat)", () => {
+    const steps = { intent: "EXPLAIN", command: "PROCESS_FLOW", items: [{ label: "Semear" }, { label: "Regar" }, { label: "Colher" }] };
+    const blocks: [string, Record<string, unknown>][] = [
+      ["visual-hero", { visual: steps }], ["diagram-full", { visual: steps }], ["data-chart", { chart: { type: "bar", labels: ["A", "B"], values: [1, 2] } }],
+      ["metrics", { metrics: [{ value: "38 min", label: "de rega" }, { value: "4", label: "canteiros" }] }], ["cards", { cards: [{ label: "Água" }, { label: "Sol" }] }],
+    ];
+    for (const [layout, block] of blocks) for (const layout_variant of ["a", "b"]) for (const image_url of [null, "/foto.jpg"]) {
+      const text = draw(layout, { design: mark, layout_variant, image_url, ...block, body_text: "Texto corrido", bullets: ["Primeiro ponto"], stat_value: "92%", stat_label: "de aprovação", quote_text: "Quem planta junto conversa.", quote_author: "Moradora" }).textContent;
+      for (const shown of ["Texto corrido", "Primeiro ponto", "92%", "de aprovação", "Quem planta junto conversa.", "Moradora"]) expect(text, `${layout}/${layout_variant}${image_url ? " com foto" : ""}`).toContain(shown);
+    }
+  });
+
+  it("a galeria mostra todas as fotos e o texto do slide", () => {
+    const gallery = [1, 2, 3].map((n) => ({ image_query: `foto ${n}`, image_url: `/${n}.jpg`, caption: `Legenda ${n}` }));
+    for (const layout of ["gallery", "image-left"]) for (const layout_variant of ["a", "b"]) {
+      const el = draw(layout, { design: mark, layout_variant, gallery, subtitle: "Linha de apoio", body_text: "Texto corrido", bullets: ["Primeiro ponto"], aside: "Chove em março.", source: "Caderno, 2024", references: ["Guia da horta, 2024"] });
+      expect([...el.querySelectorAll("img")].map((img) => img.getAttribute("src")).sort()).toEqual(["/1.jpg", "/2.jpg", "/3.jpg"]);
+      for (const shown of ["Linha de apoio", "Texto corrido", "Primeiro ponto", "Chove em março.", "Caderno, 2024", "Guia da horta, 2024", "Legenda 1", "Legenda 2", "Legenda 3"]) expect(el.textContent, `${layout}/${layout_variant}`).toContain(shown);
+    }
   });
 
   it("diagrama e gráfico vão junto com a foto pedida", () => {

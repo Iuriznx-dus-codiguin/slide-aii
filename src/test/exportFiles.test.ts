@@ -103,6 +103,27 @@ describe("caixa de texto do PowerPoint editável", () => {
     expect((right.x + right.w) / INCH_PER_PX).toBeCloseTo(1900, 3);
   });
 
+  it("a primeira linha fica na altura da tela, com entrelinha apertada, folgada ou natural", () => {
+    // Texto de 96 px de altura natural com linhas a cada 72 px: a caixa desce os 24 px que o PowerPoint tira.
+    const tight = [{ text: "a", x: 100, y: 200, w: 500, h: 96, fontSize: 64 }, { text: "b", x: 100, y: 272, w: 300, h: 96, fontSize: 64 }];
+    expect(textBoxFor(block({ lines: tight })).options.y / INCH_PER_PX).toBeCloseTo(224, 3);
+    const one = textBoxFor(block({ lines: tight.slice(0, 1) })).options;
+    expect(one.y / INCH_PER_PX).toBeCloseTo(200, 3);
+    expect(one.lineSpacing).toBeUndefined();
+  });
+
+  it("texto torto: a caixa gira em torno do próprio centro, no lugar em que estava na tela", () => {
+    const straight = textBoxFor(block({})).options;
+    expect(straight.rotate).toBeUndefined();
+    const { options } = textBoxFor(block({ tilt: { deg: -90, x: 500, y: 240 } }));
+    expect(options.rotate).toBe(270);
+    expect([options.w, options.h]).toEqual([straight.w, straight.h]);
+    // O centro estava (dx, dy) do ponto de giro; a 90° anti-horário vai para (dy, −dx).
+    const from = [straight.x + straight.w / 2 - 500 * INCH_PER_PX, straight.y + straight.h / 2 - 240 * INCH_PER_PX];
+    expect(options.x + options.w / 2).toBeCloseTo(500 * INCH_PER_PX + from[1], 5);
+    expect(options.y + options.h / 2).toBeCloseTo(240 * INCH_PER_PX - from[0], 5);
+  });
+
   it("transparência vem da opacidade medida", () => {
     const { runs } = textBoxFor(block({ lineRuns: [run("Sutil", { alpha: 0.6 })], lines: [{ text: "Sutil", x: 0, y: 0, w: 10, h: 10, fontSize: 10 }] }));
     expect(runs[0].options.transparency).toBe(40);

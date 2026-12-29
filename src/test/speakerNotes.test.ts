@@ -3,7 +3,9 @@
 // completa a nota a partir do conteúdo real do slide, nos dois motores.
 
 import { describe, expect, it } from "vitest";
-import { fillSpeakerNotes } from "../../supabase/functions/generate-presentation/speeches.ts";
+import { buildFallbackSpeech } from "@/lib/presenterSpeech";
+import { fillSpeakerNotes, synthSpeech } from "../../supabase/functions/generate-presentation/speeches.ts";
+import { spokenContent } from "../../supabase/functions/regenerate-speeches/lib.ts";
 
 describe("fillSpeakerNotes", () => {
   it("mantém a nota da IA quando ela existe", () => {
@@ -39,5 +41,22 @@ describe("fillSpeakerNotes", () => {
     for (const s of [{ headline: "A" }, { headline: "B", subtitle: "sub" }, { headline: "C", bullets: [] }]) {
       expect(fillSpeakerNotes("", s).length).toBeGreaterThan(0);
     }
+  });
+
+  it("cartões e indicadores entram na nota quando não há tópicos", () => {
+    const n = fillSpeakerNotes("", { headline: "Horta", cards: [{ label: "Água", detail: "todo dia" }, { label: "Sol" }], metrics: [{ value: "38 min", label: "de rega" }] });
+    expect(n).toContain("Pontos a comentar: Água: todo dia; Sol; 38 min — de rega.");
+    expect(synthSpeech({ headline: "Horta", cards: [{ label: "Água" }] }, 1)).toContain("Água");
+    expect(buildFallbackSpeech({ content: { headline: "Horta", metrics: [{ value: "38 min", label: "de rega" }] } }, 1)).toContain("38 min — de rega");
+  });
+});
+
+describe("spokenContent", () => {
+  it("manda só o que o slide diz, sem receitas nem endereços de imagem", () => {
+    const text = spokenContent({
+      asset: { recipe: { subject: "x".repeat(900) } }, gallery: [{ image_url: "https://img/a.jpg" }], image_url: "https://img/b.jpg",
+      design: { v: 1 }, headline: "Horta", body_text: "Texto do slide", cards: [{ label: "Água" }], stat_value: "",
+    });
+    expect(JSON.parse(text)).toEqual({ headline: "Horta", body_text: "Texto do slide", cards: [{ label: "Água" }] });
   });
 });

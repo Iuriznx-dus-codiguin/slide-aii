@@ -170,7 +170,7 @@ export function FitRoot({ watch, children, style }: { /** O que, ao mudar, pede 
   }, [refit]);
   return (
     <RefitContext.Provider value={refit}>
-      <div ref={ref} className="deck relative h-full w-full overflow-hidden" style={{ containerType: "size", ...style }}>
+      <div ref={ref} className="deck relative h-full w-full overflow-hidden text-left" style={{ containerType: "size", ...style }}>
         {children}
       </div>
     </RefitContext.Provider>
@@ -322,6 +322,22 @@ interface TitleProps {
 }
 
 /** Título do slide: o elemento que viaja de um slide para o outro no modo dinâmico. */
+/**
+ * Artigo, preposição e número andam com a palavra seguinte ("da Linha", "3 meses"):
+ * o equilíbrio das linhas às vezes os deixava sozinhos numa delas. Só prende
+ * pares que cabem onde a maior palavra já cabe.
+ */
+export function tie(text: string): string {
+  const words = text.split(" ");
+  const longest = Math.max(10, ...words.map((w) => w.length));
+  let tied = false;
+  return words.reduce((out, word, i) => {
+    const before = words[i - 1];
+    tied = !tied && before.length <= 3 && /^[\p{L}\p{N}]+$/u.test(before) && before.length + 1 + word.length <= longest;
+    return `${out}${tied ? "\u00a0" : " "}${word}`;
+  });
+}
+
 export function Title({ size = 66, lines = 3, as = "h2", order = 0, color, className, style, children }: TitleProps) {
   const { c, skin, dynamic, still } = useDeck();
   const enter = useEnter();
@@ -348,7 +364,7 @@ export function Title({ size = 66, lines = 3, as = "h2", order = 0, color, class
         ...skin.title.style, ...style,
       }}
     >
-      {text}
+      {typeof text === "string" ? tie(text) : text}
     </Tag>
   );
 }

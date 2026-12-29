@@ -4,7 +4,8 @@
 import { describe, expect, it } from "vitest";
 import { arrangementOf, photosOf } from "../../supabase/functions/_shared/arrangement.ts";
 import { chartHighlight, sanitizeChart } from "../../supabase/functions/_shared/chartSpec.ts";
-import { composeDeck, isV1Diagram, v1DiagramSpecs, V1_VISUAL_COMMANDS, type ComposedSlide, type ComposeOptions } from "../../supabase/functions/_shared/deckComposer.ts";
+import { composeDeck, v1DiagramSpecs, V1_VISUAL_COMMANDS, type ComposedSlide, type ComposeOptions } from "../../supabase/functions/_shared/deckComposer.ts";
+import { isV1Diagram } from "../../supabase/functions/_shared/deckContent.ts";
 import { designMark, IDENTITY_IDS } from "../../supabase/functions/_shared/designModel.ts";
 import { assetsOf, slideDisplaysMedia } from "../../supabase/functions/_shared/sceneMedia.ts";
 import { COVER_VARIANTS } from "../../supabase/functions/_shared/sceneResolver.ts";

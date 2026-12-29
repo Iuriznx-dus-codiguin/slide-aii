@@ -1,5 +1,6 @@
 // Caixa de texto nativa do PowerPoint a partir de um bloco de texto medido na
-// tela (src/lib/exportRaster → TextBlock). Sem dependências: testável.
+// tela (src/lib/exportRaster → TextBlock). Sem as bibliotecas do export: testável.
+import { tiltPoint } from "@/lib/exportFiles";
 import type { TextBlock } from "@/lib/exportRaster";
 
 const SLIDE_W = 1920;
@@ -41,6 +42,10 @@ export function textBoxFor(block: TextBlock) {
   }
   const source = keepLines && block.lineRuns.length ? block.lineRuns : block.runs;
   const lineHeightPx = block.lineHeight || Math.max(...block.runs.map((r) => r.fontSize)) * 1.2;
+  // Espaçamento exato só entre linhas: o PowerPoint desconta da primeira o que
+  // falta para a altura natural da fonte, e o texto subia em relação à tela.
+  const exact = block.lines.length > 1;
+  const top = block.y + (exact ? block.lines[0].h - lineHeightPx : 0);
   const runs = source.map((r) => ({
     text: r.text,
     options: {
@@ -56,19 +61,23 @@ export function textBoxFor(block: TextBlock) {
       softBreakBefore: r.breakBefore || undefined,
     },
   }));
+  // Altura medida + folga: o PowerPoint não corta, mas a seleção fica certa.
+  const h = block.h + lineHeightPx * 0.25;
+  // O PowerPoint gira a caixa em torno do próprio centro.
+  const [cx, cy] = tiltPoint(block.tilt, x + w / 2, top + h / 2);
   return {
     runs,
     options: {
-      x: x * PX,
-      y: block.y * PX,
+      x: (cx - w / 2) * PX,
+      y: (cy - h / 2) * PX,
       w: Math.max(0.05, w * PX),
-      // Altura medida + folga: o PowerPoint não corta, mas a seleção fica certa.
-      h: Math.max(0.05, (block.h + lineHeightPx * 0.25) * PX),
+      h: Math.max(0.05, h * PX),
+      rotate: block.tilt ? (block.tilt.deg + 360) % 360 : undefined,
       margin: 0,
       valign: "top" as const,
       align: block.align,
       wrap: !keepLines,
-      lineSpacing: Math.round(lineHeightPx * PT_PER_PX * 10) / 10,
+      lineSpacing: exact ? Math.round(lineHeightPx * PT_PER_PX * 10) / 10 : undefined,
       paraSpaceBefore: 0,
       paraSpaceAfter: 0,
       fit: "none" as const,

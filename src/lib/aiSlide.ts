@@ -13,10 +13,11 @@
 
 import type { ImageStyle, SlideContent, VisualAccent } from "@/components/SlideRenderer";
 import { aiSlideToContentCore } from "../../supabase/functions/_shared/slideContent.ts";
+import type { DeckFields } from "../../supabase/functions/_shared/deckFields.ts";
 import type { SceneContentFields } from "../../supabase/functions/_shared/sceneMedia.ts";
 
 /** Slide como a IA devolve (generate-presentation / chat-editor). */
-export interface AiSlide {
+export interface AiSlide extends DeckFields {
   slide_title?: string;
   slide_type?: string;
   layout_template?: string;
