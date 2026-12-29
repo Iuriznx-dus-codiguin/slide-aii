@@ -6,11 +6,13 @@
 // Opções (listas separadas por vírgula):
 //   --models original,studio   --types escolar,pitch   --images com,sem
 //   --lens curto,longo         --modes din,cla         --themes auto,minimalista-branco
+//   --catalog 1                no lugar dos decks: todos os modelos de página, variações e desenhos
 //   --shots 0                  só mede, sem capturas   --par 6
 //   --out pasta                padrão: node_modules/.cache/deck-bench/saida
 // O Playwright vem da instalação global (NODE_PATH=$(npm root -g)).
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { buildCatalog } from "./catalog.ts";
 import { buildDecks, type BenchDeck } from "./decks.ts";
 import { arg, CACHE, contrasts, launch, measure, openPage, pool, serve, show, type TextItem } from "./lib.ts";
 import type { Len } from "./content.ts";
@@ -23,14 +25,16 @@ const SHOTS = arg("shots", "1") === "1";
 const MIN_SIZE = 26;
 const MIN_SMALL = 20;
 
-const decks = buildDecks({
+const CATALOG = arg("catalog", "0") === "1";
+const options = {
   models: list("models", "original"),
   types: list("types", ""),
   lens: list("lens", "curto,longo") as Len[],
   images: list("images", "com,sem").map((v) => v === "com"),
   modes: list("modes", "din").map((v) => v === "din"),
   themes: list("themes", "auto"),
-});
+};
+const decks = CATALOG ? await buildCatalog(options) : buildDecks(options);
 interface Result { deck: BenchDeck; i: number; items: (TextItem & { contrast: number | null })[] }
 const jobs = decks.flatMap((deck) => deck.slides.map((_, i) => ({ deck, i })));
 const results: Result[] = [];
@@ -62,7 +66,7 @@ try {
     if (it.contrast !== null && it.contrast < (large ? 3 : 4.5)) add("contraste", r, `${label} ${it.contrast}:1 ${it.color}`);
     if (it.fontSize < (it.small ? MIN_SMALL : MIN_SIZE) - 0.1) add("texto pequeno", r, `${label} ${it.fontSize}px`);
   }
-  for (const deck of decks) {
+  for (const deck of CATALOG ? [] : decks) {
     const key = (i: number) => `${deck.slides[i].layout_template}/${deck.slides[i].content.layout_variant ?? ""}/${(deck.slides[i].content.visual as { command?: string })?.command ?? ""}`;
     for (let i = 1; i < deck.slides.length; i++) if (key(i) === key(i - 1)) problems.push({ kind: "layout repetido", where: `${deck.slug} #${i + 1}`, detail: key(i) });
   }
@@ -78,7 +82,7 @@ try {
   writeFileSync(join(OUT, "resultado.json"), JSON.stringify({ problems, slides: results.map((r) => ({ deck: r.deck.slug, i: r.i + 1, layout: r.deck.slides[r.i].layout_template, items: r.items })) }));
 
   // ── Folhas de contato (uma por deck) ──────────────────────────────────────
-  if (SHOTS) {
+  if (SHOTS && !CATALOG) {
     const sheet = await browser.newPage({ viewport: { width: 1960, height: 600 } });
     for (const deck of decks) {
       const imgs = deck.slides.map((_, i) => `<img src="file://${join(OUT, `${deck.slug}_${String(i + 1).padStart(2, "0")}.jpg`)}">`).join("");
@@ -88,8 +92,8 @@ try {
       await sheet.screenshot({ path: join(OUT, `folha_${deck.slug}.jpg`), type: "jpeg", quality: 85, fullPage: true });
     }
     rmSync(join(OUT, "folha.html"));
-    console.log(`\ncapturas em ${OUT}`);
   }
+  if (SHOTS) console.log(`\ncapturas em ${OUT}`);
 } finally {
   await browser.close();
   await server.close();

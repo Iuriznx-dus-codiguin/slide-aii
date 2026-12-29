@@ -18,6 +18,12 @@ Medir e capturar:
 node --experimental-strip-types scripts/deck-bench/run.ts --models original,studio --types escolar,pitch
 ```
 
+Conferir todos os modelos de página, variações, gráficos e diagramas:
+
+```bash
+node --experimental-strip-types scripts/deck-bench/run.ts --catalog 1 --types corporativo
+```
+
 Conferir que as apresentações antigas continuam iguais às de uma versão
 anterior, pixel a pixel:
 

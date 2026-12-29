@@ -103,6 +103,8 @@ export interface TextItem {
   small: boolean;
   issues: string[];
   rects: number[][];
+  /** Só a altura das letras, sem a folga da fonte. */
+  ink?: number[][];
 }
 
 /** Blocos de texto do slide e o que há de errado com eles. Roda na página. */
@@ -128,7 +130,7 @@ export const measure = (page: Page): Promise<TextItem[]> => page.evaluate(() => 
     b.rects.push(...rects);
     blocks.set(block, b);
   }
-  const found: { block: Element; item: any }[] = [];
+  const found: { block: Element; el: Element; item: any }[] = [];
   for (const [block, b] of blocks) {
     let opacity = 1;
     for (let a: Element | null = b.el; a && a !== stage; a = a.parentElement) opacity *= +getComputedStyle(a).opacity;
@@ -153,7 +155,7 @@ export const measure = (page: Page): Promise<TextItem[]> => page.evaluate(() => 
       }
     }
     found.push({
-      block,
+      block, el: b.el,
       item: {
         text: b.text.slice(0, 80), tag: b.el.tagName.toLowerCase(), fontSize: +parseFloat(cs.fontSize).toFixed(1),
         bold: +cs.fontWeight >= 700, family: cs.fontFamily.split(",")[0].replace(/["']/g, ""),
@@ -163,17 +165,28 @@ export const measure = (page: Page): Promise<TextItem[]> => page.evaluate(() => 
       },
     });
   }
+  // A caixa do texto inclui a folga da fonte acima e abaixo da letra: para
+  // sobreposição vale a tinta, senão título grande "encosta" no que vem depois.
+  const pen = document.createElement("canvas").getContext("2d")!;
+  for (const { el, item } of found) {
+    const cs = getComputedStyle(el);
+    pen.font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+    const m = pen.measureText(item.text);
+    const full = m.fontBoundingBoxAscent + m.fontBoundingBoxDescent;
+    const top = (m.fontBoundingBoxAscent - m.actualBoundingBoxAscent) / full, bottom = (m.fontBoundingBoxDescent - m.actualBoundingBoxDescent) / full;
+    item.ink = item.rects.map(([x, y, w, h]) => [x, y + h * top, w, h * (1 - top - bottom)]);
+  }
   const area = (rects: number[][]) => rects.reduce((s, r) => s + r[2] * r[3], 0);
   for (let i = 0; i < found.length; i++) for (let j = i + 1; j < found.length; j++) {
     const a = found[i], b = found[j];
     if (a.block.contains(b.block) || b.block.contains(a.block)) continue;
     let shared = 0;
-    for (const p of a.item.rects) for (const q of b.item.rects) {
+    for (const p of a.item.ink!) for (const q of b.item.ink!) {
       const x = Math.min(p[0] + p[2], q[0] + q[2]) - Math.max(p[0], q[0]);
       const y = Math.min(p[1] + p[3], q[1] + q[3]) - Math.max(p[1], q[1]);
       if (x > 2 && y > 5) shared += x * y;
     }
-    if (shared > 0.12 * Math.min(area(a.item.rects), area(b.item.rects))) a.item.issues.push(`sobre "${b.item.text.slice(0, 24)}"`);
+    if (shared > 0.12 * Math.min(area(a.item.ink!), area(b.item.ink!))) a.item.issues.push(`sobre "${b.item.text.slice(0, 24)}"`);
   }
   return found.map((f) => f.item);
 });

@@ -1,0 +1,61 @@
+import { render } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import { SlideRenderer, type SlideData } from "@/components/SlideRenderer";
+import { designMark } from "../../supabase/functions/_shared/designModel.ts";
+
+vi.mock("@/integrations/supabase/client", () => ({ supabase: { functions: { invoke: vi.fn() } } }));
+
+const mark = designMark("original", "Corporativo", "Horta do bairro");
+const LAYOUTS = [
+  "title-only", "section", "statement", "closing", "gallery", "full-image", "cards", "metrics", "image-left", "image-right",
+  "title-content", "two-columns", "centered", "stat-highlight", "quote", "data-chart", "diagram-full", "modelo-que-nao-existe",
+];
+const draw = (layout_template: string, content: Record<string, unknown>, slide_type = "content") => {
+  const slide = { id: "s", position: 0, slide_type, layout_template, content: { headline: "Título do slide", ...content } } as unknown as SlideData;
+  return render(<div style={{ width: 960, height: 540 }}><SlideRenderer slide={slide} themeId="corporativo-azul" fontId="modern-sans" noAnimate /></div>).container;
+};
+
+describe("slide com marca de modelo", () => {
+  it("usa o desenho novo só quando a marca existe", () => {
+    expect(draw("title-content", { body_text: "Texto" }).querySelector(".deck")).toBeNull();
+    expect(draw("title-content", { body_text: "Texto", design: mark }).querySelector(".deck")).not.toBeNull();
+    // Marca de uma versão futura ou quebrada não derruba o slide.
+    const unknown = draw("title-content", { body_text: "Texto", design: { v: 99 } });
+    expect(unknown.querySelector(".deck")).toBeNull();
+    expect(unknown.textContent).toContain("Texto");
+  });
+
+  it.each(LAYOUTS)("%s mostra tudo o que o slide tem, nos dois arranjos", (layout) => {
+    for (const layout_variant of ["a", "b"]) {
+      const el = draw(layout, { design: mark, layout_variant, subtitle: "Linha de apoio", body_text: "Texto corrido", bullets: ["Primeiro ponto", "Segundo ponto"], image_url: "/foto.jpg" });
+      expect(el.querySelector("img")?.getAttribute("src")).toBe("/foto.jpg");
+      expect(el.textContent).toContain("Título do slide");
+      if (layout !== "title-only") expect(el.textContent).toContain("Primeiro ponto");
+    }
+  });
+
+  it.each(LAYOUTS.filter((l) => l !== "title-only"))("%s não esconde número nem citação", (layout) => {
+    const el = draw(layout, { design: mark, stat_value: "92%", stat_label: "de aprovação", quote_text: "Quem planta junto conversa.", quote_author: "Moradora", body_text: "Texto corrido" });
+    const shown = [el.textContent!.includes("92%"), el.textContent!.includes("Quem planta junto conversa.")];
+    expect(shown).toEqual([true, true]);
+  });
+
+  it("diagrama e gráfico vão junto com a foto pedida", () => {
+    const visual = { command: "PROCESS_FLOW", intent: "process", items: [{ label: "Plantar" }, { label: "Regar" }, { label: "Colher" }], render_mode: "native" };
+    const chart = { type: "bar", labels: ["Jan", "Fev"], values: [10, 20] };
+    const withVisual = draw("diagram-full", { design: mark, visual, image_url: "/foto.jpg" });
+    expect(withVisual.textContent).toContain("Regar");
+    expect(withVisual.querySelector("img")).not.toBeNull();
+    const withChart = draw("data-chart", { design: mark, chart, image_url: "/foto.jpg" }, "data_chart");
+    expect(withChart.textContent).toContain("Fev");
+    expect(withChart.querySelector("img")).not.toBeNull();
+  });
+
+  it("foto que falhou não deixa buraco e a que está a caminho guarda o lugar", () => {
+    const gallery = [{ image_query: "a", image_url: "/1.jpg" }, { image_query: "b", image_url: null, asset: { status: "failed" } }, { image_query: "c", image_url: "/3.jpg" }];
+    expect(draw("gallery", { design: mark, gallery }).querySelectorAll("img")).toHaveLength(2);
+    const pending = draw("image-right", { design: mark, body_text: "Texto", image_url: null, asset: { status: "pending" } });
+    expect(pending.querySelector("img")).toBeNull();
+    expect(pending.innerHTML).toContain("55fr 45fr");
+  });
+});

@@ -46,6 +46,8 @@ import {
   chartHighlight, chartSummary, formatChartValue, sanitizeChart, type ChartSpec,
 } from "../../supabase/functions/_shared/chartSpec.ts";
 import { ensureSlideFonts } from "@/lib/slideFonts";
+import { DeckSlide } from "@/components/deck/DeckSlide";
+import { readDesign } from "../../supabase/functions/_shared/designModel.ts";
 
 // Fontes dos temas: carregam junto com o renderizador, antes do primeiro slide.
 ensureSlideFonts();
@@ -547,7 +549,7 @@ const ImageSplitSlide = ({ c, theme, containerStyle, variants, motionMode, reque
       {imageSide === "left" && (
         <motion.div
           layoutId={anchorLayoutId("hero-media", anchorsActive)}
-          initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} exit={choreo.exitFor("image")}
+          initial={noAnimate ? false : { opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} exit={choreo.exitFor("image")}
           transition={anchorsActive ? { duration: 0.9, ease: EASE.editorial as any, layout: ANCHOR_LAYOUT_TRANSITION } : { duration: 0.9, ease: EASE.editorial as any }}
           className="col-span-5 rounded-3xl overflow-hidden relative"
         >
@@ -581,7 +583,7 @@ const ImageSplitSlide = ({ c, theme, containerStyle, variants, motionMode, reque
       {imageSide === "right" && (
         <motion.div
           layoutId={anchorLayoutId("hero-media", anchorsActive)}
-          initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} exit={choreo.exitFor("image")}
+          initial={noAnimate ? false : { opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} exit={choreo.exitFor("image")}
           transition={anchorsActive ? { duration: 0.9, ease: EASE.editorial as any, layout: ANCHOR_LAYOUT_TRANSITION } : { duration: 0.9, ease: EASE.editorial as any }}
           className="col-span-5 rounded-3xl overflow-hidden relative"
         >
@@ -623,7 +625,7 @@ const FullImageSlide = ({ c, theme, containerStyle, variants, motionMode, noAnim
       <div className="absolute inset-0" style={{
         background: `linear-gradient(${gradientDir}, ${hexToRgba(overlayColor, overlayAlpha)} 0%, ${hexToRgba(overlayColor, overlayAlpha * 0.3)} 55%, transparent 90%)`,
       }} />
-      <CornerBrackets theme={theme} intensity={0.7} />
+      <CornerBrackets theme={theme} noAnimate={noAnimate} intensity={0.7} />
       <motion.div {...motionMode} variants={variants.container} className={`relative h-full flex flex-col p-[5%] ${anchorClass}`} style={{ color: textColor }}>
         <div className={`flex flex-col ${anchor.includes("right") ? "items-end" : anchor === "center" ? "items-center" : "items-start"} max-w-[80%]`}>
           <motion.div variants={variants.item} exit={choreo.exitFor("accent-line")} className="h-1.5 w-24 mb-6" style={{ background: theme.accent }} />
@@ -643,7 +645,24 @@ const FullImageSlide = ({ c, theme, containerStyle, variants, motionMode, noAnim
   );
 };
 
-export const SlideRenderer = ({ slide, themeId, fontId, dynamicTheme, index = 0, noAnimate = false, dynamicMode = false, enableVideo = false, creativeBrief }: Props) => {
+/**
+ * Ponto único de renderização: slide com marca de modelo de design
+ * (content.design) vai para o desenho novo; sem marca é apresentação antiga e
+ * segue no caminho de sempre, que não deve mudar.
+ */
+export const SlideRenderer = (props: Props) => {
+  const { slide, themeId, fontId, dynamicTheme, index = 0, noAnimate = false, dynamicMode = false, enableVideo = false } = props;
+  const mark = readDesign(slide.content);
+  if (!mark) return <LegacySlide {...props} />;
+  return (
+    <DeckSlide
+      slide={slide} mark={mark} theme={resolveTheme(themeId, dynamicTheme)} font={FONTS[fontId] ?? FONTS["modern-sans"]}
+      index={index} still={noAnimate} dynamic={dynamicMode} enableVideo={enableVideo}
+    />
+  );
+};
+
+const LegacySlide = ({ slide, themeId, fontId, dynamicTheme, index = 0, noAnimate = false, dynamicMode = false, enableVideo = false, creativeBrief }: Props) => {
   const theme = resolveTheme(themeId, dynamicTheme);
   const font = FONTS[fontId] ?? FONTS["modern-sans"];
   const displayFont = font.display ?? font.family;
