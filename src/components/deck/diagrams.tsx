@@ -121,7 +121,7 @@ function Timeline({ items, order, tall }: DrawProps) {
         const above = i % 2 === 0;
         return (
           <div key={i} className="contents">
-            <motion.span {...enter(order + i, "accent-line", "pop")} className="justify-self-start" style={{ gridRow: 2, gridColumn: `${i + 1} / span 2`, zIndex: 1 }}>{dot}</motion.span>
+            <motion.span {...enter(order + i, "accent-line", "pop")} className="self-center justify-self-start" style={{ gridRow: 2, gridColumn: `${i + 1} / span 2`, zIndex: 1 }}>{dot}</motion.span>
             <Enter data-box="" order={order + i} role="body" className={`flex min-h-0 flex-col ${above ? "justify-end" : "justify-start"}`} style={{ gridRow: above ? 1 : 3, gridColumn: `${i + 1} / span 2`, paddingRight: u(36) }}>
               <Words item={item} size={label} detail={detail} />
             </Enter>
