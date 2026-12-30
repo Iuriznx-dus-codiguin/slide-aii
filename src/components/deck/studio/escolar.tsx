@@ -5,7 +5,7 @@ import { motion } from "framer-motion";
 import { mixColors, toneOn, type DeckPalette } from "../../../../supabase/functions/_shared/palette.ts";
 import { Photo, useLabels } from "../blocks";
 import { fontMetrics } from "../fonts";
-import { BigNumber, Enter, gap, Ground, T, Title, u, useDeck, useEnter } from "../kit";
+import { BigNumber, Enter, gap, Ground, photoColumns, Stage, T, Title, u, useDeck, useEnter } from "../kit";
 import type { FrameProps, Look } from "../look";
 import { partNumber } from "../scenes";
 import { ClosingBody, ClosingHead, Column, Foot, QuoteMark, QuoteWords, statTitle, StatWords, Words } from "../words";
@@ -34,6 +34,7 @@ const Cloud = ({ x, y, k = 1 }: { x: number; y: number; k?: number }) => {
   return <motion.g {...enter(3, "decoration", "fade")}><path transform={`translate(${x} ${y}) scale(${k})`} d="M36 96a48 48 0 0 1 6-95 66 66 0 0 1 122-14 54 54 0 0 1 68 52 30 30 0 0 1-4 57Z" fill={mixColors(skyOf(p), "#FFFFFF", p.dark ? 0.2 : 0.75)} /></motion.g>;
 };
 
+/** A colina de trás começa em 750: texto solto no céu termina antes. */
 const HILLS = {
   back: ["M0 850C360 740 760 740 1120 830S1660 890 1920 800V1080H0Z", "M0 800C340 890 700 880 1040 800S1640 740 1920 850V1080H0Z"],
   front: ["M0 950Q720 850 1920 970V1080H0Z", "M0 975Q900 1000 1920 880V1080H0Z"],
@@ -107,7 +108,7 @@ function Cover() {
   return (
     <Sky>
       <Art><Sun x={1560} y={300} r={170} rays /><Cloud x={1180} y={170} k={0.9} /><Hill layer="back" /><Trees x={1300} y={900} /><Hill layer="front" /></Art>
-      <Box area={[120, 90, 1000, 690]}><Words cover size={146} width={860} /></Box>
+      <Box area={[120, 90, 1000, 655]}><Words cover size={146} width={860} /></Box>
     </Sky>
   );
 }
@@ -133,7 +134,7 @@ function Section() {
       {photo && <Bubble url={photo.image_url} x={430} y={530} r={330} />}
       {number && (photo ? <Disc x={690} y={250} r={110}><Numeral size={90}>{number}</Numeral></Disc> : <Disc x={410} y={450} r={250}><Numeral size={230}>{number}</Numeral></Disc>)}
       <Art><Hill layer="front" shape={1} /></Art>
-      <Box area={[830, 90, 970, 700]}>{words}</Box>
+      <Box area={[830, 90, 970, 655]}>{words}</Box>
     </Sky>
   );
 }
@@ -190,7 +191,7 @@ function Stat() {
         <Art><Hill layer="back" /></Art>
         <Bubble url={photo.image_url} x={1480} y={520} r={370} />
         <Art><Hill layer="front" /></Art>
-        <Box area={[120, 80, 900, 740]}>{title && <Title size={56} lines={2} />}<BigNumber value={c.stat_value!} size={250} /><StatWords /></Box>
+        <Box area={[120, 80, 900, 665]}>{title && <Title size={56} lines={2} />}<BigNumber value={c.stat_value!} size={250} /><StatWords /></Box>
       </Sky>
     );
   }
@@ -219,7 +220,7 @@ function Closing() {
     return (
       <div className="grid h-full" style={{ gridTemplateColumns: "42fr 58fr" }}>
         <Column fill={p.accent} kind="slide" className="overflow-hidden" style={{ padding: `${u(84)} ${u(84)}` }}>
-          <Art><circle cx={0} cy={1080} r={420} fill={p.accent2} /></Art>
+          <Art><circle cx={0} cy={1080} r={300} fill={p.accent2} /></Art>
           <div data-box="" className="relative flex min-h-0 flex-col justify-center" style={{ height: "66%", marginBottom: "auto", gap: gap(28) }}><ClosingHead size={96} /></div>
         </Column>
         <Column style={{ gap: gap(36) }}><ClosingBody /></Column>
@@ -260,8 +261,8 @@ function Frame({ place, head, main, photo, bleed, fill }: FrameProps) {
   if (place === "photo-left" || place === "photo-right") {
     const left = place === "photo-left";
     return (
-      <div className="grid h-full" style={{ gridTemplateColumns: left ? "44fr 56fr" : "56fr 44fr" }}>
-        <Column style={{ gridColumn: left ? 2 : 1, gridRow: 1, padding: `${u(76)} ${u(left ? 104 : 60)} ${u(76)} ${u(left ? 60 : 104)}` }}>{head}{main && (fill ? <div className="min-h-0 flex-1">{main}</div> : main)}{foot}</Column>
+      <div className="grid h-full" style={{ gridTemplateColumns: photoColumns(left, 44, fill) }}>
+        <Column style={{ gridColumn: left ? 2 : 1, gridRow: 1, padding: `${u(76)} ${u(left ? 104 : 60)} ${u(76)} ${u(left ? 60 : 104)}` }}>{head}{main && (fill ? <Stage>{main}</Stage> : main)}{foot}</Column>
         <div className="relative min-h-0" style={{ gridColumn: left ? 1 : 2, gridRow: 1 }}>
           <Enter aria-hidden order={0} role="decoration" kind="pop" className="absolute" style={{ background: pastel, borderRadius: u(bleed ? 0 : 90), inset: bleed ? 0 : `${u(60)} ${u(left ? 130 : 40)} ${u(150)} ${u(left ? 40 : 130)}` }} />
           <div className="absolute" style={{ inset: bleed ? `0 ${u(left ? 40 : 0)} 0 ${u(left ? 0 : 40)}` : `${u(120)} ${u(left ? 40 : 100)} ${u(90)} ${u(left ? 100 : 40)}` }}>{photo}</div>
@@ -273,7 +274,7 @@ function Frame({ place, head, main, photo, bleed, fill }: FrameProps) {
     return (
       <div className="grid h-full" style={{ gridTemplateColumns: "37fr 63fr" }}>
         <Column fill={pastel} kind="slide" style={{ borderRadius: `0 ${u(80)} ${u(80)} 0`, padding: `${u(76)} ${u(64)} ${u(76)} ${u(104)}` }}>{head}{foot}</Column>
-        <div data-box={fill ? undefined : ""} className="flex min-h-0 min-w-0 flex-col justify-center" style={{ padding: `${u(76)} ${u(104)} ${u(76)} ${u(72)}`, gap: gap(34) }}>{fill ? <div className="min-h-0 flex-1">{main}</div> : main}</div>
+        <div data-box={fill ? undefined : ""} className="flex min-h-0 min-w-0 flex-col justify-center" style={{ padding: `${u(76)} ${u(104)} ${u(76)} ${u(72)}`, gap: gap(34) }}>{fill ? <Stage>{main}</Stage> : main}</div>
       </div>
     );
   }
@@ -281,16 +282,16 @@ function Frame({ place, head, main, photo, bleed, fill }: FrameProps) {
     return (
       <Ground fill={pastel} className="relative h-full overflow-hidden">
         <Art><Hill layer="back" shape={index % 2} /></Art>
-        <Box area={[230, 80, 1460, 720]} className="items-center" style={{ textAlign: "center" }}>{head}{main && <div className="flex flex-col items-center" style={{ gap: gap(28) }}>{main}</div>}{foot}</Box>
+        <Box area={[230, 80, 1460, 665]} className="items-center" style={{ textAlign: "center" }}>{head}{main && <div className="flex flex-col items-center" style={{ gap: gap(28) }}>{main}</div>}{foot}</Box>
       </Ground>
     );
   }
   return (
     <>
       <Corner />
-      <div className="relative flex h-full flex-col" style={{ padding: `${u(76)} ${u(104)} ${u(68)}`, gap: gap(fill ? 40 : 34) }}>
+      <div data-box="" className="relative flex h-full flex-col" style={{ padding: `${u(76)} ${u(104)} ${u(68)}`, gap: gap(fill ? 40 : 34) }}>
         <div className="flex-shrink-0" style={{ paddingRight: u(120) }}>{head}</div>
-        {fill ? <div className="min-h-0 flex-1">{main}</div> : <Column fill={pastel} order={1} style={{ padding: `${u(48)} ${u(72)}`, flex: 1, height: "auto", borderRadius: u(64) }}>{main}</Column>}
+        {fill ? <Stage>{main}</Stage> : <Column fill={pastel} order={1} style={{ padding: `${u(48)} ${u(72)}`, flex: 1, height: "auto", borderRadius: u(64) }}>{main}</Column>}
         <div className="flex-shrink-0 empty:hidden">{foot}</div>
       </div>
     </>

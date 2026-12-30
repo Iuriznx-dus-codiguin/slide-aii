@@ -5,7 +5,7 @@ import { motion } from "framer-motion";
 import { mixColors, toneOn, type DeckPalette } from "../../../../supabase/functions/_shared/palette.ts";
 import { Photo } from "../blocks";
 import { fontMetrics } from "../fonts";
-import { BigNumber, gap, Ground, T, Title, u, useDeck, useEnter } from "../kit";
+import { BigNumber, gap, Ground, photoColumns, Stage, T, Title, u, useDeck, useEnter } from "../kit";
 import type { FrameProps, Look } from "../look";
 import { partNumber } from "../scenes";
 import { ClosingBody, ClosingHead, Column, CoverLead, Foot, QuoteMark, QuoteWords, statTitle, StatWords, Words } from "../words";
@@ -171,9 +171,9 @@ function Stat() {
   }
   if (alt) {
     return (
-      <div className="flex h-full flex-col">
-        <div className="relative min-h-0 flex-1 overflow-hidden">
-          <Art><Disc x={1500} y={760} r={520} fill={p.surface} order={0} /></Art>
+      <div className="relative flex h-full flex-col">
+        <Art><Disc x={1330} y={520} r={350} fill={p.surface} order={0} /></Art>
+        <div className="relative min-h-0 flex-1">
           <Column className="items-center" style={{ padding: `${u(56)} ${u(84)}`, gap: gap(24), textAlign: "center" }}>{title && <Title size={56} lines={2} />}<BigNumber value={value} size={size(1700, 470)} style={{ width: "100%" }} /></Column>
         </div>
         <Column fill={p.accent} kind="slide" className="flex-shrink-0" style={{ height: "auto", minHeight: "32%", padding: `${u(52)} ${u(104)}`, gap: gap(18) }}><StatWords size={56} /></Column>
@@ -219,13 +219,13 @@ function Frame({ place, head, main, photo, bleed, fill, flush }: FrameProps) {
   const { c, p, index } = useDeck();
   // Ao lado de cartões coloridos, o título fica no fundo: dois blocos da mesma cor colados viram um só.
   const block = flush && !c.gallery?.length ? p.bg : blockOf(p, index);
-  const body = (style?: Parameters<typeof Column>[0]["style"]) => (fill ? <div className="min-h-0 min-w-0 flex-1" style={style}>{main}</div> : <Column style={{ flex: 1, height: 0, ...style }}>{main}</Column>);
+  const body = (style?: Parameters<typeof Column>[0]["style"]) => (fill ? <Stage style={style}>{main}</Stage> : <Column style={{ flex: 1, height: 0, ...style }}>{main}</Column>);
   if (place === "photo-left" || place === "photo-right") {
     const left = place === "photo-left";
     return (
-      <div className="grid h-full" style={{ gridTemplateColumns: "1fr 1fr" }}>
+      <div className="grid h-full" style={{ gridTemplateColumns: photoColumns(left, 50, fill) }}>
         <Photoside left={left}>{photo}</Photoside>
-        <Column fill={bleed ? block : undefined} kind="slide" style={{ order: 1, padding: `${u(76)} ${u(84)}` }}>{head}{main && (fill ? <div className="min-h-0 flex-1">{main}</div> : main)}<Foot /></Column>
+        <Column fill={bleed ? block : undefined} kind="slide" style={{ order: 1, padding: `${u(76)} ${u(84)}` }}>{head}{main && (fill ? <Stage>{main}</Stage> : main)}<Foot /></Column>
       </div>
     );
   }
@@ -246,10 +246,10 @@ function Frame({ place, head, main, photo, bleed, fill, flush }: FrameProps) {
     );
   }
   return (
-    <div className="flex h-full flex-col">
+    <div data-box="" className="flex h-full flex-col">
       <Ground fill={block} order={0} kind="fade" className="flex-shrink-0" style={{ padding: `${u(60)} ${u(84)} ${u(52)}` }}>{head}</Ground>
       {body({ padding: flush ? 0 : `${u(56)} ${u(84)}` })}
-      <div className="flex-shrink-0 empty:hidden"><Foot style={{ padding: `${u(flush ? 28 : 0)} ${u(84)} ${u(40)}` }} /></div>
+      <div data-b="" className="flex-shrink-0 empty:hidden"><Foot style={{ padding: `${u(flush ? 28 : 0)} ${u(84)} ${u(40)}` }} /></div>
     </div>
   );
 }

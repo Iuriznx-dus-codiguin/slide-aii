@@ -86,8 +86,10 @@ export const u = (px: number) => `${+(px / 19.2).toFixed(4)}cqw`;
  * couber. `--text` compensa fontes de texto miúdas, como a Cormorant.
  */
 export const fs = (px: number, floor = 26) => `calc(var(--text, 1) * max(calc(${u(Math.min(px, floor))} * var(--floor, 1)), calc(${u(px)} * var(--fit, 1))))`;
-/** Espaço entre textos: aperta junto com o corpo. */
+/** Espaço entre textos, respiro e ícone dos blocos: aperta junto com o corpo. */
 export const gap = (px: number) => `calc(${u(px)} * var(--fit, 1))`;
+/** Altura mínima de um desenho: só cede depois que o texto já passou do piso. */
+export const room = (px: number) => `calc(${u(px)} * (0.5 + 0.5 * var(--floor, 1)))`;
 
 // ── Ajuste do texto ──────────────────────────────────────────────────
 const STEP = 0.95;
@@ -100,21 +102,24 @@ function titleTooBig(el: HTMLElement): boolean {
 
 /**
  * Faz o texto caber: primeiro cada título (palavra longa ou linhas demais),
- * depois o resto do slide junto, até todo texto `data-t` ficar dentro da sua
- * caixa `data-box`. Mede a posição do texto, e não o `scrollHeight` da caixa,
- * que conta como sobra o que a própria fonte tem acima e abaixo da linha.
+ * depois o resto do slide junto, até todo texto `data-t` e todo bloco pintado
+ * `data-b` (cartão, gráfico) ficarem dentro da sua caixa `data-box`. Mede a
+ * posição do texto, e não o `scrollHeight` da caixa, que conta como sobra o
+ * que a própria fonte tem acima e abaixo da linha. Com `keep`, parte do
+ * tamanho em que o texto já está e só diminui.
  */
-export function fitText(root: HTMLElement): void {
+export function fitText(root: HTMLElement, keep = false): void {
   if (!root.clientWidth) return;
   // Deslocamentos de entrada das animações não contam na medida.
   root.dataset.measuring = "";
-  const shrink = (el: HTMLElement, name: string, min: number, tooBig: () => boolean) => {
-    let k = 1;
-    el.style.setProperty(name, "1");
-    while (k > min && tooBig()) el.style.setProperty(name, (k *= STEP).toFixed(3));
+  const read = (el: HTMLElement, name: string) => parseFloat(el.style.getPropertyValue(name)) || 1;
+  const set = (el: HTMLElement, name: string, k: number) => el.style.setProperty(name, `${+k.toFixed(3)}`);
+  const shrink = (el: HTMLElement, name: string, min: number, tooBig: () => boolean, apply = (k: number) => set(el, name, k)) => {
+    let k = keep ? read(el, name) : 1;
+    apply(k);
+    while (k > min && tooBig()) apply((k *= STEP));
   };
-  root.style.setProperty("--fit", "1");
-  root.style.setProperty("--floor", "1");
+  if (!keep) for (const name of ["--fit", "--floor"]) set(root, name, 1);
   for (const title of root.querySelectorAll<HTMLElement>("[data-title]")) {
     title.style.overflowWrap = "normal";
     shrink(title, "--title", 0.42, () => titleTooBig(title));
@@ -123,7 +128,11 @@ export function fitText(root: HTMLElement): void {
   // Miniaturas são o slide inteiro com escala: as medidas vêm da tela.
   const scale = root.getBoundingClientRect().width / root.clientWidth;
   const slack = 1.5 * scale;
-  const texts = [...root.querySelectorAll<HTMLElement>("[data-t]")].map((el) => ({ el, box: el.closest<HTMLElement>("[data-box]") }));
+  const parts = [...root.querySelectorAll<HTMLElement>("[data-t], [data-b]")].map((el) => {
+    const text = el.hasAttribute("data-t");
+    // O bloco pode ser, ele mesmo, a caixa do que tem dentro.
+    return { el, text, box: (text ? el : el.parentElement)?.closest<HTMLElement>("[data-box]") };
+  });
   const inside = (box: HTMLElement) => {
     const r = box.getBoundingClientRect(), css = getComputedStyle(box);
     const pad = (side: string) => parseFloat(css.getPropertyValue(`padding-${side}`)) * scale;
@@ -131,16 +140,18 @@ export function fitText(root: HTMLElement): void {
   };
   const overflows = () => {
     const limits = new Map<HTMLElement, ReturnType<typeof inside>>();
-    return texts.some(({ el, box }) => {
-      if (el.clientWidth && el.scrollWidth > el.clientWidth + 1) return true;
-      if (!box) return false;
+    return parts.some(({ el, text, box }) => {
+      if (text && el.clientWidth && el.scrollWidth > el.clientWidth + 1) return true;
+      if (!box || !el.offsetHeight) return false;
       if (!limits.has(box)) limits.set(box, inside(box));
       const limit = limits.get(box)!, r = el.getBoundingClientRect();
       return r.top < limit.top || r.bottom > limit.bottom || r.left < limit.left || r.right > limit.right;
     });
   };
   shrink(root, "--fit", 0.55, overflows);
-  shrink(root, "--floor", 0.5, overflows);
+  // No extremo, o piso e o que ainda está acima dele cedem juntos.
+  const fit = read(root, "--fit") / read(root, "--floor");
+  shrink(root, "--floor", 0.5, overflows, (k) => { set(root, "--floor", k); set(root, "--fit", fit * k); });
   delete root.dataset.measuring;
 }
 
@@ -149,7 +160,12 @@ const RefitContext = createContext<() => void>(() => {});
 /** Raiz do slide: contêiner das medidas e dono do ajuste. */
 export function FitRoot({ watch, children, style }: { /** O que, ao mudar, pede nova medida. */ watch: unknown[]; children: ReactNode; style?: CSSProperties }) {
   const ref = useRef<HTMLDivElement>(null);
-  const refit = useCallback(() => { if (ref.current) fitText(ref.current); }, []);
+  const rounds = useRef(0);
+  const refit = useCallback(() => { rounds.current = 0; if (ref.current) fitText(ref.current); }, []);
+  // Pedido de um desenho que mudou de medida. O espaço dele depende do texto, e
+  // o texto, do espaço dele: depois de três voltas o texto só diminui, e os
+  // dois param em vez de se alternarem para sempre.
+  const settle = useCallback(() => { if (ref.current) fitText(ref.current, ++rounds.current > 3); }, []);
   // Antes da pintura: o texto nunca aparece no tamanho errado.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useLayoutEffect(refit, watch);
@@ -169,7 +185,7 @@ export function FitRoot({ watch, children, style }: { /** O que, ao mudar, pede 
     };
   }, [refit]);
   return (
-    <RefitContext.Provider value={refit}>
+    <RefitContext.Provider value={settle}>
       <div ref={ref} className="deck relative h-full w-full overflow-hidden text-left" style={{ containerType: "size", ...style }}>
         {children}
       </div>
@@ -204,6 +220,21 @@ export function useBox(): [RefObject<HTMLDivElement>, { w: number; h: number }] 
   // As colunas de texto do desenho dependem da medida.
   useLayoutEffect(refit, [refit, box]);
   return [ref, box];
+}
+
+/** Colunas da foto e do conteúdo: ao lado de um desenho, a foto cede espaço a ele. */
+export const photoColumns = (left: boolean, share: number, drawing?: boolean): string => {
+  const photo = drawing ? 32 : share;
+  return left ? `${photo}fr ${100 - photo}fr` : `${100 - photo}fr ${photo}fr`;
+};
+
+/**
+ * Lugar do desenho (gráfico, cartões, diagrama): ocupa o que sobra do slide.
+ * O que vai dentro diz a altura de que precisa (`data-b`); se faltar, o texto em
+ * volta diminui, e o desenho não é esmagado nem cobre o que está ao lado.
+ */
+export function Stage({ children, style }: { children: ReactNode; style?: CSSProperties }) {
+  return <div data-box="" className="min-h-0 min-w-0 flex-1" style={style}>{children}</div>;
 }
 
 // ── Movimento ────────────────────────────────────────────────────────

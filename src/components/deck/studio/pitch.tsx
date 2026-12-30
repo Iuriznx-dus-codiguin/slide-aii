@@ -6,7 +6,7 @@ import { mixColors, toneOn, type DeckPalette } from "../../../../supabase/functi
 import { rgba } from "@/lib/scene/color";
 import { Body, CardGrid, Photo } from "../blocks";
 import { fontMetrics } from "../fonts";
-import { BigNumber, Enter, gap, Ground, T, Title, u, useDeck, useDraw, useEnter } from "../kit";
+import { BigNumber, Enter, gap, Ground, photoColumns, Stage, T, Title, u, useDeck, useDraw, useEnter } from "../kit";
 import type { FrameProps, Look } from "../look";
 import { partNumber } from "../scenes";
 import { ClosingBody, ClosingHead, Column, Foot, Lead, QuoteMark, QuoteWords, statTitle, StatWords, Words } from "../words";
@@ -211,9 +211,9 @@ function Closing() {
   const cards = cardsFrom(c.bullets);
   if (!cards || cards.length > 4) return <Box area={[104, 60, 1700, 890]}><Words size={112} lines={3} order={1} lead={40} foot={{ columns: 2 }} /></Box>;
   return (
-    <div className="flex h-full flex-col" style={{ padding: `${u(84)} ${u(104)} ${u(118)}`, gap: gap(44) }}>
+    <div data-box="" className="flex h-full flex-col" style={{ padding: `${u(84)} ${u(104)} ${u(118)}`, gap: gap(44) }}>
       <div className="flex flex-shrink-0 flex-col" style={{ gap: gap(24) }}><Eyebrow /><Title size={112} lines={2} order={1} /><Lead size={40} order={2} /><Body size={36} order={3} style={{ maxWidth: u(1400) }} /></div>
-      <div className="min-h-0 flex-1"><CardGrid items={cards} columns={cards.length} order={4} /></div>
+      <Stage><CardGrid items={cards} columns={cards.length} order={4} /></Stage>
       <div className="flex-shrink-0 empty:hidden"><Foot order={7} /></div>
     </div>
   );
@@ -221,11 +221,11 @@ function Closing() {
 
 function Frame({ place, head, main, photo, bleed, fill }: FrameProps) {
   const { p } = useDeck();
-  const body = main && (fill ? <div className="min-h-0 flex-1">{main}</div> : main);
+  const body = main && (fill ? <Stage>{main}</Stage> : main);
   if (place === "photo-left" || place === "photo-right") {
     const left = place === "photo-left";
     return (
-      <div className="grid h-full" style={{ gridTemplateColumns: left ? "44fr 56fr" : "56fr 44fr" }}>
+      <div className="grid h-full" style={{ gridTemplateColumns: photoColumns(left, 44, fill) }}>
         <Column style={{ gridColumn: left ? 2 : 1, gridRow: 1, padding: `${u(72)} ${u(left ? 104 : 72)} ${u(112)} ${u(left ? 72 : 104)}` }}>{head}{body}<Foot /></Column>
         <div className="min-h-0" style={{ gridColumn: left ? 1 : 2, gridRow: 1, padding: bleed ? `0 0 ${u(110)}` : `${u(90)} ${u(left ? 0 : 90)} ${u(130)} ${u(left ? 90 : 0)}` }}>
           <div className="h-full overflow-hidden" style={bleed ? { borderRadius: left ? `0 0 ${u(90)} 0` : `0 0 0 ${u(90)}` } : undefined}>{photo}</div>
@@ -245,7 +245,7 @@ function Frame({ place, head, main, photo, bleed, fill }: FrameProps) {
     return <Box area={[210, 80, 1500, 860]} className="items-center" style={{ textAlign: "center" }}>{head}{main && <div className="flex flex-col items-center" style={{ gap: gap(28) }}>{main}</div>}<Foot /></Box>;
   }
   return (
-    <div className="relative flex h-full flex-col" style={{ padding: `${u(72)} ${u(104)} ${u(112)}`, gap: gap(fill ? 40 : 34) }}>
+    <div data-box="" className="relative flex h-full flex-col" style={{ padding: `${u(72)} ${u(104)} ${u(112)}`, gap: gap(fill ? 40 : 34) }}>
       <div className="flex-shrink-0">{head}</div>
       {fill ? body : <Column style={{ padding: 0, flex: 1, height: "auto" }}>{main}</Column>}
       <div className="flex-shrink-0 empty:hidden"><Foot /></div>

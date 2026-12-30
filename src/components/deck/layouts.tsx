@@ -13,9 +13,10 @@ import { Lead } from "./words";
 
 /** Título e linha de apoio; embaixo dele vem o miolo, então o texto vai ao lado. */
 function HeadRow({ aside }: { aside?: ReactNode }) {
+  const { c } = useDeck();
   const { Eyebrow } = useLook();
   return (
-    <div className="grid items-end" style={{ gridTemplateColumns: aside ? "minmax(0, 1.15fr) minmax(0, 1fr)" : "minmax(0, 1fr)", columnGap: u(80) }}>
+    <div className={`grid ${aside && volumeOf(c) > 40 ? "items-start" : "items-end"}`} style={{ gridTemplateColumns: aside ? "minmax(0, 1.15fr) minmax(0, 1fr)" : "minmax(0, 1fr)", columnGap: u(80) }}>
       <div className="flex min-w-0 flex-col" style={{ gap: gap(16) }}>
         <Eyebrow />
         <Title size={66} lines={2} />
@@ -100,7 +101,8 @@ export function Framed() {
         <Frame
           place={place} fill
           photo={photo && <Photo url={photo.image_url} className="h-full" />}
-          head={<HeadColumn size={70}><ChartKpi chart={chart} order={2} />{notes()}</HeadColumn>}
+          // Com foto e texto a coluna já está cheia, e o número está no gráfico.
+          head={<HeadColumn size={70}>{!(photo && text) && <ChartKpi chart={chart} order={2} />}{notes()}</HeadColumn>}
           main={<ChartFigure chart={chart} width={980} className="h-full" />}
         />
       );

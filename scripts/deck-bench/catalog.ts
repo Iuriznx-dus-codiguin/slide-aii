@@ -85,7 +85,43 @@ function slides(len: Len, photo: () => string): { slide_type: string; layout_tem
   return out;
 }
 
-export async function buildCatalog(opts: { models: string[]; types?: string[]; lens: Len[]; themes: string[] }): Promise<BenchDeck[]> {
+/**
+ * Slides cheios, como os que a edição à mão ou o chat podem deixar: cada bloco
+ * com foto, texto, lista, recado, fonte e referências ao mesmo tempo. A letra
+ * pode diminuir, mas nada pode ser cortado, sair do slide ou cobrir outro texto.
+ */
+function crowded(len: Len, photo: () => string): ReturnType<typeof slides> {
+  const pick = (test: (c: Content) => boolean) => slides(len, photo).find(({ content }) => test(content))!.content;
+  const text = pick((c) => !!c.body_text && !!c.bullets);
+  const extra = { subtitle: "O que o grupo aprendeu em um ano", body_text: text.body_text, bullets: text.bullets, aside: pick((c) => !!c.aside).aside, source: "Caderno de campo da horta, 2025", references: ["Guia de hortas urbanas da prefeitura, 2024"] };
+  // De cada diagrama, em cada modelo de página, o que tem mais itens.
+  const visuals = new Map<string, Content>();
+  const size = (c?: Content) => (c?.visual as { items: unknown[] } | undefined)?.items.length ?? 0;
+  for (const { layout_template, content } of slides(len, photo)) {
+    if (!content.visual) continue;
+    const key = `${layout_template}|${(content.visual as { command: string }).command}`;
+    if (size(content) > size(visuals.get(key))) visuals.set(key, content);
+  }
+  const blocks: [string, Content][] = [
+    ["gallery", { gallery: pick((c) => !!c.gallery).gallery }],
+    ["cards", { cards: pick((c) => !!c.cards).cards }],
+    ["metrics", { metrics: pick((c) => !!c.metrics).metrics }],
+    ["data-chart", { chart: pick((c) => !!c.chart).chart }],
+    ["stat-highlight", { stat_value: "92%", stat_label: "das famílias querem continuar no próximo ano" }],
+    ["quote", { quote_text: "Quem planta junto volta a conversar.", quote_author: "Moradora do bairro" }],
+    ["closing", {}], ["statement", {}], ["section", { section: 2 }], ["image-left", {}],
+  ];
+  const page = (layout: string, block: Content, layout_variant: string) => [null, photo()].map((image_url) => ({
+    slide_type: layout === "closing" ? "conclusion" : "content", layout_template: layout,
+    content: { headline: "Como uma horta comunitária muda a rotina do bairro", ...extra, ...block, layout_variant, image_url },
+  }));
+  return [
+    ...blocks.flatMap(([layout, block]) => [...page(layout, block, "a"), ...page(layout, block, "b")]),
+    ...[...visuals].flatMap(([key, { visual }]) => page(key.split("|")[0], { visual, engine_version: 2 }, "a")),
+  ];
+}
+
+export async function buildCatalog(opts: { models: string[]; types?: string[]; lens: Len[]; themes: string[]; crowded?: boolean }): Promise<BenchDeck[]> {
   let photo = 0;
   const next = () => `/__bench-photos/${PHOTO_NAMES[photo++ % PHOTO_NAMES.length]}`;
   const { studioPalette } = await import("../../supabase/functions/_shared/typeIdentity.ts");
@@ -98,7 +134,7 @@ export async function buildCatalog(opts: { models: string[]; types?: string[]; l
       out.push({
         slug: ["cat", model, slugify(deck.type), len, theme].join("_"), type: deck.type, model, images: true, len, dynamic: true, theme, dynamicTheme,
         fontId: autoFontForContext(deck.type, theme, deck.title, model as never), report: {},
-        slides: slides(len, next).map((s) => ({ ...s, content: { ...s.content, design: mark, visual_accents: ["dot-grid", "orbital-rings"] } })),
+        slides: (opts.crowded ? crowded : slides)(len, next).map((s) => ({ ...s, content: { ...s.content, design: mark, visual_accents: ["dot-grid", "orbital-rings"] } })),
       });
     }
   }

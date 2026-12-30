@@ -9,7 +9,7 @@ import {
   chartHighlight, chartSummary, formatChartValue, isTemporalLabels, type ChartSpec,
 } from "../../../supabase/functions/_shared/chartSpec.ts";
 import { quieter } from "../../../supabase/functions/_shared/palette.ts";
-import { BigNumber, Count, delayOf, EASE_OUT, Enter, fs, gap, T, u, useBox, useDeck, useDraw, useEnter } from "./kit";
+import { BigNumber, Count, delayOf, EASE_OUT, Enter, fs, gap, room, T, u, useBox, useDeck, useDraw, useEnter } from "./kit";
 import { Source, useLabels } from "./blocks";
 
 /** Fatias além da sexta viram "Outros": mais que isso não se distingue por cor. */
@@ -60,9 +60,11 @@ function Columns({ chart, order }: { chart: ChartSpec; order: number }) {
             <div key={i} className="relative" title={`${chart.labels[i]}: ${formatChartValue(v, chart.unit)}`}>
               <div className="absolute inset-x-0 mx-auto" style={{ width: `min(64%, ${u(104)})`, height: size, ...(v < 0 ? { top: `calc(100% - ${base})` } : { bottom: base }) }}>
                 <motion.div {...enter(order + i, "chart", "growY")} className="h-full w-full" style={{ background: p.chart[0], transformOrigin: v < 0 ? "top" : "bottom", borderRadius: v < 0 ? `0 0 ${u(8)} ${u(8)}` : `${u(8)} ${u(8)} 0 0`, minHeight: u(3) }} />
-                <T as="div" size={n > 8 ? 26 : 32} weight={700} order={order + i + 1} kind="fade" role="label" className="absolute left-1/2 whitespace-nowrap" style={{ ...(v < 0 ? { top: "100%", marginTop: u(6) } : { bottom: "100%", marginBottom: u(6) }), marginLeft: u(-120), width: u(240), textAlign: "center", lineHeight: 1.2 }}>
-                  <Count value={formatChartValue(v, chart.unit)} order={order + i} />
-                </T>
+                <div className="absolute inset-x-0 flex justify-center" style={v < 0 ? { top: "100%", marginTop: u(6) } : { bottom: "100%", marginBottom: u(6) }}>
+                  <T as="div" size={n > 8 ? 26 : 32} weight={700} order={order + i + 1} kind="fade" role="label" className="flex-shrink-0 whitespace-nowrap" style={{ textAlign: "center", lineHeight: 1.2 }}>
+                    <Count value={formatChartValue(v, chart.unit)} order={order + i} />
+                  </T>
+                </div>
               </div>
             </div>
           );
@@ -171,7 +173,7 @@ function Slices({ chart, order }: { chart: ChartSpec; order: number }) {
   return (
     <div className="flex h-full min-h-0 w-full items-center" style={{ gap: u(56) }}>
       <div className="relative h-full min-h-0 flex-shrink-0" style={{ aspectRatio: "1 / 1", maxWidth: "52%" }}>
-        <svg viewBox="0 0 400 400" className="absolute inset-0 h-full w-full" aria-hidden>
+        <svg viewBox="0 0 400 400" preserveAspectRatio="xMidYMid meet" className="absolute inset-0 h-full w-full" aria-hidden>
           {slices.map((s, i) => {
             const from = turn, to = (turn += (s.value / total) * Math.PI * 2 * 0.99999);
             const big = to - from > Math.PI ? 1 : 0;
@@ -206,8 +208,8 @@ export function ChartFigure({ chart, order = 2, bare, className = "", width = 10
   const panel = !bare || p.plate !== p.bg;
   return (
     <Enter
-      order={order} role="chart" kind="fade" className={`flex min-h-0 w-full flex-col ${className}`}
-      style={panel ? { background: p.plate === p.bg ? p.bg2 : p.plate, borderRadius: u(skin.radius), padding: `${u(32)} ${u(36)} ${u(26)}`, ...skin.cardStyle } : undefined}
+      data-b="" order={order} role="chart" kind="fade" className={`flex min-h-0 w-full flex-col ${className}`}
+      style={{ minHeight: room(400), ...(panel ? { background: p.plate === p.bg ? p.bg2 : p.plate, borderRadius: u(skin.radius), padding: `${u(32)} ${u(36)} ${u(26)}`, ...skin.cardStyle } : {}) }}
     >
       <figure role="img" aria-label={chartSummary(chart)} className="m-0 flex min-h-0 flex-1 flex-col">
         {chart.title && <T as="div" size={30} weight={600} style={{ lineHeight: 1.3, marginBottom: u(20) }}>{chart.title}</T>}

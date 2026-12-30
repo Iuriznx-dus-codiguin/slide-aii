@@ -7,8 +7,10 @@
 //   --models original,studio   --types escolar,pitch   --images com,sem
 //   --lens curto,longo         --modes din,cla         --themes auto,minimalista-branco
 //   --catalog 1                no lugar dos decks: todos os modelos de página, variações e desenhos
+//   --catalog cheio            slides com tudo ao mesmo tempo, como a edição à mão pode deixar
 //   --slides 1-40              só este trecho de cada deck
 //   --shots 0                  só mede, sem capturas   --par 6
+//   --scale 1                  capturas em tamanho cheio (padrão 0.5, mais rápido)
 //   --out pasta                padrão: node_modules/.cache/deck-bench/saida
 // O Playwright vem da instalação global (NODE_PATH=$(npm root -g)).
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
@@ -16,7 +18,7 @@ import { join, resolve } from "node:path";
 import { arrangementOf } from "../../supabase/functions/_shared/arrangement.ts";
 import { buildCatalog } from "./catalog.ts";
 import { buildDecks, type BenchDeck } from "./decks.ts";
-import { arg, CACHE, contrasts, launch, measure, openPage, pool, serve, show, type TextItem } from "./lib.ts";
+import { arg, CACHE, contrasts, launch, measure, misfits, openPage, pool, serve, show, type TextItem } from "./lib.ts";
 import type { Len } from "./content.ts";
 
 const list = (name: string, fallback: string) => arg(name, fallback).split(",").filter(Boolean);
@@ -27,7 +29,8 @@ const SHOTS = arg("shots", "1") === "1";
 const MIN_SIZE = 26;
 const MIN_SMALL = 20;
 
-const CATALOG = arg("catalog", "0") === "1";
+const CROWDED = arg("catalog", "0") === "cheio";
+const CATALOG = CROWDED || arg("catalog", "0") === "1";
 const options = {
   models: list("models", "original"),
   types: list("types", ""),
@@ -36,8 +39,8 @@ const options = {
   modes: list("modes", "din").map((v) => v === "din"),
   themes: list("themes", "auto"),
 };
-const decks = CATALOG ? await buildCatalog(options) : buildDecks(options);
-interface Result { deck: BenchDeck; i: number; items: (TextItem & { contrast: number | null })[] }
+const decks = CATALOG ? await buildCatalog({ ...options, crowded: CROWDED }) : buildDecks(options);
+interface Result { deck: BenchDeck; i: number; misfits: string[]; items: (TextItem & { contrast: number | null })[] }
 const [first, last = first] = arg("slides", "1-999").split("-").map(Number);
 const jobs = decks.flatMap((deck) => deck.slides.map((_, i) => ({ deck, i }))).filter(({ i }) => i + 1 >= first && i < last);
 const results: Result[] = [];
@@ -48,12 +51,12 @@ const started = Date.now();
 const { server, url } = await serve();
 const browser = await launch();
 try {
-  await pool(jobs, +arg("par", "6"), () => openPage(browser, url), async ({ deck, i }, page) => {
+  await pool(jobs, +arg("par", "6"), () => openPage(browser, url, +arg("scale", "0.5")), async ({ deck, i }, page) => {
     await show(page, { slide: deck.slides[i], themeId: deck.theme, fontId: deck.fontId, dynamicTheme: deck.dynamicTheme, index: i });
     const items = await measure(page);
     if (SHOTS) await page.screenshot({ path: join(OUT, `${deck.slug}_${String(i + 1).padStart(2, "0")}.jpg`), type: "jpeg", quality: 85 });
     const contrast = await contrasts(page, items);
-    results.push({ deck, i, items: items.map((it, k) => ({ ...it, contrast: contrast[k] })) });
+    results.push({ deck, i, misfits: await misfits(page), items: items.map((it, k) => ({ ...it, contrast: contrast[k] })) });
   });
 
   // ── Resumo ────────────────────────────────────────────────────────────────
@@ -62,12 +65,13 @@ try {
     const s = r.deck.slides[r.i];
     problems.push({ kind, where: `${r.deck.slug} #${r.i + 1} (${s.layout_template})`, detail });
   };
+  for (const r of results) for (const detail of r.misfits) add("desenho fora de medida", r, detail);
   for (const r of results) for (const it of r.items) {
     const label = `"${it.text.slice(0, 46)}"`;
     for (const issue of it.issues) add(issue.startsWith("sobre") ? "texto sobre texto" : issue.startsWith("fora") ? "fora do slide" : "texto cortado", r, `${label} ${issue}`);
     const large = it.fontSize >= 32 || (it.fontSize >= 24.9 && it.bold);
     if (it.contrast !== null && it.contrast < (large ? 3 : 4.5)) add("contraste", r, `${label} ${it.contrast}:1 ${it.color}`);
-    if (it.fontSize < (it.small ? MIN_SMALL : MIN_SIZE) - 0.1) add("texto pequeno", r, `${label} ${it.fontSize}px`);
+    if (!CROWDED && it.fontSize < (it.small ? MIN_SMALL : MIN_SIZE) - 0.1) add("texto pequeno", r, `${label} ${it.fontSize}px`);
   }
   for (const deck of CATALOG ? [] : decks) {
     const keys = deck.slides.map((s) => arrangementOf({ type: s.slide_type, layout: s.layout_template, c: s.content }).key);

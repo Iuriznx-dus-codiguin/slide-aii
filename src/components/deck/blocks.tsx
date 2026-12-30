@@ -151,12 +151,12 @@ export function Card({ item, i, order, number, size, flat, style }: CardProps) {
   const tone = skin.card(i);
   const Icon = sceneIcon(item.icon);
   const [label, detail] = size;
-  const mark = Icon ? <Icon aria-hidden color={tone.accent} strokeWidth={1.7} style={{ width: u(label * (skin.icon ?? 1.5)), height: u(label * (skin.icon ?? 1.5)), flexShrink: 0 }} />
+  const mark = Icon ? <Icon aria-hidden color={tone.accent} strokeWidth={1.7} style={{ width: gap(label * (skin.icon ?? 1.5)), height: gap(label * (skin.icon ?? 1.5)), flexShrink: 0 }} />
     : number !== undefined ? <span aria-hidden style={{ fontFamily: skin.display, fontWeight: skin.strong, fontSize: fs(label * 1.35 * (skin.title.scale ?? 1)), lineHeight: 1, color: tone.accent, minWidth: flat ? "0.68em" : undefined }}>{number}</span> : null;
   return (
     <Enter
-      order={order} role="card" className={`flex min-w-0 ${flat ? "items-center" : "flex-col justify-between"}`}
-      style={{ background: tone.bg, color: tone.ink, borderRadius: u(skin.radius), padding: `${u(36)} ${u(40)}`, gap: flat ? u(36) : gap(30), ...skin.cardStyle, ...style }}
+      data-b="" order={order} role="card" className={`flex min-w-0 ${flat ? "items-center" : "flex-col justify-between"}`}
+      style={{ background: tone.bg, color: tone.ink, borderRadius: u(skin.radius), padding: `${gap(36)} ${u(40)}`, gap: gap(flat ? 36 : 30), ...skin.cardStyle, ...style }}
     >
       {mark}
       <div className="flex min-w-0 flex-col" style={{ gap: gap(12) }}>
@@ -177,7 +177,7 @@ export function CardGrid({ items, columns, order = 2, numbered }: { items: CardI
   return (
     <div
       data-box="" className="grid h-full min-h-0 w-full"
-      style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`, gridAutoRows: stretch ? "minmax(auto, 1fr)" : atLeast(rows > 1 ? 270 : 400), alignContent: stretch ? undefined : "center", gap: u(skin.space ?? 26) }}
+      style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`, gridAutoRows: stretch ? "minmax(auto, 1fr)" : atLeast(rows > 1 ? 270 : 400), alignContent: stretch ? undefined : "center", gap: gap(skin.space ?? 26) }}
     >
       {items.map((item, i) => (
         <Card key={i} item={item} i={i} order={order + i} size={size} flat={flat} number={numbered && !item.icon ? i + 1 : undefined} />
@@ -197,17 +197,17 @@ export function MetricGrid({ items, feature, order = 2 }: { items: Metric[]; fea
     <div
       data-box="" className="grid h-full min-h-0 w-full"
       style={feature
-        ? { gridTemplateColumns: "minmax(0, 1.25fr) minmax(0, 1fr)", gridTemplateRows: `repeat(${rest}, minmax(auto, 1fr))`, gap: u(skin.space ?? 26) }
-        : { gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))`, ...(skin.space === 0 ? { gridAutoRows: "minmax(auto, 1fr)" } : { gridAutoRows: atLeast(400), alignContent: "center" }), gap: u(skin.space ?? 26) }}
+        ? { gridTemplateColumns: "minmax(0, 1.25fr) minmax(0, 1fr)", gridTemplateRows: `repeat(${rest}, minmax(auto, 1fr))`, gap: gap(skin.space ?? 26) }
+        : { gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))`, ...(skin.space === 0 ? { gridAutoRows: "minmax(auto, 1fr)" } : { gridAutoRows: atLeast(400), alignContent: "center" }), gap: gap(skin.space ?? 26) }}
     >
       {items.map((m, i) => {
         const tone = skin.card(i);
         const lead = feature && i === 0;
         return (
           <Enter
-            key={i} order={order + i} role="stat" className="grid min-w-0"
+            key={i} data-b="" order={order + i} role="stat" className="grid min-w-0"
             // Número em cima da linha do meio e rótulo abaixo: em fileira, todos se alinham.
-            style={{ ...(feature ? { alignContent: "center" } : { gridTemplateRows: "minmax(auto, 1fr) minmax(auto, 1fr)" }), background: tone.bg, color: tone.ink, borderRadius: u(skin.radius), padding: `${u(lead ? 56 : 34)} ${u(lead ? 56 : 40)}`, gap: gap(lead ? 22 : 14), gridRow: lead ? `span ${rest}` : undefined, ...skin.cardStyle }}
+            style={{ ...(feature ? { alignContent: "center" } : { gridTemplateRows: "minmax(auto, 1fr) minmax(auto, 1fr)" }), background: tone.bg, color: tone.ink, borderRadius: u(skin.radius), padding: `${gap(lead ? 56 : 34)} ${u(lead ? 56 : 40)}`, gap: gap(lead ? 22 : 14), gridRow: lead ? `span ${rest}` : undefined, ...skin.cardStyle }}
           >
             <span data-t="" data-title="1" className="block self-end" style={{ fontFamily: skin.display, fontWeight: skin.strong, fontSize: `calc(${u(size(lead) * (skin.title.scale ?? 1))} * var(--title, 1) * var(--fit, 1))`, lineHeight: 1.05, letterSpacing: "-0.02em", whiteSpace: "nowrap", color: tone.ink }}>
               <Count value={m.value} order={order + i} />

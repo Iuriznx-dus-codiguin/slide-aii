@@ -13,9 +13,9 @@ export type Area = [x: number, y: number, w: number, h: number];
 /** Posição absoluta em px de 1920. */
 export const at = ([x, y, w, h]: Area): CSSProperties => ({ position: "absolute", left: u(x), top: u(y), width: u(w), height: u(h) });
 
-/** Camada de desenho do slide inteiro. */
+/** Camada de desenho do slide inteiro. Dentro de uma coluna, mantém a escala e a coluna corta a sobra. */
 export function Art({ children }: { children: ReactNode }) {
-  return <svg aria-hidden viewBox="0 0 1920 1080" className="pointer-events-none absolute inset-0 h-full w-full">{children}</svg>;
+  return <svg aria-hidden viewBox="0 0 1920 1080" className="pointer-events-none absolute left-0 top-0" style={{ width: u(1920), height: u(1080) }}>{children}</svg>;
 }
 
 /** Caixa de texto numa área do slide; com `fill`, vira um bloco de cor. */

@@ -4,7 +4,7 @@ import { motion } from "framer-motion";
 import { mixColors, toneOn } from "../../../../supabase/functions/_shared/palette.ts";
 import { Photo } from "../blocks";
 import { fontMetrics } from "../fonts";
-import { BigNumber, Enter, gap, Ground, T, Title, u, useDeck, useEnter } from "../kit";
+import { BigNumber, Enter, gap, Ground, Stage, T, Title, u, useDeck, useEnter } from "../kit";
 import type { FrameProps, Look } from "../look";
 import { partNumber } from "../scenes";
 import { ClosingBody, ClosingHead, Column, Foot, Lead, QuoteMark, QuoteWords, statTitle, StatWords, Words } from "../words";
@@ -21,13 +21,15 @@ export function periodOf(title = ""): string | null {
   return title.match(/(?:^|\s)((?:[1-4][ºo°]?\s?[TS]|[TQ][1-4]|20\d\d))(?=[\s,.:;)]|$)/)?.[1] ?? null;
 }
 
-/** Barras que sobem, quando a capa não tem foto nem período. */
-function Bars() {
+/** Barras que sobem, quando a capa não tem foto nem período: quantas couberem em `w`. */
+function Bars({ w }: { w: number }) {
   const { p, base } = useDeck();
   const enter = useEnter();
+  const heights = [250, 390, 520, 690, 860].slice(w < 600 ? 2 : 0);
+  const left = (w + 28 - heights.length * 126) / 2;
   return (
-    <svg aria-hidden viewBox="0 0 750 1080" preserveAspectRatio="xMidYMax slice" className="absolute inset-0 h-full w-full">
-      {[250, 390, 520, 690, 860].map((h, i) => <motion.rect key={h} {...enter(1 + i, "decoration", "rise")} x={70 + i * 126} y={1080 - h} width={98} height={h} fill={i === 4 ? base.accent2 : mixColors(p.bg, p.ink, 0.1 + i * 0.07)} />)}
+    <svg aria-hidden viewBox={`0 0 ${w} 1080`} className="absolute inset-0 h-full w-full">
+      {heights.map((h, i) => <motion.rect key={h} {...enter(1 + i, "decoration", "rise")} x={left + i * 126} y={1080 - h} width={98} height={h} fill={i === heights.length - 1 ? base.accent2 : mixColors(p.bg, p.ink, 0.1 + i * 0.07)} />)}
     </svg>
   );
 }
@@ -41,7 +43,7 @@ function Cover() {
           <Words cover size={photo ? 112 : 150} lines={5} width={photo ? 860 : 1300} />
         </Column>
         <Stripe />
-        {photo ? <Photo url={photo.image_url} className="h-full" style={{ width: u(800) }} /> : <Ground fill={mixColors(p.accent, "#000000", 0.28)} order={0} kind="fade" className="relative h-full overflow-hidden" style={{ width: u(430) }}><Bars /></Ground>}
+        {photo ? <Photo url={photo.image_url} className="h-full" style={{ width: u(800) }} /> : <Ground fill={mixColors(p.accent, "#000000", 0.28)} order={0} kind="fade" className="relative h-full overflow-hidden" style={{ width: u(430) }}><Bars w={430} /></Ground>}
       </div>
     );
   }
@@ -50,7 +52,7 @@ function Cover() {
     <div className="flex h-full">
       {photo ? <Photo url={photo.image_url} className="h-full" style={{ width: u(860) }} /> : (
         <Ground fill={p.accent} order={0} kind="fade" data-box="" className="relative flex h-full items-center overflow-hidden" style={{ width: u(750), padding: `0 ${u(56)}` }}>
-          {period ? <T as="div" face="display" size={440} order={1} kind="pop" style={{ lineHeight: 1, letterSpacing: "-0.04em", width: "100%", whiteSpace: "nowrap", fontSize: `calc(${u(period.length > 3 ? 280 : period.length > 2 ? 340 : 480)} * var(--fit, 1))` }}>{period}</T> : <Bars />}
+          {period ? <T as="div" face="display" size={440} order={1} kind="pop" style={{ lineHeight: 1, letterSpacing: "-0.04em", width: "100%", whiteSpace: "nowrap", fontSize: `calc(${u(period.length > 3 ? 280 : period.length > 2 ? 340 : 480)} * var(--fit, 1))` }}>{period}</T> : <Bars w={750} />}
         </Ground>
       )}
       <Stripe />
@@ -175,12 +177,12 @@ function Closing() {
 
 function Frame({ place, head, main, photo, bleed, fill }: FrameProps) {
   const { p, base, index } = useDeck();
-  const body = main && (fill ? <div className="min-h-0 flex-1">{main}</div> : main);
+  const body = main && (fill ? <Stage>{main}</Stage> : main);
   if (place === "photo-left" || place === "photo-right") {
     const left = place === "photo-left";
     const picture = bleed
-      ? <div className="flex h-full flex-shrink-0" style={{ width: u(800), order: left ? 0 : 2, flexDirection: left ? "row" : "row-reverse" }}><div className="min-w-0 flex-1">{photo}</div><Stripe size={16} /></div>
-      : <div className="h-full flex-shrink-0" style={{ width: u(820), order: left ? 0 : 2, padding: `${u(84)} ${u(left ? 0 : 84)} ${u(84)} ${u(left ? 84 : 0)}` }}>{photo}</div>;
+      ? <div className="flex h-full flex-shrink-0" style={{ width: u(fill ? 600 : 800), order: left ? 0 : 2, flexDirection: left ? "row" : "row-reverse" }}><div className="min-w-0 flex-1">{photo}</div><Stripe size={16} /></div>
+      : <div className="h-full flex-shrink-0" style={{ width: u(fill ? 620 : 820), order: left ? 0 : 2, padding: `${u(84)} ${u(left ? 0 : 84)} ${u(84)} ${u(left ? 84 : 0)}` }}>{photo}</div>;
     return (
       <div className="flex h-full">
         {picture}
@@ -206,7 +208,7 @@ function Frame({ place, head, main, photo, bleed, fill }: FrameProps) {
     );
   }
   return (
-    <div className="relative flex h-full flex-col" style={{ padding: `${u(76)} ${u(104)} ${u(68)}`, gap: gap(fill ? 44 : 34) }}>
+    <div data-box="" className="relative flex h-full flex-col" style={{ padding: `${u(76)} ${u(104)} ${u(68)}`, gap: gap(fill ? 44 : 34) }}>
       <Art><rect x={0} y={84} width={34} height={92} fill={base.accent2} /><rect x={0} y={1062} width={1920} height={18} fill={base.accent} /></Art>
       <div className="relative flex-shrink-0">{head}</div>
       {fill ? body : <Column style={{ padding: 0, flex: 1, height: "auto" }}>{main}</Column>}

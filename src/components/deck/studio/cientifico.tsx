@@ -6,7 +6,7 @@ import { motion } from "framer-motion";
 import { mixColors, toneOn, type DeckPalette } from "../../../../supabase/functions/_shared/palette.ts";
 import { Photo, useLabels } from "../blocks";
 import { fontMetrics } from "../fonts";
-import { BigNumber, Enter, gap, Ground, T, Title, u, useDeck, useDraw, useEnter } from "../kit";
+import { BigNumber, Enter, gap, Ground, photoColumns, Stage, T, Title, u, useDeck, useDraw, useEnter } from "../kit";
 import type { FrameProps, Look } from "../look";
 import { partNumber } from "../scenes";
 import { ClosingBody, ClosingHead, Column, Foot, QuoteMark, QuoteWords, statTitle, StatWords, Words } from "../words";
@@ -231,12 +231,12 @@ function Closing() {
 
 function Frame({ place, head, main, photo, bleed, fill }: FrameProps) {
   const { p } = useDeck();
-  const body = main && (fill ? <div className="min-h-0 flex-1">{main}</div> : main);
+  const body = main && (fill ? <Stage>{main}</Stage> : main);
   const dashed = `${u(3)} dashed ${mixColors(p.bg, p.ink, 0.35)}`;
   if (place === "photo-left" || place === "photo-right") {
     const left = place === "photo-left";
     return (
-      <div className="grid h-full" style={{ gridTemplateColumns: left ? "44fr 56fr" : "56fr 44fr" }}>
+      <div className="grid h-full" style={{ gridTemplateColumns: photoColumns(left, 44, fill) }}>
         <Column style={{ gridColumn: left ? 2 : 1, gridRow: 1, padding: `${u(76)} ${u(left ? 104 : 60)} ${u(72)} ${u(left ? 60 : 104)}` }}>{head}{body}<Foot /></Column>
         <div className="min-h-0" style={{ gridColumn: left ? 1 : 2, gridRow: 1, padding: bleed ? 0 : `${u(100)} ${u(left ? 20 : 90)} ${u(76)} ${u(left ? 84 : 20)}` }}>
           {bleed ? <div className="h-full" style={{ [left ? "borderRight" : "borderLeft"]: `${u(14)} solid ${p.accent}` }}>{photo}</div> : <Specimen>{photo}</Specimen>}
@@ -261,7 +261,7 @@ function Frame({ place, head, main, photo, bleed, fill }: FrameProps) {
     );
   }
   return (
-    <div className="flex h-full flex-col" style={{ padding: `${u(72)} ${u(104)} ${u(64)}`, gap: gap(fill ? 40 : 34) }}>
+    <div data-box="" className="flex h-full flex-col" style={{ padding: `${u(72)} ${u(104)} ${u(64)}`, gap: gap(fill ? 40 : 34) }}>
       <div className="flex-shrink-0">{head}</div>
       {fill ? body : <Column style={{ padding: 0, flex: 1, height: "auto" }}>{main}</Column>}
       <div className="flex-shrink-0 empty:hidden"><Foot /></div>

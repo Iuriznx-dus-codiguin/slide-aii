@@ -191,6 +191,19 @@ export const measure = (page: Page): Promise<TextItem[]> => page.evaluate(() => 
   return found.map((f) => f.item);
 });
 
+/**
+ * Desenhos feitos para uma caixa de outro tamanho. Acontece quando o texto muda
+ * o espaço do desenho e ele não acompanha, ou quando os dois não param de se ajustar.
+ * Quem declara `preserveAspectRatio` já diz como se adapta e fica de fora.
+ */
+export const misfits = (page: Page): Promise<string[]> => page.evaluate(() =>
+  [...document.querySelectorAll<SVGSVGElement>("#stage svg.absolute[viewBox]")].flatMap((svg) => {
+    const { width, height } = svg.viewBox.baseVal, r = svg.getBoundingClientRect();
+    if (svg.hasAttribute("preserveAspectRatio") || !r.height || !height) return [];
+    const off = Math.abs((r.width / r.height) / (width / height) - 1);
+    return off > 0.02 ? [`caixa de ${Math.round(r.width)} × ${Math.round(r.height)}, desenho para ${Math.round(width)} × ${Math.round(height)}`] : [];
+  }));
+
 const HIDE_TEXT = `#stage * { color: transparent !important; -webkit-text-fill-color: transparent !important; text-shadow: none !important; }
   #stage svg text, #stage svg tspan { fill: transparent !important; }`;
 

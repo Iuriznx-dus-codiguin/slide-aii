@@ -8,7 +8,7 @@ import { rgba } from "@/lib/scene/color";
 import { arrangementOf } from "../../../supabase/functions/_shared/arrangement.ts";
 import { mixColors, toneOn, type DeckPalette } from "../../../supabase/functions/_shared/palette.ts";
 import { fontMetrics } from "./fonts";
-import { Enter, gap, u, useDeck, useEnter } from "./kit";
+import { Enter, gap, photoColumns, Stage, u, useDeck, useEnter } from "./kit";
 import type { FrameProps, Look } from "./look";
 import { Foot } from "./words";
 
@@ -22,8 +22,8 @@ function Frame({ place, head, main, photo, bleed, fill }: FrameProps) {
   if (place === "photo-left" || place === "photo-right") {
     const left = place === "photo-left";
     return (
-      <div className="grid h-full" style={{ gridTemplateColumns: left ? "45fr 55fr" : "55fr 45fr" }}>
-        {column(<>{head}{main && (fill ? <div className="min-h-0 flex-1">{main}</div> : main)}{foot}</>, { gridColumn: left ? 2 : 1, gridRow: 1, padding: PAD })}
+      <div className="grid h-full" style={{ gridTemplateColumns: photoColumns(left, 45, fill) }}>
+        {column(<>{head}{main && (fill ? <Stage>{main}</Stage> : main)}{foot}</>, { gridColumn: left ? 2 : 1, gridRow: 1, padding: PAD })}
         <div className="min-h-0" style={{ gridColumn: left ? 1 : 2, gridRow: 1, padding: bleed ? 0 : left ? `${u(84)} 0 ${u(84)} ${u(84)}` : `${u(84)} ${u(84)} ${u(84)} 0` }}>{photo}</div>
       </div>
     );
@@ -40,9 +40,9 @@ function Frame({ place, head, main, photo, bleed, fill }: FrameProps) {
     return <div className="h-full" style={{ padding: `${u(84)} ${u(250)}`, textAlign: "center" }}>{column(<>{head}{main && <div className="flex flex-col items-center" style={{ gap: gap(28) }}>{main}</div>}{foot}</>, { height: "100%" })}</div>;
   }
   return (
-    <div className="flex h-full flex-col" style={{ padding: `${u(76)} ${u(104)} ${u(72)}`, gap: gap(fill ? 44 : 34) }}>
+    <div data-box="" className="flex h-full flex-col" style={{ padding: `${u(76)} ${u(104)} ${u(72)}`, gap: gap(fill ? 44 : 34) }}>
       <div className="flex-shrink-0">{head}</div>
-      {fill ? <div className="min-h-0 flex-1">{main}</div> : <div className="flex min-h-0 flex-1 flex-col">{column(main, { flex: 1 })}</div>}
+      {fill ? <Stage>{main}</Stage> : <div className="flex min-h-0 flex-1 flex-col">{column(main, { flex: 1 })}</div>}
       <div className="flex-shrink-0 empty:hidden">{foot}</div>
     </div>
   );

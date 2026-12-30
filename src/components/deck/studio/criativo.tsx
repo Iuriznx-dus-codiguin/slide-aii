@@ -4,7 +4,7 @@ import { motion } from "framer-motion";
 import { mixColors, toneOn, type DeckPalette } from "../../../../supabase/functions/_shared/palette.ts";
 import { Photo } from "../blocks";
 import { fontMetrics } from "../fonts";
-import { BigNumber, Enter, gap, Ground, T, Title, u, useDeck, useDraw, useEnter, volumeOf } from "../kit";
+import { BigNumber, Enter, gap, Ground, photoColumns, Stage, T, Title, u, useDeck, useDraw, useEnter, volumeOf } from "../kit";
 import type { FrameProps, Look } from "../look";
 import { partNumber } from "../scenes";
 import { ClosingBody, ClosingHead, Column, CoverLead, Foot, QuoteMark, QuoteWords, statTitle, StatWords, Words } from "../words";
@@ -224,12 +224,12 @@ function Corner() {
 function Frame({ place, head, main, photo, bleed, fill }: FrameProps) {
   const { p, base, index } = useDeck();
   const block = blockOf(p, index);
-  const body = main && (fill ? <div className="min-h-0 flex-1">{main}</div> : main);
+  const body = main && (fill ? <Stage>{main}</Stage> : main);
   if (place === "photo-left" || place === "photo-right") {
     const left = place === "photo-left";
     const tilt = left ? -1.6 : 1.6;
     return (
-      <div className="grid h-full" style={{ gridTemplateColumns: left ? "46fr 54fr" : "54fr 46fr" }}>
+      <div className="grid h-full" style={{ gridTemplateColumns: photoColumns(left, 46, fill) }}>
         <Column style={{ gridColumn: left ? 2 : 1, gridRow: 1, padding: `${u(76)} ${u(left ? 96 : 72)} ${u(72)} ${u(left ? 72 : 96)}` }}>{head}{body}<Foot /></Column>
         <div className="relative min-h-0" style={{ gridColumn: left ? 1 : 2, gridRow: 1 }}>
           {bleed ? (
@@ -268,7 +268,7 @@ function Frame({ place, head, main, photo, bleed, fill }: FrameProps) {
   return (
     <>
       <Corner />
-      <div className="relative flex h-full flex-col" style={{ padding: `${u(72)} ${u(96)} ${u(64)}`, gap: gap(fill ? 40 : 34) }}>
+      <div data-box="" className="relative flex h-full flex-col" style={{ padding: `${u(72)} ${u(96)} ${u(64)}`, gap: gap(fill ? 40 : 34) }}>
         <div className="flex-shrink-0" style={{ paddingRight: u(108) }}>{head}</div>
         {fill ? body : <Column style={{ padding: 0, flex: 1, height: "auto" }}>{main}</Column>}
         <div className="flex-shrink-0 empty:hidden"><Foot /></div>

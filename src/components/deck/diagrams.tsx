@@ -7,12 +7,12 @@
 import type { CSSProperties, ReactNode } from "react";
 import { motion } from "framer-motion";
 import { sceneIcon } from "@/components/scene/sceneIcons";
-import type { DeckDiagram } from "../../../supabase/functions/_shared/arrangement.ts";
+import { photoOf, type DeckDiagram } from "../../../supabase/functions/_shared/arrangement.ts";
 import { formatChartValue } from "../../../supabase/functions/_shared/chartSpec.ts";
 import { mixColors, toneOn, type DeckPalette, type Tone } from "../../../supabase/functions/_shared/palette.ts";
 import { analyzeItems, type SceneVisual, type VisualItem } from "../../../supabase/functions/_shared/visualBlock.ts";
 import { atLeast, Card, textScale } from "./blocks";
-import { Enter, fs, gap, T, u, useBox, useDeck, useDraw, useEnter } from "./kit";
+import { Enter, fs, gap, room, T, u, useBox, useDeck, useDraw, useEnter } from "./kit";
 
 interface DrawProps { items: VisualItem[]; order: number; tall: boolean; subject?: string; groups: string[]; rows: VisualItem[] }
 
@@ -39,12 +39,13 @@ function Words({ item, tone, size = 36, detail = 28, align = "left", style }: { 
 }
 
 /** Círculo com o número da ordem ou o ícone do item. */
-function Badge({ item, n, size = 92, fill, className, style }: { item?: VisualItem; n: number; size?: number; fill?: string; className?: string; style?: CSSProperties }) {
+function Badge({ item, n, size = 92, fill, fixed }: { item?: VisualItem; n: number; size?: number; fill?: string; /** Preso a um desenho: não diminui com o texto. */ fixed?: boolean }) {
   const { p, skin } = useDeck();
   const tone = toneOn(fill ?? p.accent, p);
   const Icon = sceneIcon(item?.icon);
+  const side = fixed ? u(size) : `max(${gap(size)}, 1.7em)`;
   return (
-    <span aria-hidden className={`flex flex-shrink-0 items-center justify-center ${className ?? ""}`} style={{ width: u(size), height: u(size), borderRadius: "50%", background: tone.bg, color: tone.ink, fontFamily: skin.display, fontWeight: skin.strong, fontSize: u(size * 0.42), lineHeight: 1, ...style }}>
+    <span aria-hidden className="flex flex-shrink-0 items-center justify-center" style={{ width: side, height: side, borderRadius: "50%", background: tone.bg, color: tone.ink, fontFamily: skin.display, fontWeight: skin.strong, fontSize: fixed ? u(size * 0.42) : fs(size * 0.42), lineHeight: 1 }}>
       {Icon ? <Icon strokeWidth={1.8} style={{ width: "52%", height: "52%" }} /> : n}
     </span>
   );
@@ -54,9 +55,23 @@ function Arrow({ order, down, size = 52 }: { order: number; down?: boolean; size
   const { p } = useDeck();
   const draw = useDraw();
   return (
-    <svg aria-hidden viewBox="0 0 40 40" className="self-center justify-self-center" style={{ width: u(size), height: u(size), flexShrink: 0 }}>
+    <svg aria-hidden viewBox="0 0 40 40" className="self-center justify-self-center" style={{ width: gap(size), height: gap(size), flexShrink: 0 }}>
       <motion.path d={down ? "M20 5V33M31 22 20 33 9 22" : "M5 20H33M22 9 33 20 22 31"} fill="none" stroke={p.accent} strokeWidth={3.4} strokeLinecap="round" strokeLinejoin="round" {...draw(order, 0.4)} />
     </svg>
+  );
+}
+
+/** Assunto dentro de um círculo: diminui sozinho, sem levar o resto do slide junto. */
+function Subject({ children, size, color, order }: { children: ReactNode; size: number; color?: string; order: number }) {
+  const { skin } = useDeck();
+  const enter = useEnter();
+  return (
+    <motion.div
+      data-t="" data-title={3} className="min-w-0 max-w-full" {...enter(order, "label", "fade")}
+      style={{ fontFamily: skin.display, fontWeight: skin.strong, fontSize: `calc(var(--text, 1) * ${u(size * (skin.title.scale ?? 1))} * var(--title, 1))`, lineHeight: 1.12, textAlign: "center", color }}
+    >
+      {children}
+    </motion.div>
   );
 }
 
@@ -118,24 +133,25 @@ function Timeline({ items, order, tall }: DrawProps) {
 }
 
 function ProcessFlow({ items, order, tall }: DrawProps) {
-  const { skin } = useDeck();
+  const { c, skin } = useDeck();
   const n = items.length;
   const single = n <= 4;
   const number = (i: number) => (items[i].icon ? undefined : i + 1);
   if (!single) {
     const columns = tall ? 2 : 3;
     return (
-      <div data-box="" className="grid h-full min-h-0" style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`, gridAutoRows: atLeast(tall ? 230 : 290), alignContent: "center", gap: u(skin.space ?? 26) }}>
-        {items.map((item, i) => <Card key={i} item={item} i={i} order={order + i} number={number(i)} size={textScale(items, columns)} />)}
+      <div data-box="" className="grid h-full min-h-0" style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`, gridAutoRows: atLeast(tall ? 230 : 290), alignContent: "center", gap: gap(skin.space ?? 26) }}>
+        {/* Com foto sobra menos altura: o número vai ao lado do texto. */}
+        {items.map((item, i) => <Card key={i} item={item} i={i} order={order + i} number={number(i)} size={textScale(items, columns)} flat={tall && !!photoOf(c)} />)}
       </div>
     );
   }
   return (
-    <div data-box="" className="grid h-full min-h-0" style={tall ? { alignContent: "center", rowGap: u(8) } : { gridTemplateColumns: Array(n).fill("minmax(0, 1fr)").join(" auto "), alignContent: "center", columnGap: u(16) }}>
+    <div data-box="" className="grid h-full min-h-0" style={tall ? { alignContent: "center", rowGap: u(8) } : { gridTemplateColumns: Array(n).fill("minmax(0, 1fr)").join(" auto "), gridTemplateRows: atLeast(420), alignContent: "center", columnGap: u(16) }}>
       {items.map((item, i) => (
         <div key={i} className="contents">
           {i > 0 && <Arrow order={order + i} down={tall} size={tall ? 40 : 52} />}
-          <Card item={item} i={i} order={order + i} number={number(i)} size={textScale(items, tall ? 2 : n)} flat={tall} style={tall ? { paddingBlock: u(24) } : { minHeight: u(420) }} />
+          <Card item={item} i={i} order={order + i} number={number(i)} size={textScale(items, tall ? 2 : n)} flat={tall} style={tall ? { paddingBlock: gap(24) } : undefined} />
         </div>
       ))}
     </div>
@@ -184,7 +200,7 @@ function Sequence({ items, order, tall }: DrawProps) {
   if (tall) {
     return (
       <div data-box="" className="relative grid h-full min-h-0" style={{ gridTemplateColumns: "auto minmax(0, 1fr)", alignContent: "space-evenly", columnGap: u(36), rowGap: gap(24) }}>
-        <motion.div aria-hidden {...enter(order, "accent-line", "growY")} className="absolute" style={{ ...line, left: u(size / 2 - 3), width: u(6), top: "8%", bottom: "8%", transformOrigin: "top" }} />
+        <motion.div aria-hidden {...enter(order, "accent-line", "growY")} className="absolute" style={{ ...line, left: gap(size / 2 - 3), width: u(6), top: "8%", bottom: "8%", transformOrigin: "top" }} />
         {items.map((item, i) => (
           <div key={i} className="contents">
             <motion.span {...enter(order + i, "card", "pop")} className="relative self-center"><Badge item={item} n={i + 1} size={size} fill={ramp(p, i + 1, n + 1)} /></motion.span>
@@ -329,7 +345,7 @@ function Evolution({ items, order }: DrawProps) {
   const [label, detail] = textScale(items, n);
   return (
     <div data-box="" className="relative grid h-full min-h-0 content-center" style={{ gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))`, columnGap: u(32), rowGap: gap(30) }}>
-      <div className="relative" style={{ gridColumn: "1 / -1", gridRow: 1, height: u(270) }}>
+      <div className="relative" style={{ gridColumn: "1 / -1", gridRow: 1, height: gap(270) }}>
         <svg aria-hidden viewBox="0 0 1720 270" preserveAspectRatio="none" className="absolute inset-0 h-full w-full">
           <motion.path d={`M${860 / n} ${270 - 46}Q1000 210 ${1720 - 860 / n} 130`} fill="none" stroke={p.line} strokeWidth={skin.stroke} vectorEffect="non-scaling-stroke" {...draw(order, 1)} />
         </svg>
@@ -417,13 +433,13 @@ function Cycle({ items, order, tall, subject }: DrawProps) {
         const { x, y } = at(angle(i));
         return (
           <motion.span key={i} {...enter(order + i, "card", "pop")} className="absolute" style={{ left: pct(x - node, w), top: pct(y - node, h) }}>
-            <Badge item={tall ? undefined : item} n={i + 1} size={node * 2} />
+            <Badge item={tall ? undefined : item} n={i + 1} size={node * 2} fixed />
           </motion.span>
         );
       })}
       {subject && (
         <div className="absolute flex items-center justify-center" style={{ left: pct(cx - r * 0.66, w), width: pct(r * 1.32, w), top: pct(cy - r * 0.6, h), height: pct(r * 1.2, h) }}>
-          <T as="div" face="display" size={Math.min(44, r * 0.2)} order={order + 1} kind="fade" style={{ textAlign: "center", lineHeight: 1.1 }}>{subject}</T>
+          <Subject size={Math.min(44, r * 0.2)} order={order + 1}>{subject}</Subject>
         </div>
       )}
       {tall ? (
@@ -452,7 +468,7 @@ function ConceptMap({ items, order, tall, subject }: DrawProps) {
   const enter = useEnter();
   const [ref, { w, h }] = useBox();
   const n = items.length;
-  const r = Math.min(tall ? 140 : 168, h * 0.3);
+  const r = Math.min(tall ? 140 : 168, h * (tall && n > 4 ? 0.22 : 0.3));
   const right = tall ? items : items.slice(0, Math.ceil(n / 2));
   const left = tall ? [] : items.slice(Math.ceil(n / 2));
   const cx = tall ? r : w / 2, cy = h / 2;
@@ -463,13 +479,13 @@ function ConceptMap({ items, order, tall, subject }: DrawProps) {
   };
   const size = textScale(items, tall ? n / 1.8 : 2.6);
   const list = (group: VisualItem[], start: number, style: CSSProperties) => group.length > 0 && (
-    <div className="absolute inset-y-0 grid" style={{ width: pct(column, w), gridTemplateRows: `repeat(${group.length}, minmax(0, 1fr))`, rowGap: u(18), ...style }}>
+    <div className="absolute inset-y-0 grid" style={{ width: pct(column, w), gridTemplateRows: `repeat(${group.length}, minmax(0, 1fr))`, rowGap: gap(18), ...style }}>
       {group.map((item, i) => {
         const tone = skin.card(start + i);
         const inset = group.length > 3 ? 14 : 26;
         return (
           <div key={i} className="flex min-h-0 flex-col justify-center">
-            <Enter data-box="" order={order + 1 + start + i} role="card" className="min-h-0" style={{ background: tone.bg, borderRadius: u(Math.min(skin.radius, 24)), padding: `${u(inset)} ${u(34)}`, ...skin.cardStyle }}>
+            <Enter data-box="" order={order + 1 + start + i} role="card" className="min-h-0" style={{ background: tone.bg, borderRadius: u(Math.min(skin.radius, 24)), padding: `${gap(inset)} ${u(34)}`, ...skin.cardStyle }}>
               <Words item={item} tone={tone} size={size[0]} detail={size[1]} />
             </Enter>
           </div>
@@ -484,7 +500,7 @@ function ConceptMap({ items, order, tall, subject }: DrawProps) {
         {left.map((_, i) => <motion.path key={`l${i}`} d={wire(i, left.length, -1)} fill="none" stroke={p.accent} strokeWidth={skin.stroke} {...draw(order + 1 + right.length + i, 0.6)} />)}
       </svg>
       <motion.div {...enter(order, "card", "pop")} data-box="" className="absolute flex items-center justify-center" style={{ left: pct(cx - r, w), top: pct(cy - r, h), width: pct(r * 2, w), height: pct(r * 2, h), borderRadius: "50%", background: p.accent, padding: u(26) }}>
-        <T as="div" face="display" size={40} color={p.onAccent} style={{ textAlign: "center", lineHeight: 1.12 }}>{subject}</T>
+        <Subject size={Math.min(40, r * 0.27)} color={p.onAccent} order={order + 1}>{subject}</Subject>
       </motion.div>
       {list(right, 0, { right: 0 })}
       {list(left, right.length, { left: 0 })}
@@ -499,13 +515,13 @@ function Sides({ items, order, tall }: DrawProps) {
   const fills = [p.surface2, p.accent, p.accent2];
   const [label, detail] = textScale(items, tall ? 1.6 : items.length).map((v) => v * (tall ? 1.1 : 1.3));
   return (
-    <div data-box="" className="grid h-full min-h-0" style={tall ? { gridAutoRows: "minmax(auto, 1fr)", gap: u(skin.space ?? 26) } : { gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))`, alignContent: "center", gap: u(skin.space ?? 26) }}>
+    <div data-box="" className="grid h-full min-h-0" style={tall ? { gridAutoRows: "minmax(auto, 1fr)", gap: gap(skin.space ?? 26) } : { gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))`, gridTemplateRows: atLeast(500), alignContent: "center", gap: gap(skin.space ?? 26) }}>
       {items.map((item, i) => {
         const tone = toneOn(fills[i % 3], p);
         const Icon = sceneIcon(item.icon);
         return (
-          <Enter key={i} order={order + i} role="card" className={`flex justify-center ${tall && Icon ? "items-center" : "flex-col"}`} style={{ background: tone.bg, borderRadius: u(skin.radius), padding: `${u(tall ? 32 : 44)} ${u(60)}`, gap: tall ? u(44) : gap(24), minHeight: tall ? undefined : u(500) }}>
-            {Icon && <Icon aria-hidden color={tone.accent} strokeWidth={1.6} style={{ width: u(84), height: u(84), flexShrink: 0 }} />}
+          <Enter key={i} data-b="" order={order + i} role="card" className={`flex justify-center ${tall && Icon ? "items-center" : "flex-col"}`} style={{ background: tone.bg, borderRadius: u(skin.radius), padding: `${gap(tall ? 32 : 44)} ${u(60)}`, gap: gap(tall ? 44 : 24) }}>
+            {Icon && <Icon aria-hidden color={tone.accent} strokeWidth={1.6} style={{ width: gap(84), height: gap(84), flexShrink: 0 }} />}
             <Words item={item} tone={tone} size={label} detail={detail} style={{ gap: gap(tall ? 12 : 20), flex: tall && Icon ? 1 : undefined }} />
           </Enter>
         );
@@ -539,13 +555,13 @@ function BeforeAfter(props: DrawProps) {
   const panel = (item: VisualItem, after: boolean) => {
     const tone = toneOn(after ? p.accent : p.surface, p);
     return (
-      <Enter order={order + (after ? 2 : 0)} role="card" className="flex flex-col justify-center" style={{ background: tone.bg, borderRadius: u(skin.radius), padding: `${u(44)} ${u(60)}`, minHeight: tall ? undefined : u(after ? 540 : 400), border: after ? undefined : `${u(3)} solid ${p.line}` }}>
+      <Enter data-b="" order={order + (after ? 2 : 0)} role="card" className="flex flex-col justify-center" style={{ background: tone.bg, borderRadius: u(skin.radius), padding: `${gap(44)} ${u(60)}`, ...(tall ? {} : after ? { alignSelf: "stretch" } : { minHeight: "74%" }), border: after ? undefined : `${u(3)} solid ${p.line}` }}>
         <Words item={item} tone={after ? tone : { ...tone, ink: tone.muted }} size={label * (after ? 1.45 : 1.05)} detail={detail * (after ? 1.2 : 1)} style={{ gap: gap(20) }} />
       </Enter>
     );
   };
   return (
-    <div data-box="" className="grid h-full min-h-0" style={tall ? { gridTemplateRows: "minmax(auto, 1fr) auto minmax(auto, 1.3fr)", rowGap: u(12) } : { gridTemplateColumns: "minmax(0, 1fr) auto minmax(0, 1.4fr)", alignContent: "center", alignItems: "center", columnGap: u(24) }}>
+    <div data-box="" className="grid h-full min-h-0" style={tall ? { gridTemplateRows: "minmax(auto, 1fr) auto minmax(auto, 1.3fr)", rowGap: u(12) } : { gridTemplateColumns: "minmax(0, 1fr) auto minmax(0, 1.4fr)", gridTemplateRows: atLeast(540), alignContent: "center", alignItems: "center", columnGap: u(24) }}>
       {panel(items[0], false)}
       <Arrow order={order + 1} down={tall} size={84} />
       {panel(items[1], true)}
@@ -611,12 +627,12 @@ function Scale({ items, order }: DrawProps) {
   const [ref, { w, h }] = useBox();
   const n = items.length;
   const max = Math.max(...items.map((i) => i.value ?? 0), 1);
-  const room = Math.min(h * 0.56, (w / n) * 0.92);
+  const widest = Math.min(h * 0.56, (w / n) * 0.92);
   const size = textScale(items, n);
   return (
     <div ref={ref} data-box="" className="grid h-full min-h-0 content-center" style={{ gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))`, columnGap: u(24), rowGap: gap(24) }}>
       {items.map((item, i) => {
-        const d = Math.max(14, Math.sqrt(Math.max(0, item.value ?? 0) / max) * room);
+        const d = Math.max(14, Math.sqrt(Math.max(0, item.value ?? 0) / max) * widest);
         return (
           <div key={i} className="flex items-end justify-center" style={{ gridColumn: i + 1, gridRow: 1 }}>
             <motion.div {...enter(order + i, "card", "pop")} aria-hidden style={{ width: u(d), height: u(d), borderRadius: "50%", background: (item.value ?? 0) === max ? p.accent : ramp(p, 1, 3) }} />
@@ -752,5 +768,11 @@ const DRAWINGS: Record<DeckDiagram, (props: DrawProps) => JSX.Element> = {
 export function Diagram({ visual, order = 2, tall = false }: { visual: SceneVisual; order?: number; tall?: boolean }) {
   const Draw = DRAWINGS[visual.command as DeckDiagram];
   const { nodes, rows, groups } = analyzeItems(visual.items);
-  return <Draw items={nodes} rows={rows} groups={groups} subject={visual.subject} order={order} tall={tall} />;
+  // Em coluna, cada item precisa de uma linha legível: o texto em volta cede antes.
+  const lines = groups.length > 1 ? nodes.length / groups.length + 1 : nodes.length;
+  return (
+    <div data-b="" className="h-full" style={{ minHeight: room(tall ? lines * 84 : 400) }}>
+      <Draw items={nodes} rows={rows} groups={groups} subject={visual.subject} order={order} tall={tall} />
+    </div>
+  );
 }

@@ -6,7 +6,7 @@ import { motion } from "framer-motion";
 import { mixColors, toneOn, type DeckPalette } from "../../../../supabase/functions/_shared/palette.ts";
 import { Photo } from "../blocks";
 import { fontMetrics } from "../fonts";
-import { BigNumber, Enter, gap, Ground, T, Title, u, useDeck, useDraw } from "../kit";
+import { BigNumber, Enter, gap, Ground, Stage, T, Title, u, useDeck, useDraw } from "../kit";
 import type { FrameProps, Look } from "../look";
 import { ClosingBody, ClosingHead, Column, Foot, Lead, QuoteMark, QuoteWords, statTitle, StatWords, Words } from "../words";
 import { Art, Box, useScene } from "./parts";
@@ -197,7 +197,7 @@ function Closing() {
 
 function Frame({ place, head, main, photo, bleed, fill }: FrameProps) {
   const { c, p } = useDeck();
-  const body = main && (fill ? <div className="min-h-0 flex-1">{main}</div> : main);
+  const body = main && (fill ? <Stage>{main}</Stage> : main);
   if (place === "center") {
     return (
       <Column className="items-center" style={{ padding: `${u(84)} ${u(230)}`, textAlign: "center" }}>
@@ -209,7 +209,7 @@ function Frame({ place, head, main, photo, bleed, fill }: FrameProps) {
   if (place === "photo-left" || place === "photo-right") {
     const left = place === "photo-left";
     const plate = (
-      <div className="flex min-h-0 flex-shrink-0 flex-col justify-center" style={{ width: u(780), order: left ? 0 : 2, padding: bleed ? 0 : `${u(84)} ${u(left ? 0 : 84)} ${u(84)} ${u(left ? 84 : 0)}` }}>
+      <div className="flex min-h-0 flex-shrink-0 flex-col justify-center" style={{ width: u(fill ? 600 : 780), order: left ? 0 : 2, padding: bleed ? 0 : `${u(84)} ${u(left ? 0 : 84)} ${u(84)} ${u(left ? 84 : 0)}` }}>
         <div className="h-full" style={bleed ? undefined : { border: ruleOf(p), padding: u(18) }}>{photo}</div>
       </div>
     );
@@ -232,7 +232,7 @@ function Frame({ place, head, main, photo, bleed, fill }: FrameProps) {
   return (
     <div className="flex h-full">
       <Margin width={c.aside ? 400 : 180}><Foot only="aside" /></Margin>
-      <div className="flex min-w-0 flex-1 flex-col" style={{ padding: `${u(76)} ${u(104)} ${u(64)} ${u(72)}`, gap: gap(fill ? 44 : 34) }}>
+      <div data-box="" className="flex min-w-0 flex-1 flex-col" style={{ padding: `${u(76)} ${u(104)} ${u(64)} ${u(72)}`, gap: gap(fill ? 44 : 34) }}>
         <div className="flex-shrink-0">{head}</div>
         {fill ? body : <Column style={{ padding: 0, flex: 1, height: "auto" }}>{main}</Column>}
         <div className="flex-shrink-0 empty:hidden"><Sources /></div>
