@@ -8,9 +8,9 @@ Com o **tema visual em Automático**, o SlideAI analisa o assunto e define a dir
 
 ## O que é decidido
 
-- **Paleta de cores** coerente com o tema — tons terrosos para história, azuis para tecnologia e finanças, cores vivas para marketing e criatividade.
+- **Paleta de cores** completa (fundo, textos, dois destaques e cores dos gráficos) e coerente com o tema — tons terrosos para história, azuis para tecnologia e finanças, cores vivas para marketing e criatividade.
 - **Par de fontes** com personalidade: títulos de impacto e corpo legível, escolhidos pelo tipo de apresentação e pelo assunto.
-- **Contraste e hierarquia** pensados para leitura em projetor e em tela de celular.
+- **Contraste** conferido em todos os textos, para leitura em projetor e em tela de celular.
 
 ## Quando escolher um tema fixo
 
@@ -18,9 +18,10 @@ Se você precisa de um visual padronizado (por exemplo, uma sequência de aulas 
 
 ## Depois da geração
 
-No editor você pode trocar cores e elementos visuais de cada slide na aba **Visual**. A exportação para PDF e PowerPoint mantém a paleta e as fontes da apresentação.
+No editor, a aba **Layout** muda o desenho do slide e a aba **Visual** edita diagramas, gráficos e cartões, sempre com as cores da apresentação. A exportação para PDF e PowerPoint mantém a paleta e as fontes da apresentação.
 
 ## Relacionados
 
+- [Original ou Estúdio: qual modelo de design escolher](/ajuda/modelo-de-design)
 - [Como o SlideAI cria a capa](/ajuda/capas-de-apresentacao)
 - [Como editar um slide](/ajuda/editar-slide)

@@ -183,6 +183,13 @@
       "when": 1798200000000,
       "tag": "0025_help_center_min_deck_and_intake",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1798545600000,
+      "tag": "0026_help_center_design_models",
+      "breakpoints": true
     }
   ]
 }

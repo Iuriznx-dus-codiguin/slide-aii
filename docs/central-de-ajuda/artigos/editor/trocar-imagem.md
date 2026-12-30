@@ -2,7 +2,7 @@
 slug: trocar-imagem
 title: Como trocar a imagem de um slide
 category: editor
-keywords: imagem, foto, trocar imagem, pexels, ia, link, url, banner
+keywords: imagem, foto, trocar imagem, galeria, pexels, ia, link, url, banner
 ---
 1. No editor, selecione o slide e abra a aba **Imagem**.
 2. Escolha a estratégia:
@@ -10,6 +10,10 @@ keywords: imagem, foto, trocar imagem, pexels, ia, link, url, banner
    - **Gerar com IA:** descreva a imagem que você quer no campo de prompt.
    - **Imagem própria:** cole o endereço (URL) de uma imagem na internet.
 3. Clique no botão para buscar ou gerar. A nova imagem entra no slide na hora.
+
+## Várias fotos no mesmo slide
+
+Um slide com foto, sem diagrama, gráfico, cartões ou número em destaque, pode ter até **quatro fotos**. Na aba **Imagem**, em **Fotos da galeria**, adicione a foto, informe a busca e a legenda e use **Buscar foto**.
 
 ## Custo e limites
 

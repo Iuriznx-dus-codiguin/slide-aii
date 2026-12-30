@@ -12,9 +12,9 @@ Toda apresentação nasce no formulário **Criar apresentação** (menu do paine
 2. **Descrição (recomendada).** Público, objetivo, tópicos que não podem faltar, dados reais e tom. É o campo que mais melhora o resultado.
 3. **Número de slides.** De 5 a 20. Cada slide custa 10 créditos.
 4. **Tipo e idioma.** O tipo (acadêmico, escolar, corporativo, marketing, criativo, científico ou pitch de negócios) orienta a estrutura. Idiomas: português, inglês e espanhol.
-5. **Tema visual.** Deixe em **automático** para o Tema inteligente escolher cores e fontes pelo assunto, ou escolha um tema fixo.
+5. **Modelo de design e tema visual.** O modelo (Original ou Estúdio) define a aparência; veja [qual escolher](/ajuda/modelo-de-design). No tema, deixe em **automático** para o Tema inteligente escolher cores e fontes pelo assunto, ou escolha um tema fixo.
 6. **Opções de conteúdo.** Gráficos e dados, imagens reais (fotos e imagens por IA) e Slide Dinâmico (animações de continuidade).
-7. **Profundidade do texto.** Curto (+10), equilibrado (+20) ou longo (+30 créditos).
+7. **Profundidade do texto.** Curto (sem custo), equilibrado (+20) ou longo (+30 créditos).
 8. **Persona do orador e apresentadores.** Tom de voz (educador, autoridade técnica, líder inspiracional ou vendedor) e de 1 a 8 apresentadores.
 9. **Falas dos apresentadores (opcional, +50 créditos).** Gera o roteiro do que cada apresentador vai dizer em cada slide. Veja [Falas dos apresentadores](/ajuda/falas-dos-apresentadores).
 10. **Gerar.** O resumo mostra o custo total e o saldo depois da geração.

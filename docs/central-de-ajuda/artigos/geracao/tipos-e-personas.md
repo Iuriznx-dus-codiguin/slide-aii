@@ -8,17 +8,17 @@ Dois campos do formulário definem **como** o conteúdo é contado.
 
 ## Tipo de apresentação
 
-Orienta a estrutura narrativa e o vocabulário.
+Orienta o roteiro, os diagramas e o vocabulário. No modelo de design **Estúdio**, cada tipo tem também um visual próprio. Veja [Original ou Estúdio](/ajuda/modelo-de-design).
 
 | Tipo | Estrutura típica |
 | --- | --- |
-| Acadêmico | Problema, fundamentação, método, resultados, conclusão |
-| Escolar | Conceitos explicados passo a passo, exemplos e fixação |
-| Corporativo | Contexto, indicadores, análise, decisões e próximos passos |
-| Marketing | Público, mensagem, canais, campanha e métricas |
-| Criativo | Narrativa livre, com mais impacto visual |
-| Científico | Hipótese, dados, discussão e limitações |
-| Pitch de negócios | Problema, solução, mercado, modelo, tração, time e pedido |
+| Acadêmico | Contexto, pergunta de pesquisa, objetivo, método, resultados, limites e conclusão |
+| Escolar | Pergunta do dia a dia, conceito, exemplo, passo a passo, palavras novas e revisão |
+| Corporativo | Conclusão primeiro, indicadores, análise, roadmap, riscos e decisão pedida |
+| Marketing | Gancho, promessa, prova, oferta, calendário e chamada para ação |
+| Criativo | Imagem ou frase de impacto, partes com abertura própria, recortes do tema e fecho autoral |
+| Científico | Pergunta, hipótese, protocolo, medidas com unidade e fonte, comparação, limites e conclusão |
+| Pitch de negócios | O que a empresa faz, problema, solução, mercado, tração, diferencial, time e pedido |
 
 ## Persona do orador
 
