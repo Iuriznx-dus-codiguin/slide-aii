@@ -18,11 +18,12 @@ import { useEffect, useRef, useState } from "react";
 import { motion, AnimatePresence, LayoutGroup } from "framer-motion";
 import { SlideRenderer, type SlideData } from "@/components/SlideRenderer";
 import { ChoreographyProvider, NEUTRAL_CHOREOGRAPHY, useSlideChoreography, type ChoreographyName, type AnimationIntent } from "@/lib/slideChoreography";
-import { pickTransition, getTransitionConfig, REDUCED_MOTION_TRANSITION_CONFIG, type SlideTransition } from "@/lib/slideTransitions";
+import { DECK_DYNAMIC_TRANSITION_CONFIG, pickTransition, getTransitionConfig, REDUCED_MOTION_TRANSITION_CONFIG, type SlideTransition } from "@/lib/slideTransitions";
 import type { NarrativeAct } from "@/components/CinematicHUD";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 import type { CreativeBrief } from "@/lib/creativeBrief";
 import { readDesign } from "../../supabase/functions/_shared/designModel.ts";
+import { Thread, ThreadProvider } from "@/components/deck/continuity";
 
 export interface SlideStageProps {
   /** Identificador estável do slide (id do banco, ou um id de rascunho local) — usado como key do AnimatePresence. Cai para `idx` se ausente. */
@@ -75,7 +76,9 @@ export const SlideStage = ({
     strict: marked,
   });
   const prefersReducedMotion = usePrefersReducedMotion();
-  const cfg = prefersReducedMotion ? REDUCED_MOTION_TRANSITION_CONFIG : getTransitionConfig(slideTransition, accent);
+  const cfg = prefersReducedMotion ? REDUCED_MOTION_TRANSITION_CONFIG
+    : marked && slideTransition === "dynamic" ? DECK_DYNAMIC_TRANSITION_CONFIG
+    : getTransitionConfig(slideTransition, accent);
   const classicChoreo = useSlideChoreography(idx, slide?.slide_type, choreoHint, animationIntent);
   const dynamicMode = slideTransition === "dynamic" && !prefersReducedMotion;
   const choreo = marked && dynamicMode ? NEUTRAL_CHOREOGRAPHY : classicChoreo;
@@ -84,6 +87,13 @@ export const SlideStage = ({
   const Overlay = cfg.Overlay;
   useEffect(() => { prevIdxRef.current = idx; }, [idx, prevIdxRef]);
   const key = slideId ?? idx;
+
+  // Formas do slide na tela, ligadas às do que acabou de sair.
+  const thread = useRef<Thread | null>(null);
+  if (thread.current?.slide !== String(key)) {
+    const seen = thread.current;
+    thread.current = marked && dynamicMode ? new Thread(String(key), slide?.content, seen) : null;
+  }
   const overlayKey = `${key}-${slideTransition}`;
 
   // Overlay da transição só DURANTE a troca: antes ficava montado para sempre
@@ -132,6 +142,7 @@ export const SlideStage = ({
               style={{ background: `radial-gradient(circle at 50% 50%, ${accent}33 0%, transparent 65%)` }}
             />
           )}
+          <ThreadProvider value={thread.current}>
           <ChoreographyProvider value={choreo}>
             {slide && (
               <SlideRenderer
@@ -149,6 +160,7 @@ export const SlideStage = ({
               />
             )}
           </ChoreographyProvider>
+          </ThreadProvider>
         </motion.div>
       </AnimatePresence>
       {Overlay && overlayOn && !prefersReducedMotion && (

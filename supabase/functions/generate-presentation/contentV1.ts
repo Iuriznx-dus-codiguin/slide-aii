@@ -46,6 +46,8 @@ export interface ContentV1Request {
   presenterNames: string[];
   /** Modelo de design escolhido; no Estúdio a paleta vem da identidade do tipo. */
   designModel: DesignModel;
+  /** Modo dinâmico: o roteiro planeja slides vizinhos que dividem elementos. */
+  preferDynamic?: boolean;
 }
 
 export interface ContentV1Result {
@@ -159,7 +161,7 @@ Distribuição em ${n} slides: ${[
 REGRAS:
 1. Idioma: ${langName(req.language)}, natural e profissional. Nunca placeholders ou "Lorem".
 2. Nunca invente dados, fontes, citações ou referências. Número externo só se for real, com fonte e ano em source; incerto → escreva a ideia sem o número.
-3. Coesão: cada slide é ponte lógica do anterior.
+3. Coesão: cada slide é ponte lógica do anterior.${req.preferDynamic && n >= 5 ? ` Em ${n >= 10 ? "2-3 momentos" : "1 momento"}, o slide seguinte aprofunda ou retoma itens do anterior: repita o label com as MESMAS palavras (no headline ou nos items), porque o elemento viaja de um slide ao outro. Só onde o assunto pede; nunca repita o texto dos details.` : ""}
 4. speaker_notes: 1-2 frases para o orador.
 5. font_pairing: o par que melhor traduz o assunto.
 ${asksPalette(req) ? `6. dynamic_theme: paleta ${identity.palette}. Hex reais derivados do assunto (história = âmbar + vinho, natureza = verdes, tecnologia = violeta + ciano…); accent e accent2 contrastantes entre si; bg sólido muito escuro ou muito claro; text com contraste AA sobre bg.\n` : ""}${req.includeSpeeches ? `

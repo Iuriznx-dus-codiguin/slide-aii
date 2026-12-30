@@ -9,7 +9,8 @@ import {
   chartHighlight, chartSummary, formatChartValue, isTemporalLabels, type ChartSpec,
 } from "../../../supabase/functions/_shared/chartSpec.ts";
 import { quieter } from "../../../supabase/functions/_shared/palette.ts";
-import { BigNumber, Count, delayOf, EASE_OUT, Enter, fs, gap, room, T, u, useBox, useDeck, useDraw, useEnter } from "./kit";
+import { itemSlot } from "./continuity";
+import { BigNumber, Count, delayOf, EASE_OUT, Enter, fs, gap, Piece, room, T, u, useBox, useDeck, useDraw, useEnter } from "./kit";
 import { Source, useLabels } from "./blocks";
 
 /** Fatias além da sexta viram "Outros": mais que isso não se distingue por cor. */
@@ -44,7 +45,6 @@ export function ticksFor(min: number, max: number, count = 4): number[] {
 
 function Columns({ chart, order }: { chart: ChartSpec; order: number }) {
   const { p } = useDeck();
-  const enter = useEnter();
   const max = Math.max(0, ...chart.values), min = Math.min(0, ...chart.values);
   const span = max - min || 1;
   const n = chart.values.length;
@@ -59,7 +59,7 @@ function Columns({ chart, order }: { chart: ChartSpec; order: number }) {
           return (
             <div key={i} className="relative" title={`${chart.labels[i]}: ${formatChartValue(v, chart.unit)}`}>
               <div className="absolute inset-x-0 mx-auto" style={{ width: `min(64%, ${u(104)})`, height: size, ...(v < 0 ? { top: `calc(100% - ${base})` } : { bottom: base }) }}>
-                <motion.div {...enter(order + i, "chart", "growY")} className="h-full w-full" style={{ background: p.chart[0], transformOrigin: v < 0 ? "top" : "bottom", borderRadius: v < 0 ? `0 0 ${u(8)} ${u(8)}` : `${u(8)} ${u(8)} 0 0`, minHeight: u(3) }} />
+                <Piece slot={itemSlot(i)} order={order + i} role="chart" kind="growY" className="h-full w-full" style={{ background: p.chart[0], transformOrigin: v < 0 ? "top" : "bottom", borderRadius: v < 0 ? `0 0 ${u(8)} ${u(8)}` : `${u(8)} ${u(8)} 0 0`, minHeight: u(3) }} />
                 <div className="absolute inset-x-0 flex justify-center" style={v < 0 ? { top: "100%", marginTop: u(6) } : { bottom: "100%", marginBottom: u(6) }}>
                   <T as="div" size={n > 8 ? 26 : 32} weight={700} order={order + i + 1} kind="fade" role="label" className="flex-shrink-0 whitespace-nowrap" style={{ textAlign: "center", lineHeight: 1.2 }}>
                     <Count value={formatChartValue(v, chart.unit)} order={order + i} />
@@ -80,7 +80,6 @@ function Columns({ chart, order }: { chart: ChartSpec; order: number }) {
 
 function Rows({ chart, order }: { chart: ChartSpec; order: number }) {
   const { p } = useDeck();
-  const enter = useEnter();
   const max = Math.max(0, ...chart.values), min = Math.min(0, ...chart.values);
   const span = max - min || 1;
   const n = chart.values.length;
@@ -94,7 +93,7 @@ function Rows({ chart, order }: { chart: ChartSpec; order: number }) {
           <T as="div" size={n > 8 ? 26 : 30} className="self-center" style={{ maxWidth: u(330), lineHeight: 1.18, textAlign: "right" }}>{chart.labels[i]}</T>
           <div className="relative self-center" style={{ height: n > 8 ? "68%" : "58%", maxHeight: u(60) }} title={`${chart.labels[i]}: ${formatChartValue(v, chart.unit)}`}>
             <div className="absolute inset-y-0 flex items-center" style={{ left: `calc((100% - ${u(170)}) * ${((Math.min(0, v) - min) / span).toFixed(4)})`, width: `calc((100% - ${u(170)}) * ${(Math.abs(v) / span).toFixed(4)})` }}>
-              <motion.div {...enter(order + i, "chart", "growX")} className="h-full w-full" style={{ background: top === null || v === top ? p.chart[0] : quiet, transformOrigin: v < 0 ? "right" : "left", borderRadius: v < 0 ? `${u(8)} 0 0 ${u(8)}` : `0 ${u(8)} ${u(8)} 0`, minWidth: u(3) }} />
+              <Piece slot={itemSlot(i)} order={order + i} role="chart" kind="growX" className="h-full w-full" style={{ background: top === null || v === top ? p.chart[0] : quiet, transformOrigin: v < 0 ? "right" : "left", borderRadius: v < 0 ? `${u(8)} 0 0 ${u(8)}` : `0 ${u(8)} ${u(8)} 0`, minWidth: u(3) }} />
               <T as="div" size={n > 8 ? 26 : 32} weight={700} order={order + i + 1} kind="fade" role="label" className="absolute whitespace-nowrap" style={{ left: "100%", marginLeft: u(14), lineHeight: 1.1 }}>
                 <Count value={formatChartValue(v, chart.unit)} order={order + i} />
               </T>

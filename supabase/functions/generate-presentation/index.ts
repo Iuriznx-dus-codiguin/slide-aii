@@ -686,6 +686,7 @@ Deno.serve(async (req) => {
           textDepth: body.textDepth ?? "balanced",
           presenterNames,
           designModel,
+          preferDynamic,
         },
         creativeBrief,
         storyOutline,

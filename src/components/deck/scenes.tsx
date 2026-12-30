@@ -7,7 +7,7 @@ import { useImageInsight } from "@/lib/imageAnalysis";
 import { rgba } from "@/lib/scene/color";
 import { photoOf, photosOf, type SceneName } from "../../../supabase/functions/_shared/arrangement.ts";
 import { GalleryGrid, Photo } from "./blocks";
-import { BigNumber, Enter, gap, Ground, T, Title, u, useDeck, useEnter } from "./kit";
+import { BigNumber, Enter, gap, Ground, T, Title, u, useDeck, useSlot } from "./kit";
 import { useLook } from "./look";
 import { ClosingBody, ClosingHead, Column, QuoteMark, QuoteWords, statTitle, StatWords, Words } from "./words";
 
@@ -18,9 +18,9 @@ const columns = (cols: string): CSSProperties => ({ gridTemplateColumns: cols })
 /** Lado sem foto da capa dividida: formas do tema no lugar da imagem. */
 function ShapePanel() {
   const { p } = useDeck();
-  const enter = useEnter();
+  const { place } = useSlot("photo");
   return (
-    <motion.div aria-hidden {...enter(1, "decoration", "fade")} className="relative h-full overflow-hidden" style={{ background: `linear-gradient(135deg, ${p.accent}, ${p.accent2})` }}>
+    <motion.div aria-hidden className="relative h-full overflow-hidden" {...place(1, "decoration", "fade", { background: `linear-gradient(135deg, ${p.accent}, ${p.accent2})` })}>
       <svg viewBox="0 0 600 600" preserveAspectRatio="xMidYMid slice" className="absolute inset-0 h-full w-full">
         {[250, 190, 130, 70].map((r, i) => <circle key={r} cx={420} cy={330} r={r} fill="none" stroke={p.onAccent} strokeOpacity={0.24 + i * 0.12} strokeWidth={3} />)}
         <circle cx={420} cy={330} r={18} fill={p.onAccent} />

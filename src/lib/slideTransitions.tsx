@@ -622,6 +622,18 @@ export const REDUCED_MOTION_TRANSITION_CONFIG: TransitionConfig = {
   exit: { exit: { opacity: 0 }, transition: T(0.25) },
 };
 
+/**
+ * Troca dinâmica dos slides com marca de modelo. O slide que sai continua opaco
+ * por baixo até o novo cobri-lo: com os dois apagando ao mesmo tempo, as formas
+ * que permanecem piscavam no meio do caminho.
+ */
+export const DECK_DYNAMIC_TRANSITION_CONFIG: TransitionConfig = {
+  duration: 0.75,
+  mode: "sync",
+  enter: { initial: { opacity: 0 }, animate: { opacity: 1 }, transition: T(0.4, EASE_SMOOTH) },
+  exit: { exit: { opacity: 0, transition: { duration: 0.1, delay: 0.75 } }, transition: T(0.1) },
+};
+
 /** Variants estáticas (não usadas diretamente, exportadas p/ futuro). */
 export const FALLBACK_VARIANTS: Variants = {
   initial: { opacity: 0 }, animate: { opacity: 1 }, exit: { opacity: 0 },

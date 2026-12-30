@@ -8,7 +8,7 @@ import { rgba } from "@/lib/scene/color";
 import { arrangementOf } from "../../../supabase/functions/_shared/arrangement.ts";
 import { mixColors, toneOn, type DeckPalette } from "../../../supabase/functions/_shared/palette.ts";
 import { fontMetrics } from "./fonts";
-import { Enter, gap, photoColumns, Stage, u, useDeck, useEnter } from "./kit";
+import { gap, Piece, photoColumns, Stage, u, useDeck, useEnter } from "./kit";
 import type { FrameProps, Look } from "./look";
 import { Foot } from "./words";
 
@@ -50,7 +50,7 @@ function Frame({ place, head, main, photo, bleed, fill }: FrameProps) {
 
 function Eyebrow() {
   const { p } = useDeck();
-  return <Enter aria-hidden order={0} role="accent-line" kind="growX" style={{ width: u(88), height: u(8), borderRadius: u(4), background: p.accent, transformOrigin: "left", flexShrink: 0 }} />;
+  return <Piece slot="line" order={0} role="accent-line" kind="growX" style={{ width: u(88), height: u(8), borderRadius: u(4), background: p.accent, transformOrigin: "left", flexShrink: 0 }} />;
 }
 
 // ── Decorações ───────────────────────────────────────────────────────

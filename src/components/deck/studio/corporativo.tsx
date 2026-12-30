@@ -4,7 +4,7 @@ import { motion } from "framer-motion";
 import { mixColors, toneOn } from "../../../../supabase/functions/_shared/palette.ts";
 import { Photo } from "../blocks";
 import { fontMetrics } from "../fonts";
-import { BigNumber, Enter, gap, Ground, Stage, T, Title, u, useDeck, useEnter } from "../kit";
+import { BigNumber, Enter, gap, Ground, Piece, Stage, T, Title, u, useDeck, useEnter } from "../kit";
 import type { FrameProps, Look } from "../look";
 import { partNumber } from "../scenes";
 import { ClosingBody, ClosingHead, Column, Foot, Lead, QuoteMark, QuoteWords, statTitle, StatWords, Words } from "../words";
@@ -13,7 +13,7 @@ import { Art, shareOf, useScene } from "./parts";
 /** Faixa de destaque que acompanha o bloco. */
 const Stripe = ({ across, size = 22 }: { across?: boolean; size?: number }) => {
   const { base: p } = useDeck();
-  return <Enter aria-hidden order={1} role="accent-line" kind={across ? "growX" : "growY"} className="flex-shrink-0" style={{ [across ? "height" : "width"]: u(size), background: p.accent2, transformOrigin: across ? "left" : "top" }} />;
+  return <Piece slot={across ? "line" : "rule"} order={1} role="accent-line" kind={across ? "growX" : "growY"} className="flex-shrink-0" style={{ [across ? "height" : "width"]: u(size), background: p.accent2, transformOrigin: across ? "left" : "top" }} />;
 };
 
 /** Período ou meta que o título já traz ("3T", "Q4", "2026"): vira o número da capa. */
@@ -202,7 +202,7 @@ function Frame({ place, head, main, photo, bleed, fill }: FrameProps) {
   if (place === "center") {
     return (
       <Column fill={p.surface} className="items-center" style={{ padding: `${u(84)} ${u(230)}`, textAlign: "center" }}>
-        <Enter aria-hidden order={0} role="accent-line" kind="growX" style={{ width: u(120), height: u(16), background: base.accent2 }} />
+        <Piece slot="line" order={0} role="accent-line" kind="growX" style={{ width: u(120), height: u(16), background: base.accent2 }} />
         {head}{main && <div className="flex flex-col items-center" style={{ gap: gap(28) }}>{main}</div>}<Foot />
       </Column>
     );

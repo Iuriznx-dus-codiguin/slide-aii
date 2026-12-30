@@ -281,7 +281,7 @@ export function parseNumberFromString(value?: string): ParsedNumber | null {
 }
 
 /** Hook que anima de 0 ao valor alvo com easing inertia. */
-export function useAnimatedNumber(target: number, durationMs = 1400, enabled = true) {
+export function useAnimatedNumber(target: number, durationMs = 1400, enabled = true, delayMs = 0) {
   const [value, setValue] = useState(enabled ? 0 : target);
   const reduceMotion = useReducedMotion();
 
@@ -291,10 +291,14 @@ export function useAnimatedNumber(target: number, durationMs = 1400, enabled = t
       return;
     }
     let raf = 0;
-    const start = performance.now();
+    const start = performance.now() + delayMs;
     const from = 0;
     const tick = (now: number) => {
       const t = Math.min(1, (now - start) / durationMs);
+      if (delayMs && t < 0) {
+        raf = requestAnimationFrame(tick);
+        return;
+      }
       // ease-out-expo
       const eased = t === 1 ? 1 : 1 - Math.pow(2, -10 * t);
       setValue(from + (target - from) * eased);
@@ -302,7 +306,7 @@ export function useAnimatedNumber(target: number, durationMs = 1400, enabled = t
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [target, durationMs, enabled, reduceMotion]);
+  }, [target, durationMs, enabled, reduceMotion, delayMs]);
 
   return value;
 }

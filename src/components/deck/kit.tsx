@@ -12,13 +12,14 @@ import {
 } from "react";
 import { motion, type HTMLMotionProps, type MotionStyle } from "framer-motion";
 import { formatAnimatedNumber, parseNumberFromString, useAnimatedNumber } from "@/lib/animations";
-import { anchorLayoutId, ANCHOR_LAYOUT_TRANSITION } from "@/lib/morphing";
+import { anchorLayoutId } from "@/lib/morphing";
 import { useChoreo, type ElementRole } from "@/lib/slideChoreography";
 import type { SlideContent } from "@/components/SlideRenderer";
 import type { ThemeColors } from "@/lib/slugify";
 import type { DesignMark } from "../../../supabase/functions/_shared/designModel.ts";
 import type { DeckFields } from "../../../supabase/functions/_shared/deckFields.ts";
 import { paletteOn, type DeckPalette, type Tone } from "../../../supabase/functions/_shared/palette.ts";
+import { useArrival, useLink, type Link } from "./continuity";
 
 export type DeckContent = SlideContent & DeckFields;
 
@@ -65,7 +66,7 @@ export interface Deck {
   index: number;
   /** Quadro final, sem animação (miniatura, exportação, movimento reduzido). */
   still: boolean;
-  /** Transição dinâmica ativa: título, foto e número viajam entre slides. */
+  /** Transição dinâmica ativa: título, foto, número e formas viajam entre slides (continuity.ts). */
   dynamic: boolean;
   enableVideo: boolean;
 }
@@ -156,12 +157,20 @@ export function fitText(root: HTMLElement, keep = false): void {
 }
 
 const RefitContext = createContext<() => void>(() => {});
+/** Largura do slide na tela, em px. */
+const WidthContext = createContext(0);
 
 /** Raiz do slide: contêiner das medidas e dono do ajuste. */
 export function FitRoot({ watch, children, style }: { /** O que, ao mudar, pede nova medida. */ watch: unknown[]; children: ReactNode; style?: CSSProperties }) {
   const ref = useRef<HTMLDivElement>(null);
   const rounds = useRef(0);
-  const refit = useCallback(() => { rounds.current = 0; if (ref.current) fitText(ref.current); }, []);
+  const [width, setWidth] = useState(0);
+  const refit = useCallback(() => {
+    rounds.current = 0;
+    if (!ref.current) return;
+    fitText(ref.current);
+    setWidth(ref.current.clientWidth);
+  }, []);
   // Pedido de um desenho que mudou de medida. O espaço dele depende do texto, e
   // o texto, do espaço dele: depois de três voltas o texto só diminui, e os
   // dois param em vez de se alternarem para sempre.
@@ -186,9 +195,11 @@ export function FitRoot({ watch, children, style }: { /** O que, ao mudar, pede 
   }, [refit]);
   return (
     <RefitContext.Provider value={settle}>
+      <WidthContext.Provider value={width}>
       <div ref={ref} className="deck relative h-full w-full overflow-hidden text-left" style={{ containerType: "size", ...style }}>
         {children}
       </div>
+      </WidthContext.Provider>
     </RefitContext.Provider>
   );
 }
@@ -258,11 +269,12 @@ export const durationOf = (energy: number) => 0.4 + energy * 0.06;
 export function useEnter() {
   const { still, skin } = useDeck();
   const choreo = useChoreo();
+  const arrival = useArrival();
   return (order: number, role: ElementRole = "body", kind: Kind = "rise") => still ? {} : {
     initial: KINDS[kind][0],
     animate: KINDS[kind][1],
     exit: choreo.exitFor(role, order),
-    transition: { duration: durationOf(skin.energy), delay: delayOf(order, skin.energy), ease: EASE_OUT, layout: ANCHOR_LAYOUT_TRANSITION },
+    transition: { duration: durationOf(skin.energy), delay: delayOf(order, skin.energy) + (order >= 1 && role !== "title" && role !== "stat" ? arrival : 0), ease: EASE_OUT, layout: MOVE },
   };
 }
 
@@ -272,37 +284,156 @@ export function Enter({ order, role, kind, ...rest }: { order: number; role?: El
   return <motion.div {...enter(order, role, kind)} {...rest} />;
 }
 
-interface GroundProps extends Omit<HTMLMotionProps<"div">, "children"> {
+// ── Formas que continuam de um slide para o outro ────────────────────
+// No modo dinâmico a forma (cor, borda, cantos) é separada do texto: ela viaja
+// e se transforma, e o texto troca por cima sem esticar. Fora dele, forma e
+// texto são um bloco só.
+
+/** Viagem de uma forma: arranca suave e assenta devagar. */
+export const MOVE = { duration: 0.75, ease: [0.45, 0, 0.1, 1] as const };
+
+/** Ordem em que aparece o texto que acompanha a forma em que está. */
+const RevealContext = createContext<number | null>(null);
+
+/** Medida em cqw → px: a biblioteca só corrige os cantos de uma forma esticada se o raio vier em px. */
+function useRadius() {
+  const width = useContext(WidthContext);
+  return (radius: CSSProperties["borderRadius"]) => {
+    const m = typeof radius === "string" && width ? radius.match(/^(-?[\d.]+)cqw$/) : null;
+    return m ? (Number(m[1]) * width) / 100 : radius;
+  };
+}
+
+/** Entrada de uma forma ligada: a que já estava na tela só viaja. */
+function useLinked() {
+  const enter = useEnter();
+  const px = useRadius();
+  return (link: Link, order: number, role: ElementRole, kind: Kind, style?: MotionStyle) => ({
+    layoutId: link.id,
+    layoutDependency: link.slide,
+    ...(link.kept ? { initial: false as const, transition: { layout: MOVE } } : { ...enter(order, role, kind), exit: undefined }),
+    style: { ...style, borderRadius: px(style?.borderRadius as CSSProperties["borderRadius"]) },
+  });
+}
+
+interface PieceProps extends Omit<HTMLMotionProps<"div">, "children"> {
+  /** Lugar da forma no slide (continuity.ts); sem ele, só entra animada. */
+  slot?: string;
+  order: number;
+  role?: ElementRole;
+  kind?: Kind;
+  children?: ReactNode;
+}
+
+/** Forma sem texto: barra, ponto, filete, desenho. */
+export function Piece({ slot, order, role = "card", kind = "pop", style, ...rest }: PieceProps) {
+  const { still, dynamic } = useDeck();
+  const link = useLink(slot, dynamic && !still);
+  const enter = useEnter();
+  const linked = useLinked();
+  return <motion.div aria-hidden {...rest} {...(link ? linked(link, order, role, kind, style) : { ...enter(order, role, kind), style })} />;
+}
+
+/** Para quem desenha a própria forma (a foto): as mesmas regras do Piece. */
+export function useSlot(slot?: string) {
+  const { still, dynamic } = useDeck();
+  const link = useLink(slot, dynamic && !still);
+  const enter = useEnter();
+  const linked = useLinked();
+  return { link, place: (order: number, role: ElementRole, kind: Kind, style: MotionStyle) => (link ? linked(link, order, role, kind, style) : { ...enter(order, role, kind), style }) };
+}
+
+/** Texto montado à mão dentro de um bloco: entra com ele e, no modo dinâmico, depois da forma. */
+export function Shown({ order, children, ...rest }: { order: number; children: ReactNode; "data-t"?: string; "data-title"?: string; className?: string; style?: CSSProperties }) {
+  const reveal = useContext(RevealContext);
+  const enter = useEnter();
+  return reveal === null ? <span {...rest}>{children}</span> : <motion.span {...rest} {...enter(order, "stat", "fade")}>{children}</motion.span>;
+}
+
+/** Sinal dentro de um bloco (ícone, número): no modo dinâmico aparece com o texto dele. */
+export function Mark({ children }: { children: ReactNode }) {
+  const order = useContext(RevealContext);
+  const enter = useEnter();
+  if (order === null || !children) return <>{children}</>;
+  return <motion.span {...enter(order, "mark", "fade")} className="flex flex-shrink-0">{children}</motion.span>;
+}
+
+const LINE = /^(\S+) solid/;
+const widthOf = (border: unknown) => (typeof border === "string" ? border.match(LINE)?.[1] : undefined) ?? "0px";
+
+interface BlockProps extends Omit<HTMLMotionProps<"div">, "children" | "style"> {
+  slot?: string;
+  order: number;
+  role?: ElementRole;
+  kind?: Kind;
+  style?: CSSProperties;
+  /** Desenho no lugar do retângulo de cor (faixa, fatia). */
+  art?: ReactNode;
+  children?: ReactNode;
+}
+
+/** Bloco com texto dentro: cartão, indicador, painel. */
+export function Block({ slot, order, role = "card", kind = "rise", style = {}, art, className = "", children, ...rest }: BlockProps) {
+  const { still, dynamic } = useDeck();
+  const link = useLink(slot, dynamic && !still);
+  const enter = useEnter();
+  const linked = useLinked();
+  if (!link) return <motion.div {...enter(order, role, kind)} className={className} {...rest} style={style as MotionStyle}>{art}{children}</motion.div>;
+  const { background, borderRadius, border, borderTop, boxShadow, ...layout } = style;
+  const side = `calc(${widthOf(border)} * -1)`, top = `calc(${widthOf(borderTop ?? border)} * -1)`;
+  // Cortar aqui esconderia a forma enquanto ela está maior que o lugar dela.
+  const box = className.replace(/\boverflow-hidden\b/, "");
+  return (
+    <div
+      {...(rest as Record<string, unknown>)} className={/\b(absolute|relative)\b/.test(box) || layout.position ? box : `${box} relative`}
+      style={{ ...layout, isolation: "isolate", ...(border ? { border } : {}), ...(borderTop ? { borderTop } : {}), ...(border || borderTop ? { borderColor: "transparent" } : {}) }}
+    >
+      <motion.div
+        aria-hidden className="absolute"
+        {...linked(link, order, role, kind, { background, borderRadius, ...(border ? { border } : {}), ...(borderTop ? { borderTop } : {}), boxShadow, zIndex: -1, inset: `${top} ${side} ${side}` } as MotionStyle)}
+      >
+        {art}
+      </motion.div>
+      <RevealContext.Provider value={order + 1}>{children}</RevealContext.Provider>
+    </div>
+  );
+}
+
+interface GroundProps extends Omit<HTMLMotionProps<"div">, "children" | "style"> {
   fill: string;
   /** Com ordem, o bloco entra animado; sem, já está lá (fundo do slide). */
   order?: number;
   role?: ElementRole;
   kind?: Kind;
+  style?: CSSProperties;
   children?: ReactNode;
 }
 
 /** Bloco de cor cheia: dentro dele, texto, marcador e fio já saem legíveis sobre `fill`. */
 export function Ground({ fill, order, role = "card", kind, style, children, ...rest }: GroundProps) {
   const deck = useDeck();
-  const enter = useEnter();
   const inner = useMemo<Deck>(() => {
     const p = paletteOn(fill, deck.p);
     return { ...deck, p, skin: { ...deck.skin, title: { ...deck.skin.title, color: p.ink } } };
   }, [deck, fill]);
-  return (
-    <motion.div {...(order === undefined ? {} : enter(order, role, kind))} {...rest} style={{ background: fill, color: inner.p.ink, ...style }}>
-      <DeckProvider value={inner}>{children}</DeckProvider>
-    </motion.div>
-  );
+  const css = { background: fill, color: inner.p.ink, ...style };
+  const content = <DeckProvider value={inner}>{children}</DeckProvider>;
+  if (order === undefined && (deck.still || !deck.dynamic)) return <motion.div {...rest} style={css as MotionStyle}>{content}</motion.div>;
+  return <Block slot="panel" order={order ?? 0} role={role} kind={kind ?? (order === undefined ? "fade" : undefined)} {...rest} style={css}>{content}</Block>;
 }
 
 /** Traço de SVG que se desenha. */
 export function useDraw() {
   const { still, skin } = useDeck();
-  return (order: number, duration = 0.8) => still ? {} : {
-    initial: { pathLength: 0, opacity: 0 },
-    animate: { pathLength: 1, opacity: 1 },
-    transition: { duration, delay: delayOf(order, skin.energy), ease: EASE_OUT, opacity: { duration: 0.1, delay: delayOf(order, skin.energy) } },
+  const arrival = useArrival();
+  return (order: number, duration = 0.8) => {
+    if (still) return {};
+    const delay = delayOf(order, skin.energy) + (order >= 2 ? arrival : 0);
+    return {
+      initial: { pathLength: 0, opacity: 0 },
+      animate: { pathLength: 1, opacity: 1 },
+      transition: { duration, delay, ease: EASE_OUT, opacity: { duration: 0.1, delay } },
+    };
   };
 }
 
@@ -326,18 +457,20 @@ interface TextProps {
 export function T({ as = "p", size, floor, color, weight, face = "body", order, role, kind, className, style, children }: TextProps) {
   const { skin } = useDeck();
   const enter = useEnter();
+  const reveal = useContext(RevealContext);
   // Fonte larga diminui, miúda cresce; o piso continua o mesmo.
   const px = face === "display" ? Math.max(Math.min(size, floor ?? 26), size * (skin.title.scale ?? 1)) : size;
   const css: CSSProperties = {
     fontSize: fs(px, floor), color, fontWeight: face === "display" ? skin.strong : weight, fontFamily: skin[face], lineHeight: 1.4, letterSpacing: "normal", margin: 0, ...style,
   };
   const small = floor !== undefined && floor < 26 ? "" : undefined;
-  if (order === undefined) {
+  const turn = order ?? reveal;
+  if (turn === null) {
     const Tag = as;
     return <Tag data-t="" className={className} style={css} data-small={small}>{children}</Tag>;
   }
   const Tag = motion[as] as typeof motion.p;
-  return <Tag data-t="" className={className} style={css} data-small={small} {...enter(order, role, kind)}>{children}</Tag>;
+  return <Tag data-t="" className={className} style={css} data-small={small} {...enter(turn, role, order === undefined ? "fade" : kind)}>{children}</Tag>;
 }
 
 interface TitleProps {
@@ -405,7 +538,8 @@ export function Title({ size = 66, lines = 3, as = "h2", order = 0, color, class
 export function Count({ value, order = 1 }: { value: string; order?: number }) {
   const { still, skin } = useDeck();
   const parsed = parseNumberFromString(value);
-  const shown = useAnimatedNumber(parsed?.num ?? 0, 900 + order * 60 + skin.energy * 120, !still && !!parsed);
+  // A contagem começa quando o número aparece, e não antes.
+  const shown = useAnimatedNumber(parsed?.num ?? 0, 900 + skin.energy * 100, !still && !!parsed, delayOf(order, skin.energy) * 1000);
   if (!parsed) return <>{value}</>;
   return <>{parsed.prefix}{formatAnimatedNumber(shown, parsed.num, parsed.decimalSep, parsed.groupSep, parsed.decimals)}{parsed.suffix}</>;
 }

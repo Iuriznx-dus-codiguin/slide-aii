@@ -1,16 +1,16 @@
 // Blocos de conteúdo dos slides com marca: foto, listas, cartões, indicadores,
 // galeria, recado lateral e fonte. Servem aos dois modelos; a aparência vem da
 // `skin` do modelo.
-import type { CSSProperties, ReactNode } from "react";
-import { motion } from "framer-motion";
+import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { motion, type MotionStyle } from "framer-motion";
 import { sceneIcon } from "@/components/scene/sceneIcons";
 import { useImageInsight, type ImageInsight } from "@/lib/imageAnalysis";
-import { anchorLayoutId } from "@/lib/morphing";
 import { splitBullet } from "../../../supabase/functions/_shared/arrangement.ts";
 import { DECK_LABELS } from "../../../supabase/functions/_shared/deckLabels.ts";
 import { identityOf } from "../../../supabase/functions/_shared/typeIdentity.ts";
 import type { CardItem, GalleryPhoto, Metric } from "../../../supabase/functions/_shared/deckFields.ts";
-import { bodySize, Count, Enter, fs, gap, T, u, useDeck, useEnter, volumeOf } from "./kit";
+import { itemSlot, useCarriesPhoto, type Link } from "./continuity";
+import { Block, bodySize, Count, Enter, fs, gap, Mark, MOVE, Piece, Shown, T, u, useDeck, useEnter, useSlot, volumeOf } from "./kit";
 
 // ── Foto ─────────────────────────────────────────────────────────────
 
@@ -25,39 +25,63 @@ function focusOf(insight: ImageInsight | null): string {
   return `${Math.round(x / total)}% ${Math.round(y / total)}%`;
 }
 
+/**
+ * Imagem de uma foto que viaja. A moldura muda de proporção no caminho; a imagem
+ * vai numa caixa com a proporção dela, do tamanho que cobre a moldura (o mesmo
+ * recorte do `cover`), e por isso não achata nem estica.
+ */
+function TravellingImage({ url, alt, focus, link }: { url: string; alt: string; focus: string; link: Link }) {
+  const ref = useRef<HTMLImageElement>(null);
+  const [ratio, setRatio] = useState(0);
+  const read = () => { const el = ref.current; if (el?.naturalWidth) setRatio(el.naturalWidth / el.naturalHeight); };
+  useLayoutEffect(read, [url]);
+  // Vinda de um painel, a foto surge quando a moldura já está quase no lugar.
+  const reveal = !useCarriesPhoto(link) && link.kept;
+  const [x, y] = focus.split(" ").map((v) => parseFloat(v) / 100);
+  const width = `max(100cqw, 100cqh * ${ratio})`, height = `max(100cqh, 100cqw / ${ratio})`;
+  return (
+    <div className="absolute inset-0" style={{ containerType: "size" }}>
+      <motion.img
+        ref={ref} src={url} alt={alt} draggable={false} onLoad={read}
+        layoutId={link.id && `${link.id}-image`} layoutDependency={link.slide}
+        initial={reveal ? { opacity: 0 } : false} animate={{ opacity: 1 }} transition={{ duration: 0.35, delay: 0.35, layout: MOVE }}
+        className="absolute max-w-none"
+        style={ratio ? { width, height, left: `calc((100cqw - ${width}) * ${x})`, top: `calc((100cqh - ${height}) * ${y})` } : { inset: 0, width: "100%", height: "100%", objectFit: "cover", objectPosition: focus }}
+      />
+    </div>
+  );
+}
+
 interface PhotoProps {
   url: string | null;
   alt?: string;
   order?: number;
   radius?: number;
-  /** Foto principal do slide: viaja para o próximo no modo dinâmico. */
-  hero?: boolean;
+  /** Lugar da foto no slide: a principal viaja para o próximo no modo dinâmico. */
+  slot?: string;
   className?: string;
   style?: CSSProperties;
   children?: ReactNode;
 }
 
-export function Photo({ url, alt = "", order = 1, radius, hero = true, className = "", style, children }: PhotoProps) {
-  const { p, skin, still, dynamic } = useDeck();
-  const enter = useEnter();
+export function Photo({ url, alt = "", order = 1, radius, slot = "photo", className = "", style, children }: PhotoProps) {
+  const { p, skin, still } = useDeck();
+  const { place, link } = useSlot(slot);
   const insight = useImageInsight(url);
-  const active = hero && dynamic && !still;
   return (
     <motion.div
       data-photo=""
-      layoutId={anchorLayoutId("hero-media", active)}
       className={`relative overflow-hidden ${className}`}
-      {...enter(order, "image", "fade")}
-      style={{ borderRadius: u(radius ?? skin.photoRadius), background: `linear-gradient(135deg, ${p.accent}, ${p.accent2})`, ...skin.photoStyle, ...style }}
+      {...place(order, "image", "fade", { borderRadius: u(radius ?? skin.photoRadius), background: `linear-gradient(135deg, ${p.accent}, ${p.accent2})`, ...skin.photoStyle, ...style } as MotionStyle)}
     >
-      {url && (
+      {url && (link ? <TravellingImage url={url} alt={alt} focus={focusOf(insight)} link={link} /> : (
         <motion.img
           src={url} alt={alt} draggable={false}
           className="absolute inset-0 h-full w-full"
           style={{ objectFit: "cover", objectPosition: focusOf(insight) }}
           {...(still ? {} : { initial: { scale: 1.06 }, animate: { scale: 1 }, transition: { duration: 7, ease: "easeOut" as const } })}
         />
-      )}
+      ))}
       {children}
     </motion.div>
   );
@@ -65,9 +89,13 @@ export function Photo({ url, alt = "", order = 1, radius, hero = true, className
 
 // ── Listas e texto corrido ───────────────────────────────────────────
 
-export function Marker({ size, color }: { size: number; color: string }) {
-  const { skin } = useDeck();
+export function Marker({ size, color, slot }: { size: number; color: string; /** Lugar na sequência: um cartão do slide vizinho pode virar este ponto. */ slot?: string }) {
+  const { skin, dynamic, still } = useDeck();
   const box: CSSProperties = { flexShrink: 0, background: color, width: u(size * 0.34), height: u(size * 0.34), marginTop: fs(size * 0.52, 14) };
+  if (slot && dynamic && !still && skin.marker !== "arrow" && skin.marker !== "check") {
+    const dash = skin.marker === "dash";
+    return <Piece slot={slot} order={0} kind="fade" style={{ ...box, ...(dash ? { width: u(size * 0.7), height: u(3), marginTop: fs(size * 0.68, 18) } : {}), borderRadius: u(skin.marker === "dot" ? size * 0.17 : skin.marker === "diamond" ? 3 : 0), rotate: skin.marker === "diamond" ? 45 : 0 } as MotionStyle} />;
+  }
   switch (skin.marker) {
     case "diamond": return <span aria-hidden style={{ ...box, borderRadius: u(3), transform: "rotate(45deg)" }} />;
     case "dot": return <span aria-hidden style={{ ...box, borderRadius: "50%" }} />;
@@ -109,7 +137,7 @@ export function Bullets({ items, columns = 1, order = 2, size, numbered }: Bulle
           <motion.li key={i} data-t="" {...enter(order + i, "bullet")} className="flex items-start" style={{ gap: u(px * 0.62), fontSize: fs(px), lineHeight: 1.36 }}>
             {numbered
               ? <span aria-hidden style={{ fontFamily: skin.display, fontWeight: skin.strong, color: p.accentText, minWidth: "1.1em" }}>{i + 1}</span>
-              : <Marker size={px} color={p.accent} />}
+              : <Marker size={px} color={p.accent} slot={itemSlot(i)} />}
             <span className="min-w-0">{detail ? <><strong style={{ fontWeight: 700 }}>{label}:</strong> {detail}</> : label}</span>
           </motion.li>
         );
@@ -154,16 +182,16 @@ export function Card({ item, i, order, number, size, flat, style }: CardProps) {
   const mark = Icon ? <Icon aria-hidden color={tone.accent} strokeWidth={1.7} style={{ width: gap(label * (skin.icon ?? 1.5)), height: gap(label * (skin.icon ?? 1.5)), flexShrink: 0 }} />
     : number !== undefined ? <span aria-hidden style={{ fontFamily: skin.display, fontWeight: skin.strong, fontSize: fs(label * 1.35 * (skin.title.scale ?? 1)), lineHeight: 1, color: tone.accent, minWidth: flat ? "0.68em" : undefined }}>{number}</span> : null;
   return (
-    <Enter
-      data-b="" order={order} role="card" className={`flex min-w-0 ${flat ? "items-center" : "flex-col justify-between"}`}
+    <Block
+      data-b="" slot={itemSlot(i)} order={order} className={`flex min-w-0 ${flat ? "items-center" : "flex-col justify-between"}`}
       style={{ background: tone.bg, color: tone.ink, borderRadius: u(skin.radius), padding: `${gap(36)} ${u(40)}`, gap: gap(flat ? 36 : 30), ...skin.cardStyle, ...style }}
     >
-      {mark}
+      {mark && <Mark>{mark}</Mark>}
       <div className="flex min-w-0 flex-col" style={{ gap: gap(12) }}>
         <T as="h3" face="display" size={label} color={tone.ink} style={{ lineHeight: 1.16 }}>{item.label}</T>
         {item.detail && <T size={detail} color={tone.muted} style={{ lineHeight: 1.36 }}>{item.detail}</T>}
       </div>
-    </Enter>
+    </Block>
   );
 }
 
@@ -204,16 +232,16 @@ export function MetricGrid({ items, feature, order = 2 }: { items: Metric[]; fea
         const tone = skin.card(i);
         const lead = feature && i === 0;
         return (
-          <Enter
-            key={i} data-b="" order={order + i} role="stat" className="grid min-w-0"
+          <Block
+            key={i} data-b="" slot={itemSlot(i)} order={order + i} role="stat" className="grid min-w-0"
             // Número em cima da linha do meio e rótulo abaixo: em fileira, todos se alinham.
             style={{ ...(feature ? { alignContent: "center" } : { gridTemplateRows: "minmax(auto, 1fr) minmax(auto, 1fr)" }), background: tone.bg, color: tone.ink, borderRadius: u(skin.radius), padding: `${gap(lead ? 56 : 34)} ${u(lead ? 56 : 40)}`, gap: gap(lead ? 22 : 14), gridRow: lead ? `span ${rest}` : undefined, ...skin.cardStyle }}
           >
-            <span data-t="" data-title="1" className="block self-end" style={{ fontFamily: skin.display, fontWeight: skin.strong, fontSize: `calc(${u(size(lead) * (skin.title.scale ?? 1))} * var(--title, 1) * var(--fit, 1))`, lineHeight: 1.05, letterSpacing: "-0.02em", whiteSpace: "nowrap", color: tone.ink }}>
+            <Shown order={order + i + 1} data-t="" data-title="1" className="block self-end" style={{ fontFamily: skin.display, fontWeight: skin.strong, fontSize: `calc(${u(size(lead) * (skin.title.scale ?? 1))} * var(--title, 1) * var(--fit, 1))`, lineHeight: 1.05, letterSpacing: "-0.02em", whiteSpace: "nowrap", color: tone.ink }}>
               <Count value={m.value} order={order + i} />
-            </span>
+            </Shown>
             <T size={lead ? 42 : 35} color={tone.muted} style={{ lineHeight: 1.3 }}>{m.label}</T>
-          </Enter>
+          </Block>
         );
       })}
     </div>
@@ -236,7 +264,7 @@ export function GalleryGrid({ photos, row, order = 1 }: { photos: GalleryPhoto[]
       }}
     >
       {photos.map((g, i) => (
-        <Photo key={i} url={g.image_url} alt={g.caption} order={order + i} hero={i === 0} style={mosaic && i === 0 ? { gridRow: `span ${n - 1}` } : undefined}>
+        <Photo key={i} url={g.image_url} alt={g.caption} order={order + i} slot={i ? itemSlot(i) : "photo"} style={mosaic && i === 0 ? { gridRow: `span ${n - 1}` } : undefined}>
           {g.caption && (
             <T as="div" size={mosaic && i === 0 ? 32 : 27} weight={600} className="absolute bottom-0 left-0" style={{ background: p.bg, color: p.ink, padding: `${u(12)} ${u(22)}`, borderTopRightRadius: u(skin.photoRadius), maxWidth: "92%", lineHeight: 1.25 }}>{g.caption}</T>
           )}

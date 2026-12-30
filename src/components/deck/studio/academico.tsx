@@ -6,7 +6,7 @@ import { motion } from "framer-motion";
 import { mixColors, toneOn, type DeckPalette } from "../../../../supabase/functions/_shared/palette.ts";
 import { Photo } from "../blocks";
 import { fontMetrics } from "../fonts";
-import { BigNumber, Enter, gap, Ground, Stage, T, Title, u, useDeck, useDraw } from "../kit";
+import { BigNumber, Enter, gap, Ground, Piece, Stage, T, Title, u, useDeck, useDraw } from "../kit";
 import type { FrameProps, Look } from "../look";
 import { ClosingBody, ClosingHead, Column, Foot, Lead, QuoteMark, QuoteWords, statTitle, StatWords, Words } from "../words";
 import { Art, Box, useScene } from "./parts";
@@ -17,7 +17,7 @@ const ROMAN = ["", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", 
 /** Barra curta que antecede os títulos das cenas. */
 const Bar = () => {
   const { p } = useDeck();
-  return <Enter aria-hidden order={0} role="accent-line" kind="growX" style={{ width: u(156), height: u(11), background: p.accent, transformOrigin: "left", flexShrink: 0 }} />;
+  return <Piece slot="line" order={0} role="accent-line" kind="growX" style={{ width: u(156), height: u(11), background: p.accent, transformOrigin: "left", flexShrink: 0 }} />;
 };
 
 /** Páginas de um livro aberto, em traço. */
@@ -166,7 +166,7 @@ function Stat() {
       <Column style={{ flex: 1, width: 0, padding: `${u(84)} ${u(104)} ${u(84)} ${u(90)}`, gap: gap(34) }}>
         {photo && title && <Title size={56} lines={2} />}
         <BigNumber value={c.stat_value!} size={photo ? 220 : 340} />
-        <Enter aria-hidden order={1} role="accent-line" kind="growX" style={{ height: u(5), background: p.accent, transformOrigin: "left", flexShrink: 0 }} />
+        <Piece slot="line" order={1} role="accent-line" kind="growX" style={{ height: u(5), background: p.accent, transformOrigin: "left", flexShrink: 0 }} />
         <StatWords size={52} />
       </Column>
       {photo && <Photo url={photo.image_url} className="h-full flex-shrink-0" style={{ width: u(700) }} />}

@@ -12,7 +12,8 @@ import { formatChartValue } from "../../../supabase/functions/_shared/chartSpec.
 import { mixColors, toneOn, type DeckPalette, type Tone } from "../../../supabase/functions/_shared/palette.ts";
 import { analyzeItems, type SceneVisual, type VisualItem } from "../../../supabase/functions/_shared/visualBlock.ts";
 import { atLeast, Card, textScale } from "./blocks";
-import { Enter, fs, gap, room, T, u, useBox, useDeck, useDraw, useEnter } from "./kit";
+import { itemSlot } from "./continuity";
+import { Block, Enter, fs, gap, Mark, Piece, room, T, u, useBox, useDeck, useDraw, useEnter } from "./kit";
 
 interface DrawProps { items: VisualItem[]; order: number; tall: boolean; subject?: string; groups: string[]; rows: VisualItem[] }
 
@@ -38,8 +39,10 @@ function Words({ item, tone, size = 36, detail = 28, align = "left", style }: { 
   );
 }
 
+interface BadgeProps { item?: VisualItem; n: number; size?: number; fill?: string; /** Preso a um desenho: não diminui com o texto. */ fixed?: boolean }
+
 /** Círculo com o número da ordem ou o ícone do item. */
-function Badge({ item, n, size = 92, fill, fixed }: { item?: VisualItem; n: number; size?: number; fill?: string; /** Preso a um desenho: não diminui com o texto. */ fixed?: boolean }) {
+function Badge({ item, n, size = 92, fill, fixed }: BadgeProps) {
   const { p, skin } = useDeck();
   const tone = toneOn(fill ?? p.accent, p);
   const Icon = sceneIcon(item?.icon);
@@ -47,6 +50,27 @@ function Badge({ item, n, size = 92, fill, fixed }: { item?: VisualItem; n: numb
   return (
     <span aria-hidden className="flex flex-shrink-0 items-center justify-center" style={{ width: side, height: side, borderRadius: "50%", background: tone.bg, color: tone.ink, fontFamily: skin.display, fontWeight: skin.strong, fontSize: fixed ? u(size * 0.42) : fs(size * 0.42), lineHeight: 1 }}>
       {Icon ? <Icon strokeWidth={1.8} style={{ width: "52%", height: "52%" }} /> : n}
+    </span>
+  );
+}
+
+/** Nó de um diagrama: o círculo que entra na sua vez ou chega do slide anterior. */
+function Node({ order, i, className = "", style, ...badge }: BadgeProps & { order: number; i: number; className?: string; style?: CSSProperties }) {
+  const { p, skin, dynamic, still } = useDeck();
+  const enter = useEnter();
+  if (!dynamic || still) return <motion.span {...enter(order, "card", "pop")} className={className} style={style}><Badge {...badge} /></motion.span>;
+  const size = badge.size ?? 92;
+  const tone = toneOn(badge.fill ?? p.accent, p);
+  const Icon = sceneIcon(badge.item?.icon);
+  const side = badge.fixed ? u(size) : `max(${gap(size)}, 1.7em)`;
+  return (
+    <span aria-hidden className={className} style={style}>
+      <Block
+        slot={itemSlot(i)} order={order} kind="pop" className="flex flex-shrink-0 items-center justify-center"
+        style={{ width: side, height: side, borderRadius: u(size / 2), background: tone.bg, color: tone.ink, fontFamily: skin.display, fontWeight: skin.strong, fontSize: badge.fixed ? u(size * 0.42) : fs(size * 0.42), lineHeight: 1 }}
+      >
+        <Mark>{Icon ? <Icon strokeWidth={1.8} style={{ width: "1.24em", height: "1.24em" }} /> : badge.n}</Mark>
+      </Block>
     </span>
   );
 }
@@ -97,14 +121,14 @@ function Timeline({ items, order, tall }: DrawProps) {
   const n = items.length;
   const [label, detail] = textScale(items, tall ? n / 3 : (n + 1) / 2);
   const line = { background: p.accent, borderRadius: u(skin.stroke) };
-  const dot = <span aria-hidden className="block" style={{ width: u(30), height: u(30), borderRadius: "50%", background: p.bg, border: `${u(7)} solid ${p.accent}` }} />;
+  const dot = (i: number) => <Piece slot={itemSlot(i)} order={order + i} role="accent-line" style={{ width: u(30), height: u(30), borderRadius: u(15), background: p.bg, border: `${u(7)} solid ${p.accent}` }} />;
   if (tall) {
     return (
       <div data-box="" className="relative grid h-full min-h-0" style={{ gridTemplateColumns: "auto minmax(0, 1fr)", gridTemplateRows: `repeat(${n}, minmax(0, auto))`, alignContent: "space-evenly", columnGap: u(34), rowGap: gap(26) }}>
         <motion.div aria-hidden {...enter(order, "accent-line", "growY")} className="absolute bottom-0 top-0" style={{ ...line, left: u(15 - skin.stroke / 2), width: u(skin.stroke), transformOrigin: "top" }} />
         {items.map((item, i) => (
           <div key={i} className="contents">
-            <motion.span {...enter(order + i, "accent-line", "pop")} className="relative" style={{ marginTop: u(8) }}>{dot}</motion.span>
+            <div className="relative" style={{ marginTop: u(8) }}>{dot(i)}</div>
             <Enter order={order + i} role="body"><Words item={item} size={label} detail={detail} /></Enter>
           </div>
         ))}
@@ -121,7 +145,7 @@ function Timeline({ items, order, tall }: DrawProps) {
         const above = i % 2 === 0;
         return (
           <div key={i} className="contents">
-            <motion.span {...enter(order + i, "accent-line", "pop")} className="self-center justify-self-start" style={{ gridRow: 2, gridColumn: `${i + 1} / span 2`, zIndex: 1 }}>{dot}</motion.span>
+            <div className="self-center justify-self-start" style={{ gridRow: 2, gridColumn: `${i + 1} / span 2`, zIndex: 1 }}>{dot(i)}</div>
             <Enter data-box="" order={order + i} role="body" className={`flex min-h-0 flex-col ${above ? "justify-end" : "justify-start"}`} style={{ gridRow: above ? 1 : 3, gridColumn: `${i + 1} / span 2`, paddingRight: u(36) }}>
               <Words item={item} size={label} detail={detail} />
             </Enter>
@@ -203,7 +227,7 @@ function Sequence({ items, order, tall }: DrawProps) {
         <motion.div aria-hidden {...enter(order, "accent-line", "growY")} className="absolute" style={{ ...line, left: gap(size / 2 - 3), width: u(6), top: "8%", bottom: "8%", transformOrigin: "top" }} />
         {items.map((item, i) => (
           <div key={i} className="contents">
-            <motion.span {...enter(order + i, "card", "pop")} className="relative self-center"><Badge item={item} n={i + 1} size={size} fill={ramp(p, i + 1, n + 1)} /></motion.span>
+            <Node i={i} order={order + i} className="relative self-center" item={item} n={i + 1} size={size} fill={ramp(p, i + 1, n + 1)} />
             <Enter order={order + i} role="body" className="self-center"><Words item={item} size={label} detail={detail} /></Enter>
           </div>
         ))}
@@ -218,7 +242,7 @@ function Sequence({ items, order, tall }: DrawProps) {
         </div>
       ))}
       {items.map((item, i) => (
-        <motion.span key={i} {...enter(order + i, "card", "pop")} className="relative justify-self-center" style={{ gridColumn: i + 1, gridRow: 1 }}><Badge item={item} n={i + 1} size={size} fill={ramp(p, i + 1, n + 1)} /></motion.span>
+        <Node key={i} i={i} order={order + i} className="relative justify-self-center" style={{ gridColumn: i + 1, gridRow: 1 }} item={item} n={i + 1} size={size} fill={ramp(p, i + 1, n + 1)} />
       ))}
       {items.map((item, i) => (
         <Enter key={i} order={order + i} role="body" style={{ gridColumn: i + 1, gridRow: 2 }}><Words item={item} align="center" size={label} detail={detail} /></Enter>
@@ -240,15 +264,14 @@ function Pipeline({ items, order, tall }: DrawProps) {
         {items.map((item, i) => {
           const tone = toneOn(ramp(p, i + 1, n + 1), p);
           return (
-            <Enter key={i} order={order + i} role="card" className="grid min-h-0 items-stretch" style={{ gridTemplateColumns: "minmax(0, 0.8fr) minmax(0, 1fr)", columnGap: u(36) }}>
-              <div data-box="" className="relative flex min-h-0 items-center justify-center" style={{ padding: `${u(18)} ${u(26)} ${u(10)}` }}>
-                {band(i, i ? "M0 0 50 16 100 0V84L50 100 0 84Z" : "M0 0H100V84L50 100 0 84Z")}
+            <div key={i} className="grid min-h-0 items-stretch" style={{ gridTemplateColumns: "minmax(0, 0.8fr) minmax(0, 1fr)", columnGap: u(36) }}>
+              <Block data-box="" slot={itemSlot(i)} order={order + i} className="relative flex min-h-0 items-center justify-center" style={{ padding: `${u(18)} ${u(26)} ${u(10)}` }} art={band(i, i ? "M0 0 50 16 100 0V84L50 100 0 84Z" : "M0 0H100V84L50 100 0 84Z")}>
                 <T as="h3" face="display" size={Math.min(42, label)} color={tone.ink} className="relative" style={{ textAlign: "center", lineHeight: 1.15 }}>{item.label}</T>
-              </div>
+              </Block>
               <div data-box="" className="flex min-h-0 flex-col justify-center">
-                <T size={detail} color={p.ink} style={{ lineHeight: 1.36 }}>{[valueOf(item), item.detail].filter(Boolean).join(" · ")}</T>
+                <T size={detail} order={order + i} color={p.ink} style={{ lineHeight: 1.36 }}>{[valueOf(item), item.detail].filter(Boolean).join(" · ")}</T>
               </div>
-            </Enter>
+            </div>
           );
         })}
       </div>
@@ -259,10 +282,9 @@ function Pipeline({ items, order, tall }: DrawProps) {
       {items.map((item, i) => {
         const tone = toneOn(ramp(p, i + 1, n + 1), p);
         return (
-          <Enter key={i} order={order + i} role="card" kind="slide" className="relative flex items-center" style={{ gridRow: 1, minHeight: u(210), padding: `${u(16)} ${u(34)} ${u(16)} ${u(i ? 62 : 34)}` }}>
-            {band(i, i ? "M0 0H88L100 50 88 100H0L12 50Z" : "M0 0H88L100 50 88 100H0Z")}
+          <Block key={i} slot={itemSlot(i)} order={order + i} kind="slide" className="relative flex items-center" style={{ gridRow: 1, minHeight: u(210), padding: `${u(16)} ${u(34)} ${u(16)} ${u(i ? 62 : 34)}` }} art={band(i, i ? "M0 0H88L100 50 88 100H0L12 50Z" : "M0 0H88L100 50 88 100H0Z")}>
             <T as="h3" face="display" size={Math.min(n > 4 ? 36 : 44, label)} color={tone.ink} className="relative min-w-0" style={{ lineHeight: 1.14 }}>{item.label}</T>
-          </Enter>
+          </Block>
         );
       })}
       {items.map((item, i) => (
@@ -295,10 +317,10 @@ function Workflow(props: DrawProps) {
             </Enter>
             <div className="flex min-h-0 items-stretch">
               {items.map((item, i) => (item.group ?? "") === lane && (
-                <Enter key={i} data-box="" order={order + 1 + i} role="card" className="flex min-h-0 min-w-0 flex-1 items-center" style={{ gap: u(22), padding: `${u(14)} ${u(28)}` }}>
-                  <Badge n={i + 1} size={66} fill={fill} />
-                  <Words item={item} size={label} detail={detail} tone={toneOn(p.surface, p)} />
-                </Enter>
+                <div key={i} data-box="" className="flex min-h-0 min-w-0 flex-1 items-center" style={{ gap: u(22), padding: `${u(14)} ${u(28)}` }}>
+                  <Node i={i} order={order + 1 + i} n={i + 1} size={66} fill={fill} />
+                  <Enter order={order + 1 + i} role="body" className="min-w-0"><Words item={item} size={label} detail={detail} tone={toneOn(p.surface, p)} /></Enter>
+                </div>
               ))}
             </div>
           </div>
@@ -339,7 +361,6 @@ function Loop({ items, order }: DrawProps) {
 function Evolution({ items, order }: DrawProps) {
   const { p, skin } = useDeck();
   const draw = useDraw();
-  const enter = useEnter();
   const n = items.length;
   const size = (i: number) => 92 + (n > 1 ? i / (n - 1) : 1) * 168;
   const [label, detail] = textScale(items, n);
@@ -351,9 +372,9 @@ function Evolution({ items, order }: DrawProps) {
         </svg>
       </div>
       {items.map((item, i) => (
-        <motion.div key={i} {...enter(order + i, "card", "pop")} className="relative flex items-end justify-center" style={{ gridColumn: i + 1, gridRow: 1 }}>
-          <Badge item={item} n={i + 1} size={size(i)} fill={ramp(p, i + 1, n + 1)} />
-        </motion.div>
+        <div key={i} className="relative flex items-end justify-center" style={{ gridColumn: i + 1, gridRow: 1 }}>
+          <Node i={i} order={order + i} item={item} n={i + 1} size={size(i)} fill={ramp(p, i + 1, n + 1)} />
+        </div>
       ))}
       {items.map((item, i) => (
         <Enter key={i} order={order + i} role="body" style={{ gridColumn: i + 1, gridRow: 2 }}><Words item={item} align="center" size={label} detail={detail} /></Enter>
@@ -365,7 +386,6 @@ function Evolution({ items, order }: DrawProps) {
 /** Escada: cada avanço fica um degrau acima. */
 function Progression({ items, order }: DrawProps) {
   const { p, skin } = useDeck();
-  const enter = useEnter();
   const n = items.length;
   const [label, detail] = textScale(items, n);
   return (
@@ -376,7 +396,7 @@ function Progression({ items, order }: DrawProps) {
         return (
           <div key={i} className="flex min-h-0 flex-col justify-end" style={{ rowGap: u(22) }}>
             <Enter data-box="" order={order + i} role="body" className="flex min-h-0 flex-1 flex-col justify-end" style={{ paddingRight: u(16) }}><Words item={item} size={label} detail={detail} /></Enter>
-            <motion.div {...enter(order + i, "card", "growY")} style={{ height: `${10 + (i * 36) / Math.max(1, n - 1)}%`, flexShrink: 0, background: fill, borderRadius: `${u(Math.min(18, skin.radius))} ${u(Math.min(18, skin.radius))} 0 0`, transformOrigin: "bottom", padding: `${u(12)} ${u(22)}`, fontFamily: skin.display, fontWeight: skin.strong, fontSize: u(34), lineHeight: 1.1, color: tone.ink }}>{i + 1}</motion.div>
+            <Block slot={itemSlot(i)} order={order + i} kind="growY" style={{ height: `${10 + (i * 36) / Math.max(1, n - 1)}%`, flexShrink: 0, background: fill, borderRadius: `${u(Math.min(18, skin.radius))} ${u(Math.min(18, skin.radius))} 0 0`, transformOrigin: "bottom", padding: `${u(12)} ${u(22)}`, fontFamily: skin.display, fontWeight: skin.strong, fontSize: u(34), lineHeight: 1.1, color: tone.ink }}><Mark>{i + 1}</Mark></Block>
           </div>
         );
       })}
@@ -390,7 +410,6 @@ function Progression({ items, order }: DrawProps) {
 function Cycle({ items, order, tall, subject }: DrawProps) {
   const { p, skin } = useDeck();
   const draw = useDraw();
-  const enter = useEnter();
   const [ref, { w, h }] = useBox();
   const n = items.length;
   const node = 40;
@@ -432,9 +451,7 @@ function Cycle({ items, order, tall, subject }: DrawProps) {
       {items.map((item, i) => {
         const { x, y } = at(angle(i));
         return (
-          <motion.span key={i} {...enter(order + i, "card", "pop")} className="absolute" style={{ left: pct(x - node, w), top: pct(y - node, h) }}>
-            <Badge item={tall ? undefined : item} n={i + 1} size={node * 2} fixed />
-          </motion.span>
+          <Node key={i} i={i} order={order + i} className="absolute" style={{ left: pct(x - node, w), top: pct(y - node, h) }} item={tall ? undefined : item} n={i + 1} size={node * 2} fixed />
         );
       })}
       {subject && (
@@ -465,7 +482,6 @@ function Cycle({ items, order, tall, subject }: DrawProps) {
 function ConceptMap({ items, order, tall, subject }: DrawProps) {
   const { p, skin } = useDeck();
   const draw = useDraw();
-  const enter = useEnter();
   const [ref, { w, h }] = useBox();
   const n = items.length;
   const r = Math.min(tall ? 140 : 168, h * (tall && n > 4 ? 0.22 : 0.3));
@@ -485,9 +501,9 @@ function ConceptMap({ items, order, tall, subject }: DrawProps) {
         const inset = group.length > 3 ? 14 : 26;
         return (
           <div key={i} className="flex min-h-0 flex-col justify-center">
-            <Enter data-box="" order={order + 1 + start + i} role="card" className="min-h-0" style={{ background: tone.bg, borderRadius: u(Math.min(skin.radius, 24)), padding: `${gap(inset)} ${u(34)}`, ...skin.cardStyle }}>
+            <Block data-box="" slot={itemSlot(start + i)} order={order + 1 + start + i} className="min-h-0" style={{ background: tone.bg, borderRadius: u(Math.min(skin.radius, 24)), padding: `${gap(inset)} ${u(34)}`, ...skin.cardStyle }}>
               <Words item={item} tone={tone} size={size[0]} detail={size[1]} />
-            </Enter>
+            </Block>
           </div>
         );
       })}
@@ -499,9 +515,9 @@ function ConceptMap({ items, order, tall, subject }: DrawProps) {
         {right.map((_, i) => <motion.path key={`r${i}`} d={wire(i, right.length, 1)} fill="none" stroke={p.accent} strokeWidth={skin.stroke} {...draw(order + 1 + i, 0.6)} />)}
         {left.map((_, i) => <motion.path key={`l${i}`} d={wire(i, left.length, -1)} fill="none" stroke={p.accent} strokeWidth={skin.stroke} {...draw(order + 1 + right.length + i, 0.6)} />)}
       </svg>
-      <motion.div {...enter(order, "card", "pop")} data-box="" className="absolute flex items-center justify-center" style={{ left: pct(cx - r, w), top: pct(cy - r, h), width: pct(r * 2, w), height: pct(r * 2, h), borderRadius: "50%", background: p.accent, padding: u(26) }}>
+      <Block slot="hub" order={order} kind="pop" data-box="" className="absolute flex items-center justify-center" style={{ left: pct(cx - r, w), top: pct(cy - r, h), width: pct(r * 2, w), height: pct(r * 2, h), borderRadius: u(r), background: p.accent, padding: u(26) }}>
         <Subject size={Math.min(40, r * 0.27)} color={p.onAccent} order={order + 1}>{subject}</Subject>
-      </motion.div>
+      </Block>
       {list(right, 0, { right: 0 })}
       {list(left, right.length, { left: 0 })}
     </div>
@@ -520,10 +536,10 @@ function Sides({ items, order, tall }: DrawProps) {
         const tone = toneOn(fills[i % 3], p);
         const Icon = sceneIcon(item.icon);
         return (
-          <Enter key={i} data-b="" order={order + i} role="card" className={`flex justify-center ${tall && Icon ? "items-center" : "flex-col"}`} style={{ background: tone.bg, borderRadius: u(skin.radius), padding: `${gap(tall ? 32 : 44)} ${u(60)}`, gap: gap(tall ? 44 : 24) }}>
-            {Icon && <Icon aria-hidden color={tone.accent} strokeWidth={1.6} style={{ width: gap(84), height: gap(84), flexShrink: 0 }} />}
+          <Block key={i} data-b="" slot={itemSlot(i)} order={order + i} className={`flex justify-center ${tall && Icon ? "items-center" : "flex-col"}`} style={{ background: tone.bg, borderRadius: u(skin.radius), padding: `${gap(tall ? 32 : 44)} ${u(60)}`, gap: gap(tall ? 44 : 24) }}>
+            {Icon && <Mark><Icon aria-hidden color={tone.accent} strokeWidth={1.6} style={{ width: gap(84), height: gap(84), flexShrink: 0 }} /></Mark>}
             <Words item={item} tone={tone} size={label} detail={detail} style={{ gap: gap(tall ? 12 : 20), flex: tall && Icon ? 1 : undefined }} />
-          </Enter>
+          </Block>
         );
       })}
     </div>
@@ -555,9 +571,9 @@ function BeforeAfter(props: DrawProps) {
   const panel = (item: VisualItem, after: boolean) => {
     const tone = toneOn(after ? p.accent : p.surface, p);
     return (
-      <Enter data-b="" order={order + (after ? 2 : 0)} role="card" className="flex flex-col justify-center" style={{ background: tone.bg, borderRadius: u(skin.radius), padding: `${gap(44)} ${u(60)}`, ...(tall ? {} : after ? { alignSelf: "stretch" } : { minHeight: "74%" }), border: after ? undefined : `${u(3)} solid ${p.line}` }}>
+      <Block data-b="" slot={itemSlot(after ? 1 : 0)} order={order + (after ? 2 : 0)} className="flex flex-col justify-center" style={{ background: tone.bg, borderRadius: u(skin.radius), padding: `${gap(44)} ${u(60)}`, ...(tall ? {} : after ? { alignSelf: "stretch" } : { minHeight: "74%" }), border: after ? undefined : `${u(3)} solid ${p.line}` }}>
         <Words item={item} tone={after ? tone : { ...tone, ink: tone.muted }} size={label * (after ? 1.45 : 1.05)} detail={detail * (after ? 1.2 : 1)} style={{ gap: gap(20) }} />
-      </Enter>
+      </Block>
     );
   };
   return (
@@ -580,9 +596,9 @@ function Features({ items, groups, order }: DrawProps) {
   const head = (g: string, i: number) => {
     const tone = toneOn(i ? p.accent : p.surface2, p);
     return (
-      <Enter key={g} order={order + i} role="label" style={{ background: tone.bg, borderRadius: `${u(skin.radius)} ${u(skin.radius)} 0 0`, padding: `${u(20)} ${u(30)}` }}>
+      <Block key={g} slot={itemSlot(i)} order={order + i} role="label" style={{ background: tone.bg, borderRadius: `${u(skin.radius)} ${u(skin.radius)} 0 0`, padding: `${u(20)} ${u(30)}` }}>
         <T as="h3" face="display" size={40} color={tone.ink} style={{ lineHeight: 1.15 }}>{g}</T>
-      </Enter>
+      </Block>
     );
   };
   if (!matrix) {
@@ -623,7 +639,6 @@ function Features({ items, groups, order }: DrawProps) {
 /** Círculos com área proporcional ao valor. */
 function Scale({ items, order }: DrawProps) {
   const { p } = useDeck();
-  const enter = useEnter();
   const [ref, { w, h }] = useBox();
   const n = items.length;
   const max = Math.max(...items.map((i) => i.value ?? 0), 1);
@@ -635,7 +650,7 @@ function Scale({ items, order }: DrawProps) {
         const d = Math.max(14, Math.sqrt(Math.max(0, item.value ?? 0) / max) * widest);
         return (
           <div key={i} className="flex items-end justify-center" style={{ gridColumn: i + 1, gridRow: 1 }}>
-            <motion.div {...enter(order + i, "card", "pop")} aria-hidden style={{ width: u(d), height: u(d), borderRadius: "50%", background: (item.value ?? 0) === max ? p.accent : ramp(p, 1, 3) }} />
+            <Piece slot={itemSlot(i)} order={order + i} style={{ width: u(d), height: u(d), borderRadius: u(d / 2), background: (item.value ?? 0) === max ? p.accent : ramp(p, 1, 3) }} />
           </div>
         );
       })}
@@ -648,7 +663,6 @@ function Scale({ items, order }: DrawProps) {
 
 function Slices({ items, order, shape, inside }: { items: VisualItem[]; order: number; shape: (i: number) => string; inside: boolean }) {
   const { p } = useDeck();
-  const enter = useEnter();
   const n = items.length;
   return (
     <div className="grid h-full min-h-0" style={{ gridTemplateRows: `repeat(${n}, minmax(0, 1fr))`, rowGap: u(8) }}>
@@ -656,10 +670,9 @@ function Slices({ items, order, shape, inside }: { items: VisualItem[]; order: n
         const fill = ramp(p, i + 1, n + 1);
         const text = inside ? item.label : valueOf(item);
         return (
-          <motion.div key={i} {...enter(order + i, "card", "fade")} data-box="" className="relative flex min-h-0 items-center justify-center">
-            <svg aria-hidden viewBox="0 0 100 100" preserveAspectRatio="none" className="absolute inset-0 h-full w-full"><path d={shape(i)} fill={fill} /></svg>
+          <Block key={i} slot={itemSlot(i)} order={order + i} kind="fade" data-box="" className="relative flex min-h-0 items-center justify-center" art={<svg aria-hidden viewBox="0 0 100 100" preserveAspectRatio="none" className="absolute inset-0 h-full w-full"><path d={shape(i)} fill={fill} /></svg>}>
             {text && <T as="div" face="display" size={n > 4 ? 36 : 44} color={toneOn(fill, p).ink} className="relative" style={{ textAlign: "center", lineHeight: 1.12, maxWidth: "36%" }}>{text}</T>}
-          </motion.div>
+          </Block>
         );
       })}
     </div>

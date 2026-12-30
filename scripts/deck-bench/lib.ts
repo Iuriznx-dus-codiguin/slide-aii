@@ -1,10 +1,11 @@
 // Infraestrutura da bancada: servidor do Vite, navegador e medição do slide.
+import { existsSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createServer, type ViteDevServer } from "vite";
 import react from "@vitejs/plugin-react-swc";
-import type { Browser, BrowserContext, Page } from "playwright";
+import type { Browser, BrowserContext, BrowserContextOptions, Page } from "playwright";
 import { PHOTOS } from "./photos.ts";
 
 export const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
@@ -27,7 +28,7 @@ export async function serve(root = ROOT, name = "atual"): Promise<{ server: Vite
     resolve: { alias: { "@": join(root, "src") }, dedupe: ["react", "react-dom"] },
     css: { postcss: root },
     server: { host: "127.0.0.1", port: 0, hmr: false, watch: null, fs: { strict: false } },
-    optimizeDeps: { entries: ["scripts/deck-bench/page.tsx"] },
+    optimizeDeps: { entries: ["scripts/deck-bench/page.tsx", "scripts/deck-bench/motion.tsx"].filter((f) => existsSync(join(root, f))) },
   });
   await server.listen();
   const address = server.httpServer?.address();
@@ -44,8 +45,8 @@ export async function launch(): Promise<Browser> {
 
 const fonts = new Map<string, { body: Buffer; type: string }>();
 
-export async function openPage(browser: Browser, url: string, scale = 0.5): Promise<{ page: Page; context: BrowserContext }> {
-  const context = await browser.newContext({ viewport: STAGE, deviceScaleFactor: scale, ignoreHTTPSErrors: true, locale: "pt-BR", reducedMotion: "reduce" });
+export async function openPage(browser: Browser, url: string, scale = 0.5, options: BrowserContextOptions = {}, prepare?: (page: Page) => Promise<void>): Promise<{ page: Page; context: BrowserContext }> {
+  const context = await browser.newContext({ viewport: STAGE, deviceScaleFactor: scale, ignoreHTTPSErrors: true, locale: "pt-BR", reducedMotion: "reduce", ...options });
   await context.route("**/__bench-photos/*", (r) => {
     const svg = PHOTOS[new URL(r.request().url()).pathname.split("/").pop()!];
     return r.fulfill({ contentType: "image/svg+xml", headers: { "access-control-allow-origin": "*" }, body: svg });
@@ -67,6 +68,7 @@ export async function openPage(browser: Browser, url: string, scale = 0.5): Prom
   });
   const page = await context.newPage();
   page.on("pageerror", (e) => console.error("  erro na página:", e.message.split("\n")[0]));
+  await prepare?.(page);
   await page.goto(url, { waitUntil: "load", timeout: 120_000 });
   await page.waitForFunction(() => "bench" in window, undefined, { timeout: 120_000 });
   return { page, context };

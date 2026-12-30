@@ -96,6 +96,14 @@ describe("prompt do v1", () => {
   const brief = buildDefaultBrief({ title: REQ.title, type: REQ.type, slidesCount: 10 });
   const outline = buildDefaultOutline({ title: REQ.title, type: REQ.type, slidesCount: 10 });
 
+  it("só o modo dinâmico pede slides vizinhos com os mesmos itens", () => {
+    const input = { title: REQ.title, type: REQ.type, slidesCount: 10 };
+    const prompt = (extra: Partial<ContentV1Request>) => buildSystemPromptV1({ ...REQ, ...extra }, buildDefaultBrief(input), buildDefaultOutline(input));
+    expect(prompt({ preferDynamic: true })).toContain("o elemento viaja de um slide ao outro");
+    expect(prompt({ preferDynamic: false })).not.toContain("viaja");
+    expect(prompt({ preferDynamic: true, slidesCount: 4 })).not.toContain("viaja");
+  });
+
   it("fidelidade ao título e capa com o símbolo literal do tema", () => {
     const p = buildSystemPromptV1(REQ, brief, outline);
     expect(p).toContain("deck_title");
