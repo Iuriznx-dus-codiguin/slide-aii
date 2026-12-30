@@ -52,7 +52,7 @@ export const Hero = () => {
             </p>
             <h1 className="hero-title mx-auto mt-3 font-display font-extrabold leading-[1.08]">
               Digite o tema e a IA cria a apresentação{" "}
-              <span className="hero-mark block max-sm:mt-1">da sua aula, do seu negócio ou do seu TCC</span>
+              <span className="hero-mark block max-sm:mt-1">{"\n"}</span>
             </h1>
             <p className="mx-auto mt-2.5 max-w-[23rem] text-base font-medium leading-snug sm:max-w-[40rem] sm:text-lg lg:max-w-none 2xl:text-xl">
               De 5 a 20 slides<span className="max-sm:hidden"> com roteiro, imagens e gráficos</span> em cerca de um minuto,
