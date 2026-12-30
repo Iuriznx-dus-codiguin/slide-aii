@@ -57,4 +57,4 @@
 # Enterprise form email notifications
 - [x] Send completed Enterprise forms with all answers and contact details through the existing Resend integration, without duplicate notifications.
 - [x] Verify 34 focused tests, successful build check and deploy support-chat.
-- [ ] Confirm a real test email (blocked: awaiting confirmation of the recipient address).
+- [x] Confirm recipient iuri.ads.money.gm@gmail.com, submit a real form in the browser, verify email_log sent and Resend delivered with the full summary; remove only the test conversation and alert, retaining email proof.
