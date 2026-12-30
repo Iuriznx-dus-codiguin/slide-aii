@@ -395,7 +395,7 @@
   .landing-page .hero-fan > :nth-child(5) { --x: -2.08; --y: 0.36; --r: -16deg; display: block; z-index: 1; }
   .landing-page .hero-fan > :nth-child(6) { --x: 2.08; --y: 0.36; --r: 16deg; display: block; z-index: 1; }
 }
-@media (min-width: 1024px) {
+@media (min-width: 900px) {
   .landing-page .hero-field { --leaf: min(22.5vw, 39vh, 30rem); --bird: calc(var(--leaf) * 0.77); --rise: calc(var(--leaf) * 0.75); }
   .landing-page .hero-title { font-size: min(4.1vw, 7.2vh, 5.25rem); }
   .landing-page .hero-stage { margin-top: 1.5rem; }
@@ -414,7 +414,7 @@
 .landing-page .hero-dawn,
 .landing-page .hero-acts { display: none; }
 
-@media (min-width: 1024px) and (min-height: 600px) and (prefers-reduced-motion: no-preference) {
+@media (min-width: 900px) and (min-height: 440px) and (prefers-reduced-motion: no-preference) {
   .landing-page .hero { height: 340vh; }
   .landing-page .hero-pin { position: sticky; top: 0; height: 100vh; }
   .landing-page .hero-field { display: flex; flex-direction: column; justify-content: center; height: 100%; }
@@ -459,6 +459,20 @@
     .landing-page .theme-box-wide button { height: 3.375rem; }
     .landing-page .theme-box-wide input,
     .landing-page .theme-box-wide input + div { margin-top: 0.5rem; }
+  }
+  /* Tela ampliada: sai a lista de garantias, e título, capas e caixa encolhem mais um pouco. */
+  @media (max-height: 599px) {
+    .landing-page .hero-field { --leaf: min(22.5vw, 31vh); padding-block: 0.75rem; }
+    .landing-page .hero-notes { display: none; }
+    .landing-page .hero-badge { padding-block: 0.125rem; font-size: 0.75rem; }
+    .landing-page .hero-stage { margin-top: 0.625rem; }
+    .landing-page .hero-acts { top: 0.625rem; }
+    .landing-page .hero-act > p + p { margin-top: 0; font-size: 1rem; }
+    .landing-page .hero-types { margin-top: calc(max(1.75rem, 5.6vh) * 1.25 + 1.875rem); font-size: 0.8125rem; }
+    .landing-page .hero-types > li { padding-block: 0.125rem; }
+    .landing-page .theme-box-wide input,
+    .landing-page .theme-box-wide button { height: 2.875rem; }
+    .landing-page .theme-box-wide label { font-size: 1rem; }
   }
 
   /* Amanheceu: tinta escura sobre o amarelo, e a luz da caixa passa a violeta. */
