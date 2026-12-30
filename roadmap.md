@@ -53,3 +53,8 @@
 - [x] Simplify plan-card copy without changing prices or credit rules.
 - [x] Show corporate onboarding before chat and keep the existing saved-answer/contact delivery flow.
 - [x] Verify 39 focused tests and desktop/mobile behavior (1280/393px); browser submissions mocked, no real request or email sent.
+
+# Enterprise form email notifications
+- [x] Send completed Enterprise forms with all answers and contact details through the existing Resend integration, without duplicate notifications.
+- [x] Verify 34 focused tests, successful build check and deploy support-chat.
+- [ ] Confirm a real test email (blocked: awaiting confirmation of the recipient address).

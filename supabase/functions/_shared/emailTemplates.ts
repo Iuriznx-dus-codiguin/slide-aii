@@ -396,6 +396,21 @@ export const buildEmail = (e: EmailEvent): EmailContent => {
       };
     case "ops_alert": {
       const rows = Object.entries(e.details ?? {}).map(([k, v]) => [k, detailValue(v)] as [string, string]);
+      if (e.kind === "enterprise_lead") {
+        return {
+          subject: `[SlideAI · Enterprise] ${e.title}`,
+          preheader: "Respostas e contato para preparar a proposta Enterprise.",
+          title: e.title,
+          blocks: [
+            { p: "Uma solicitação Enterprise foi encaminhada para atendimento. Confira o resumo das respostas e os dados de contato abaixo." },
+            { rows: [["Recebido em", whenBr(e.occurredAt)], ...rows] },
+            { p: "Se a pessoa ainda estiver online, responda pelo chat. Caso contrário, use a forma de contato cadastrada." },
+          ],
+          cta: { label: "Abrir atendimento Enterprise", url: `${SITE_URL}/admin/suporte` },
+          reason: "Solicitação Enterprise enviada à equipe de atendimento do SlideAI.",
+          internal: true,
+        };
+      }
       return {
         subject: `[SlideAI · ${SEVERITY_LABEL[e.severity]}] ${e.title}`,
         preheader: `${e.kind} — ${e.title}`,

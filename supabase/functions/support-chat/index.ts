@@ -17,6 +17,7 @@ import {
   pendingQuestions,
 } from "./intake.ts";
 import { type EnterpriseLead, LEAD_LABELS, mergeLead } from "./lead.ts";
+import { enterpriseFormAlert } from "./formNotification.ts";
 
 const fmtInt = (n: number) => n.toLocaleString("pt-BR");
 /** Planos para o contexto do assistente: mesmos números do app e da cobrança. */
@@ -474,15 +475,13 @@ async function enterpriseForm(ctx: {
       { conversation_id: id, role: "assistant", content: reply, created_at: new Date(now.getTime() + 1).toISOString() },
     ]);
     if (error) throw error;
-    await raiseOpsAlert(admin, {
-      kind: "enterprise_lead",
-      severity: "info",
-      title: `${intake ? "Pedido" : "Contato do pedido"} Enterprise: ${lead.organization ?? user.email ?? "novo contato"}`,
-      details: { Atendimento: conv!.ticket_id, "E-mail da conta": user.email, ...leadSummary(lead) },
-      dedupeKey: `${action}:${id}`,
-    });
     void sendPlatformEmail(admin, { to: user.email ?? "", userId: user.id, dedupeKey: `ticket_escalated:${id}`, event: { type: "ticket_escalated", ticketId: conv!.ticket_id ?? "", conversationId: id } });
   }
+
+  // Also retry a failed notification on a repeated submit, without adding
+  // messages or sending another email for an already delivered request.
+  const notification = enterpriseFormAlert(lead, id, conv!.ticket_id, user.email);
+  if (notification) await raiseOpsAlert(admin, notification);
 
   return new Response(JSON.stringify({
     conversation_id: id, reply, user_message: userText, state: "escalated", channel: "enterprise", code: null, request_id: requestId,
