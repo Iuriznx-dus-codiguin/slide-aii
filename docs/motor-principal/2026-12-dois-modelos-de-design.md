@@ -60,7 +60,7 @@ mesclagem preservam a marca porque partem do conteúdo anterior.
 | `_shared/deckComposer.ts` | Composição do deck na geração |
 | `_shared/deckEdit.ts`, `_shared/editDirector.ts` | O mesmo acerto depois de uma edição pelo chat |
 | `src/components/deck/` | Desenho dos slides com marca: `kit` (medidas e entrada), `blocks`, `diagrams`, `chart`, `layouts`, `scenes`, `original` e `studio/` (um arquivo por tipo) |
-| `src/components/generate/DesignModelPicker.tsx` | Escolha no formulário, com prévia do tipo selecionado |
+| `src/components/generate/DesignModelPicker.tsx` | Escolha no formulário, com um desenho genérico e fixo de cada modelo |
 | `src/components/editor/DeckPanels.tsx` | Painéis do editor para os slides com marca |
 | `scripts/deck-bench/` | Bancada: monta decks, mede, captura e compara com versões antigas |
 

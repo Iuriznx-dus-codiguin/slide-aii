@@ -625,7 +625,7 @@ const Generate = () => {
               </div>
             </div>
 
-            {hasDesignModel && <DesignModelPicker value={designModel} onChange={setDesignModel} type={type} title={title} themeId={theme} />}
+            {hasDesignModel && <DesignModelPicker value={designModel} onChange={setDesignModel} />}
 
             <div className="space-y-3">
               <div className="flex items-center justify-between">
