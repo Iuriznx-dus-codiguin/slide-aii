@@ -9,7 +9,6 @@ import { LANDING_FACTS } from "@/components/landing/facts";
 import { Pricing } from "@/components/landing/Pricing";
 import { ThemeForm } from "@/components/landing/ThemeForm";
 import { UseCases } from "@/components/landing/UseCases";
-import { HERO_EXAMPLES } from "@/components/landing/useHeroDemo";
 import { render as renderPage } from "@/entry-server";
 import { PRESENTATION_TYPES } from "@/lib/presentationTypes";
 import { TEMPLATES } from "@/lib/templates";
@@ -60,7 +59,6 @@ describe("landing — números e promessas", () => {
   it("o título do topo é uma frase completa para buscadores e leitores de tela", () => {
     const h1 = home.match(/<h1[^>]*>([\s\S]*?)<\/h1>/)?.[1].replace(/<[^>]+>/g, "");
     expect(h1).toBe("Digite o tema e a IA cria a apresentação da sua aula, do seu negócio ou do seu TCC");
-    expect(HERO_EXAMPLES.map((e) => e.tab)).toEqual(["Aula", "Negócio", "TCC"]);
   });
 
   it("o comparativo saiu e a página fala com quem estuda e com quem ensina", () => {
@@ -208,12 +206,5 @@ describe("landing — trocas automáticas", () => {
     } finally {
       window.matchMedia = original;
     }
-  });
-
-  it("um tema sugerido preenche a caixa sem sair da página", () => {
-    render(<MemoryRouter><ThemeForm location="topo" label="Tema" suggestions={["Fotossíntese"]} /><Where /></MemoryRouter>);
-    fireEvent.click(screen.getByRole("button", { name: "Fotossíntese" }));
-    expect(screen.getByLabelText("Tema")).toHaveValue("Fotossíntese");
-    expect(screen.getByTestId("where")).toHaveTextContent(/^\/$/);
   });
 });

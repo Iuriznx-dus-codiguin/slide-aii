@@ -1,4 +1,4 @@
-// Telas reais do produto usadas na home. As imagens são geradas por
+// Imagens da home. As telas do produto são geradas por
 // scripts/landing-screens/capture.ts, que abre o próprio app com
 // apresentações de exemplo. Para atualizar depois de mudar o editor, rode o
 // script de novo (veja o cabeçalho dele).
@@ -60,6 +60,37 @@ export const EXAMPLE_SLIDES = {
     slide("luz-e-crescimento", 2, "Gráfico de linha com a altura dos brotos em 15 dias, em dados de exemplo"),
   ],
 };
+
+/** Tipos de apresentação, na ordem em que as capas passam pela frente na órbita do topo. */
+export const COVER_TYPES = ["Escolar", "Acadêmico", "Científico", "Corporativo", "Pitch de negócios", "Marketing", "Criativo"];
+
+/** Capa gerada pelo motor (scripts/landing-screens/hero-covers.ts), uma por tipo e modelo de design. */
+const cover = (model: "original" | "estudio", type: string, title: string) => {
+  const file = type.split(" ")[0].normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  return {
+    ...load(`capa-${model}-${file}`, [400, 800, 1200], 16 / 9),
+    alt: `Capa ${title}, ${type.toLowerCase()}, no modelo ${model === "original" ? "Original" : "Estúdio"}`,
+    orbit: COVER_TYPES.indexOf(type) + (model === "original" ? 0 : COVER_TYPES.length),
+  };
+};
+
+/** As seis primeiras formam o leque (Estúdio à esquerda, Original à direita); no celular, as quatro primeiras. */
+export const HERO_COVERS = [
+  cover("estudio", "Escolar", "Por que o céu é azul?"),
+  cover("original", "Pitch de negócios", "Café do Bairro"),
+  cover("original", "Escolar", "Sistema Solar"),
+  cover("estudio", "Acadêmico", "Hábitos de Leitura na Graduação"),
+  cover("estudio", "Marketing", "Festival de Inverno"),
+  cover("original", "Marketing", "Lançamento da Linha Verão"),
+  cover("estudio", "Pitch de negócios", "Rota Verde"),
+  cover("original", "Acadêmico", "Hábitos de Estudo no Ensino Superior"),
+  cover("estudio", "Corporativo", "Plano de Vendas 2027"),
+  cover("original", "Corporativo", "Resultados do 3º Trimestre"),
+  cover("estudio", "Criativo", "Cidades Que Desenhei"),
+  cover("original", "Criativo", "Portfólio de Design Gráfico"),
+  cover("estudio", "Científico", "Como o Feijão Cresce"),
+  cover("original", "Científico", "Energia do Vento"),
+];
 
 const PHONE = 390 / 720;
 const STEP = 390 / 470;

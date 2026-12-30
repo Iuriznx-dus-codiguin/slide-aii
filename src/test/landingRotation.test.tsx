@@ -1,8 +1,7 @@
-import { act, render, renderHook } from "@testing-library/react";
+import { act, render } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AutoProgress } from "@/components/landing/AutoRotateControls";
 import type { AutoRotate } from "@/components/landing/useAutoRotate";
-import { DEMO_SLIDE_MS, useHeroDemo } from "@/components/landing/useHeroDemo";
 
 describe("landing rotation clock", () => {
   beforeEach(() => vi.useFakeTimers());
@@ -24,25 +23,6 @@ describe("landing rotation clock", () => {
     expect(done).not.toHaveBeenCalled();
     act(() => { vi.advanceTimersByTime(1); });
     expect(done).toHaveBeenCalledTimes(1);
-  });
-
-  it("starts the hero without waiting for every external resource and cycles all three examples", () => {
-    const { result } = renderHook(() => useHeroDemo());
-    act(() => { vi.advanceTimersByTime(1600); });
-    expect(result.current.running).toBe(true);
-    for (const next of [1, 2, 0]) {
-      for (let slide = 0; slide < 4; slide++) {
-        act(() => { vi.advanceTimersByTime(DEMO_SLIDE_MS); });
-      }
-      expect(result.current.example).toBe(next);
-      act(() => { vi.advanceTimersByTime(2500); });
-      expect(result.current.ready).toBe(true);
-    }
-    act(() => result.current.toggle());
-    const current = result.current.example;
-    act(() => { vi.advanceTimersByTime(30000); });
-    expect(result.current.example).toBe(current);
-    expect(result.current.running).toBe(false);
   });
 
   it("starts a fresh interval when automatic rotation is explicitly resumed", () => {
