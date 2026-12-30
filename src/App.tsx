@@ -16,6 +16,7 @@ import { SupportWidget } from "./components/SupportWidget";
 import { PaymentNotifications } from "./components/PaymentNotifications";
 import { LegalConsentGate } from "./components/legal/LegalConsentGate";
 import { AnalyticsTracker } from "./components/AnalyticsTracker";
+import { InitialAnchor } from "./components/InitialAnchor";
 import { prerenderSnapshotFor } from "./lib/prerender";
 import { NoIndex } from "./components/NoIndex";
 
@@ -95,6 +96,7 @@ const App = () => (
       <Sonner />
       <BrowserRouter>
         <AnalyticsTracker />
+        <InitialAnchor />
         <AuthProvider>
           <EntitlementProvider>
           <ErrorBoundary>
