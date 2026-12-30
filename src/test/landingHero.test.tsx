@@ -47,6 +47,12 @@ describe("topo da home — cena da rolagem", () => {
     expect(css).toContain(`@media ${PIN_QUERY} {\n  .landing-page .hero { height:`);
   });
 
+  it("liga em notebook com a tela ampliada", () => {
+    const [width, height] = [...PIN_QUERY.matchAll(/min-(?:width|height): (\d+)px/g)].map((m) => Number(m[1]));
+    // 1920x1080 a 150% e 1366x768 a 125%, já sem as barras do navegador.
+    for (const [w, h] of [[1280, 585], [1093, 480]]) expect(w >= width && h >= height, `${w}x${h}`).toBe(true);
+  });
+
   it("começa no leque, sem mexer em nada da primeira tela", () => {
     const fan = { x: -0.84, y: 0.05, tilt: -5 };
     expect(coverPose(3, 0, fan)).toMatchObject({ ...fan, z: 0, turn: 0, scale: 1, opacity: 1 });

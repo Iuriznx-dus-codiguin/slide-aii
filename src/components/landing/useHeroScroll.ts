@@ -1,8 +1,8 @@
 import { useEffect, useState, type RefObject } from "react";
 import { coverPose, sceneAt } from "@/components/landing/heroScene";
 
-/** Só no computador, com altura para o palco e sem "reduzir movimento". A mesma condição está em landing.css. */
-export const PIN_QUERY = "(min-width: 1024px) and (min-height: 600px) and (prefers-reduced-motion: no-preference)";
+/** Computador, inclusive notebook com a tela ampliada (150% deixa cerca de 1280x585), sem "reduzir movimento". A mesma condição está em landing.css. */
+export const PIN_QUERY = "(min-width: 900px) and (min-height: 440px) and (prefers-reduced-motion: no-preference)";
 /** As capas que não aparecem no leque só baixam depois da primeira pintura. */
 const EXTRA_COVERS_MS = 1200;
 /** Tempo de acomodação: junta os degraus da roda do mouse sem parecer atrasado. */
