@@ -61,35 +61,36 @@ export const EXAMPLE_SLIDES = {
   ],
 };
 
-/** Slides do leque do topo (scripts/landing-screens/hero-slides.ts). */
-const heroSlides = (deck: string, alts: string[]) => alts.map((alt, i) => ({ ...load(`topo-${deck}-${i + 1}`, [400, 800], 16 / 9), alt }));
+/** Tipos de apresentação, na ordem em que as capas passam pela frente na órbita do topo. */
+export const COVER_TYPES = ["Escolar", "Acadêmico", "Científico", "Corporativo", "Pitch de negócios", "Marketing", "Criativo"];
 
-export const HERO_SLIDES = {
-  aula: heroSlides("aula", [
-    "Capa Por que o céu é azul?, com sol, nuvem e colinas",
-    "Três cartões: luz do Sol, ar e olhos",
-    "O caminho da luz em três passos",
-    "Frase em destaque: a luz azul se espalha mais no ar",
-    "Comparação entre o meio-dia e o pôr do sol",
-    "Três perguntas para revisar com a turma",
-  ]),
-  negocio: heroSlides("negocio", [
-    "Capa Rota Verde, entregas de bicicleta no mesmo dia",
-    "Problema, solução e pedido em três cartões",
-    "O pedido de R$ 600 mil dividido em três partes, em dados de exemplo",
-    "Frase em destaque: entregas de bicicleta no mesmo dia",
-    "Comparação entre a van no trânsito e a bicicleta na ciclovia",
-    "Próximos 12 meses em três etapas",
-  ]),
-  tcc: heroSlides("tcc", [
-    "Capa Hábitos de leitura na graduação, com um livro em traço fino",
-    "Método da pesquisa em quatro etapas",
-    "Gráfico de barras com onde a turma lê, em dados de exemplo",
-    "Pergunta da pesquisa: o que leva alguém a ler por escolha?",
-    "Três objetivos numerados",
-    "Limites do estudo em tópicos",
-  ]),
+/** Capa gerada pelo motor (scripts/landing-screens/hero-covers.ts), uma por tipo e modelo de design. */
+const cover = (model: "original" | "estudio", type: string, title: string) => {
+  const file = type.split(" ")[0].normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  return {
+    ...load(`capa-${model}-${file}`, [400, 800, 1200], 16 / 9),
+    alt: `Capa ${title}, ${type.toLowerCase()}, no modelo ${model === "original" ? "Original" : "Estúdio"}`,
+    orbit: COVER_TYPES.indexOf(type) + (model === "original" ? 0 : COVER_TYPES.length),
+  };
 };
+
+/** As seis primeiras formam o leque (Estúdio à esquerda, Original à direita); no celular, as quatro primeiras. */
+export const HERO_COVERS = [
+  cover("estudio", "Escolar", "Por que o céu é azul?"),
+  cover("original", "Pitch de negócios", "Café do Bairro"),
+  cover("original", "Escolar", "Sistema Solar"),
+  cover("estudio", "Acadêmico", "Hábitos de Leitura na Graduação"),
+  cover("estudio", "Marketing", "Festival de Inverno"),
+  cover("original", "Marketing", "Lançamento da Linha Verão"),
+  cover("estudio", "Pitch de negócios", "Rota Verde"),
+  cover("original", "Acadêmico", "Hábitos de Estudo no Ensino Superior"),
+  cover("estudio", "Corporativo", "Plano de Vendas 2027"),
+  cover("original", "Corporativo", "Resultados do 3º Trimestre"),
+  cover("estudio", "Criativo", "Cidades Que Desenhei"),
+  cover("original", "Criativo", "Portfólio de Design Gráfico"),
+  cover("estudio", "Científico", "Como o Feijão Cresce"),
+  cover("original", "Científico", "Energia do Vento"),
+];
 
 const PHONE = 390 / 720;
 const STEP = 390 / 470;

@@ -1,13 +1,13 @@
-export type ZuzuMood = "ouvindo" | "apresentando";
+export type ZuzuMood = "acompanhando" | "apresentando";
 
 const WING_DOWN = "M150 356C92 392 78 470 104 532C112 548 130 546 136 530C140 550 162 550 168 532C174 546 192 542 196 526C208 470 200 396 150 356Z";
 const WING_OPEN = "M176 420C112 424 52 396 14 350C2 334 16 316 34 324C24 304 46 288 62 302C58 280 84 272 98 288C128 316 162 330 202 332Z";
 const MIRROR = "translate(640 0) scale(-1 1)";
 
 /**
- * Zuzu, a arara-azul do SlideAI. Dois estados: "ouvindo" (asas recolhidas,
- * olhando para baixo) e "apresentando" (asas abertas, bico aberto). A troca é
- * toda em CSS (landing.css) e o penacho reage um instante antes do rosto. Com
+ * Zuzu, a arara-azul do SlideAI. Dois estados: "apresentando" (asas abertas,
+ * bico aberto) e "acompanhando" (asas recolhidas, olhos em quem passa). A troca
+ * é toda em CSS (landing.css) e o penacho reage um instante antes do rosto. Com
  * `attentive`, ela olha para baixo, para o que a pessoa escreve.
  */
 export const Zuzu = ({ mood, attentive, className }: { mood: ZuzuMood; attentive?: boolean; className?: string }) => (
@@ -22,7 +22,7 @@ export const Zuzu = ({ mood, attentive, className }: { mood: ZuzuMood; attentive
     strokeLinecap="round"
     strokeLinejoin="round"
   >
-    <g className="zuzu-body">
+    <g>
       <path d="M372 540C456 574 536 542 574 446C584 420 622 428 622 460C620 574 560 632 474 636C410 638 360 618 340 584Z" fill="#1B4BD8" />
       <path d="M404 584C484 606 566 556 596 462" stroke="#7FB0FF" strokeWidth="13" />
       <path d="M228 640a21 21 0 0 1 4-40h50a21 21 0 0 1 4 40ZM354 640a21 21 0 0 1 4-40h50a21 21 0 0 1 4 40Z" fill="#5B5486" />

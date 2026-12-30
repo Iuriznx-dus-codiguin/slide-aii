@@ -156,7 +156,7 @@
   100% { transform: translateX(110%); }
 }
 
-/* Topo: selo com brilho, caixa do tema com halo e o fim do título que troca. */
+/* Topo: selo com brilho e caixa do tema com halo. */
 .landing-page .badge-shine {
   background-image: linear-gradient(105deg, transparent 40%, hsl(var(--primary) / 0.18) 50%, transparent 60%);
   background-size: 250% 100%;
@@ -185,12 +185,59 @@
   pointer-events: none;
 }
 
+/* No topo, em vez do halo, dois pontos de luz correm a borda da caixa: um fio
+   nítido (box-light) e o clarão que ele joga em volta (box-glow). */
 .landing-page .theme-box-wide {
+  --spark-a: hsl(45 100% 62%);
+  --spark-b: hsl(190 100% 72%);
+  --rail: conic-gradient(from 200deg, hsl(45 100% 62%), hsl(330 95% 74%), hsl(250 100% 84%), hsl(190 100% 72%), hsl(0 0% 100%), hsl(45 100% 62%));
   border-color: transparent;
   box-shadow: 0 26px 50px -22px hsl(250 80% 12% / 0.6);
 }
+.landing-page .theme-box-wide::before { display: none; }
 
-.landing-page .theme-box-wide::before { box-shadow: 0 0 0 7px hsl(0 0% 100% / 0.28); }
+.landing-page .box-light,
+.landing-page .box-glow {
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+}
+.landing-page .box-light {
+  inset: -7px;
+  overflow: hidden;
+  border-radius: calc(1.75rem + 5px);
+  background: var(--rail);
+}
+.landing-page .box-glow { inset: -2px; opacity: 0.85; }
+
+.landing-page .box-light i,
+.landing-page .box-glow i {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: var(--spark);
+  height: var(--spark);
+  border-radius: 50%;
+  background: radial-gradient(closest-side, var(--tone), color-mix(in srgb, var(--tone) 42%, transparent) 38%, color-mix(in srgb, var(--tone) 10%, transparent) 70%, transparent);
+  offset-path: inset(0 round 1.75rem);
+  offset-rotate: 0deg;
+  animation: hero-spark 6s linear infinite;
+}
+.landing-page .box-light i { --spark: 15rem; background: radial-gradient(closest-side, hsl(0 0% 100%) 8%, var(--tone) 30%, transparent); }
+.landing-page .box-glow i { --spark: 16rem; }
+.landing-page .theme-box-wide i:first-child { --tone: var(--spark-a); }
+.landing-page .theme-box-wide i:last-child { --tone: var(--spark-b); animation-delay: -3s; }
+@keyframes hero-spark {
+  from { offset-distance: 0%; }
+  to { offset-distance: 100%; }
+}
+/* Sem offset-path (navegador antigo) ou sem movimento: a borda fica acesa, parada. */
+@supports not (offset-path: inset(0 round 1rem)) {
+  .landing-page .theme-box-wide i { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .landing-page .theme-box-wide i { display: none; }
+}
 
 .landing-page .theme-box:focus-within {
   border-color: hsl(var(--primary));
@@ -203,18 +250,6 @@
 @keyframes landing-halo {
   0%, 100% { opacity: 0.35; transform: scale(0.994); }
   50% { opacity: 1; transform: scale(1); }
-}
-
-.landing-page .phrase {
-  opacity: 0;
-  transform: translateY(0.35em);
-  transition: opacity 0.2s ease, transform 0.3s ease;
-}
-
-.landing-page .phrase[data-on="true"] {
-  opacity: 1;
-  transform: none;
-  transition: opacity 0.6s ease 0.2s, transform 0.7s cubic-bezier(0.22, 1, 0.36, 1) 0.2s;
 }
 
 /* Grifo de marca-texto sob as palavras-chave. */
@@ -265,66 +300,58 @@
   to { transform: scaleX(1); }
 }
 
-/* Topo: campo de cor, a Zuzu e o leque de slides (Hero.tsx, HeroStage.tsx). */
+/* Topo: campo de cor, a Zuzu e o leque de capas (Hero.tsx, HeroStage.tsx). */
 .landing-page .hero-field {
-  --field: hsl(var(--primary));
   --field-ink: hsl(0 0% 100%);
   --sun: hsl(45 100% 62%);
-  background: var(--field);
-  color: var(--field-ink);
-}
-
-.landing-page .hero-field p { text-wrap: balance; }
-
-.landing-page .hero-badge { background-color: hsl(0 0% 100% / 0.14); }
-
-.landing-page .hero-mark { color: var(--sun); }
-
-.landing-page .hero-pill {
-  background: hsl(250 80% 20% / 0.28);
-  color: hsl(0 0% 100%);
-}
-.landing-page .hero-pill[aria-pressed="true"] { background: hsl(0 0% 100%); color: hsl(var(--primary-deep)); }
-.landing-page .hero-pill:focus-visible { outline: 3px solid var(--sun); outline-offset: 2px; }
-
-.landing-page .hero-stage {
   --leaf: min(41vw, 11.5rem);
   --bird: min(48vw, 13rem);
   --rise: 11.75rem;
+  isolation: isolate;
+  background: hsl(var(--primary));
+  color: var(--field-ink);
+}
+
+.landing-page .hero-title { font-size: clamp(1.75rem, 8.5vw, 2.25rem); }
+.landing-page .hero-field p { text-wrap: balance; }
+.landing-page .hero-badge { background-color: hsl(0 0% 100% / 0.14); }
+.landing-page .hero-mark { color: var(--sun); }
+/* No celular, a segunda parte é menor: o título cabe em quatro linhas, sem partir "do seu negócio". */
+@media (max-width: 639px) {
+  .landing-page .hero-mark { font-size: clamp(1.25rem, 6.3vw, 1.625rem); line-height: 1.18; }
+}
+
+.landing-page .hero-stage {
   position: relative;
   height: var(--rise);
   margin-top: 0.75rem;
 }
+.landing-page .hero-space { position: absolute; inset: 0; }
 
-.landing-page .hero-zuzu {
+.landing-page .hero-bird {
   position: absolute;
   left: 50%;
   top: 0;
   z-index: 4;
   width: var(--bird);
   margin-left: calc(var(--bird) / -2);
+  pointer-events: none;
 }
 
+/* O sol nasce atrás da caixa: o horizonte corta a metade de baixo. */
+.landing-page .hero-horizon {
+  position: absolute;
+  inset: -2rem 0 -1.5rem;
+  overflow: hidden;
+}
 .landing-page .hero-sun {
   position: absolute;
-  /* Meio sol: a base fica atrás da caixa. */
-  left: 50%;
-  bottom: -1.5rem;
+  inset: 2rem 0 0;
   width: min(82vw, var(--rise) * 2 + 3rem);
-  aspect-ratio: 2;
-  translate: -50% 0;
+  margin-inline: auto;
   border-radius: 100vw 100vw 0 0;
   background: var(--sun);
 }
-
-/* Cada slide nasce atrás da Zuzu e vai para o seu lugar na asa. */
-.landing-page .hero-fan {
-  position: absolute;
-  inset: 0;
-  visibility: hidden;
-  transition: visibility 0s 0.45s;
-}
-.landing-page .hero-fan[data-on="true"] { visibility: visible; transition-delay: 0s; }
 
 .landing-page .hero-fan > li {
   position: absolute;
@@ -332,16 +359,7 @@
   top: 18%;
   width: var(--leaf);
   margin-left: calc(var(--leaf) / -2);
-  opacity: 0;
-  transform: translateY(35%) scale(0.45);
-  transition: transform 0.42s cubic-bezier(0.5, 0, 0.75, 0), opacity 0.3s ease 0.1s;
-}
-
-.landing-page .hero-fan[data-on="true"] > li {
-  opacity: 1;
   transform: translate(calc(var(--x) * var(--leaf)), calc(var(--y) * var(--leaf))) rotate(var(--r));
-  transition: transform 0.85s cubic-bezier(0.2, 1.1, 0.3, 1), opacity 0.25s ease;
-  transition-delay: calc(var(--d) * 70ms);
 }
 
 .landing-page .hero-fan img {
@@ -351,70 +369,107 @@
   border-radius: calc(var(--leaf) * 0.045);
   background: hsl(250 100% 88%);
   box-shadow: 0 16px 32px -14px hsl(250 80% 15% / 0.55);
+  animation: hero-breath 6s ease-in-out infinite alternate;
+}
+.landing-page .hero-fan > :nth-child(2n) img { animation-duration: 7.5s; animation-direction: alternate-reverse; }
+.landing-page .hero-fan > :nth-child(3n) img { animation-delay: -3s; }
+
+@keyframes hero-breath {
+  from { transform: translateY(-3px); }
+  to { transform: translateY(4px); }
 }
 
-.landing-page .hero-fan > :nth-child(1) { --x: -0.7; --y: -0.04; --r: -7deg; --d: 0; z-index: 3; }
-.landing-page .hero-fan > :nth-child(2) { --x: 0.7; --y: -0.04; --r: 7deg; --d: 0; z-index: 3; }
-.landing-page .hero-fan > :nth-child(3) { --x: 0.94; --y: 0.5; --r: 14deg; --d: 1; z-index: 2; }
-.landing-page .hero-fan > :nth-child(4) { --x: -0.94; --y: 0.5; --r: -14deg; --d: 1; z-index: 2; }
+.landing-page .hero-fan > :nth-child(1) { --x: -0.7; --y: -0.04; --r: -7deg; z-index: 3; }
+.landing-page .hero-fan > :nth-child(2) { --x: 0.7; --y: -0.04; --r: 7deg; z-index: 3; }
+.landing-page .hero-fan > :nth-child(3) { --x: 0.94; --y: 0.5; --r: 14deg; z-index: 2; }
+.landing-page .hero-fan > :nth-child(4) { --x: -0.94; --y: 0.5; --r: -14deg; z-index: 2; }
 .landing-page .hero-fan > :nth-child(n + 5) { display: none; }
 
 @media (min-width: 640px) {
-  .landing-page .hero-stage { --leaf: 230px; --bird: 190px; --rise: 13rem; }
-  .landing-page .hero-fan > :nth-child(n + 5) { display: block; }
+  .landing-page .hero-field { --leaf: 230px; --bird: 190px; --rise: 13rem; }
+  .landing-page .hero-title { font-size: 4.7vw; }
   .landing-page .hero-fan > :nth-child(1) { --x: -0.84; --y: -0.04; --r: -5deg; }
   .landing-page .hero-fan > :nth-child(2) { --x: 0.84; --y: -0.04; --r: 5deg; }
   .landing-page .hero-fan > :nth-child(3) { --x: 1.5; --y: 0.1; --r: 10deg; }
   .landing-page .hero-fan > :nth-child(4) { --x: -1.5; --y: 0.1; --r: -10deg; }
-  .landing-page .hero-fan > :nth-child(5) { --x: -2.08; --y: 0.36; --r: -16deg; --d: 2; z-index: 1; }
-  .landing-page .hero-fan > :nth-child(6) { --x: 2.08; --y: 0.36; --r: 16deg; --d: 2; z-index: 1; }
+  .landing-page .hero-fan > :nth-child(5) { --x: -2.08; --y: 0.36; --r: -16deg; display: block; z-index: 1; }
+  .landing-page .hero-fan > :nth-child(6) { --x: 2.08; --y: 0.36; --r: 16deg; display: block; z-index: 1; }
 }
 @media (min-width: 1024px) {
-  .landing-page .hero-stage { --leaf: 300px; --bird: 230px; --rise: 14rem; margin-top: 1rem; }
-}
-@media (min-width: 1536px) {
-  .landing-page .hero-stage { --leaf: 340px; --bird: 260px; --rise: 16rem; }
+  .landing-page .hero-field { --leaf: min(22.5vw, 39vh, 30rem); --bird: calc(var(--leaf) * 0.77); --rise: calc(var(--leaf) * 0.75); }
+  .landing-page .hero-title { font-size: min(4.1vw, 7.2vh, 5.25rem); }
+  .landing-page .hero-stage { margin-top: 1.5rem; }
+  .landing-page .hero-fan > :nth-child(-n + 2) { --y: 0.05; }
 }
 
 @media (hover: hover) {
-  .landing-page .hero-fan[data-on="true"] > li:hover {
-    z-index: 5;
-    transform: translate(calc(var(--x) * var(--leaf)), calc(var(--y) * var(--leaf) - 6%)) rotate(0deg) scale(1.16);
-    transition-duration: 0.35s;
-    transition-delay: 0s;
+  .landing-page .hero-fan img { transition: scale 0.35s cubic-bezier(0.22, 1, 0.36, 1), rotate 0.35s cubic-bezier(0.22, 1, 0.36, 1); }
+  .landing-page .hero-field:not([data-moving]) .hero-fan > li:hover { z-index: 5; }
+  .landing-page .hero-field:not([data-moving]) .hero-fan > li:hover img { scale: 1.14; rotate: calc(var(--r) * -1); }
+}
+
+/* Rolagem no computador: o topo fica preso e a cena anda com a página
+   (heroScene.ts). A condição é a mesma de PIN_QUERY, em useHeroScroll.ts. */
+.landing-page .hero-night,
+.landing-page .hero-dawn,
+.landing-page .hero-acts { display: none; }
+
+@media (min-width: 1024px) and (min-height: 600px) and (prefers-reduced-motion: no-preference) {
+  .landing-page .hero { height: 340vh; }
+  .landing-page .hero-pin { position: sticky; top: 0; height: 100vh; }
+  .landing-page .hero-field { display: flex; flex-direction: column; justify-content: center; height: 100%; }
+  .landing-page .hero-field > * { flex-shrink: 0; }
+  .landing-page .hero-box { width: 100%; }
+
+  .landing-page .hero-night,
+  .landing-page .hero-dawn { display: block; position: absolute; inset: 0; z-index: -1; }
+  .landing-page .hero-night { opacity: 0; background: radial-gradient(circle at 50% 55%, hsl(252 85% 52%), hsl(250 75% 26%) 75%); }
+  .landing-page .hero-dawn { background: var(--sun); clip-path: circle(0 at 50% 75%); }
+
+  .landing-page .hero-stage { perspective: calc(var(--leaf) * 9); perspective-origin: 50% 35%; }
+  .landing-page .hero-space,
+  .landing-page .hero-fan { transform-style: preserve-3d; }
+  .landing-page .hero-fan > li,
+  .landing-page .hero-bird { will-change: transform; }
+  .landing-page .hero-fan > :nth-child(n + 7) { display: block; opacity: 0; }
+
+  .landing-page .hero-acts { display: block; position: absolute; inset: clamp(1.25rem, 4vh, 3.25rem) 1.5rem auto; z-index: 5; pointer-events: none; }
+  .landing-page .hero-act { position: absolute; inset: 0 0 auto; opacity: 0; }
+  .landing-page .hero-types {
+    display: flex;
+    justify-content: center;
+    gap: 0.25rem;
+    margin-top: clamp(4.5rem, 13.2vh, 8.5rem);
+    opacity: 0;
+    font-size: 0.9375rem;
+    font-weight: 600;
   }
-}
+  .landing-page .hero-types > li { padding: 0.25rem 0.875rem; border-radius: 999px; transition: background-color 0.25s, color 0.25s; }
+  .landing-page .hero-types > li[data-on] { background: hsl(0 0% 100%); color: hsl(var(--primary-deep)); }
 
-/* Balão da Zuzu, enquanto os slides estão recolhidos. */
-.landing-page .hero-echo {
-  position: absolute;
-  left: calc(50% + var(--bird) * 0.36);
-  top: 6%;
-  z-index: 5;
-  max-width: 8.25rem;
-  padding: 0.5rem 0.75rem;
-  border-radius: 1.125rem 1.125rem 1.125rem 0.25rem;
-  background: hsl(0 0% 100%);
-  color: hsl(var(--primary-deep));
-  font-size: 0.9375rem;
-  font-weight: 800;
-  line-height: 1.2;
-  text-align: left;
-  transform-origin: 0 100%;
-  animation: hero-echo 0.4s cubic-bezier(0.3, 1.5, 0.5, 1);
-}
-@media (min-width: 640px) {
-  .landing-page .hero-echo { max-width: none; padding: 0.75rem 1.25rem; border-radius: 1.75rem 1.75rem 1.75rem 0.375rem; font-size: 1.375rem; }
-}
+  /* Notebook com a janela baixa: tudo um pouco menor, e a caixa continua à vista. */
+  @media (max-height: 749px) {
+    .landing-page .hero-field { --leaf: min(22.5vw, 35vh); padding-block: 1rem 0.75rem; }
+    .landing-page .hero-title { margin-top: 0.5rem; font-size: min(4.1vw, 6.6vh); }
+    .landing-page .hero-title + p { margin-top: 0.375rem; font-size: 1rem; }
+    .landing-page .hero-stage { margin-top: 1rem; }
+    .landing-page .hero-notes { margin-top: 1rem; }
+    .landing-page .theme-box-wide { padding-block: 0.625rem 0.75rem; }
+    .landing-page .theme-box-wide input,
+    .landing-page .theme-box-wide button { height: 3.375rem; }
+    .landing-page .theme-box-wide input,
+    .landing-page .theme-box-wide input + div { margin-top: 0.5rem; }
+  }
 
-@keyframes hero-echo {
-  from { opacity: 0; transform: scale(0.5) rotate(-8deg); }
+  /* Amanheceu: tinta escura sobre o amarelo, e a luz da caixa passa a violeta. */
+  .landing-page .hero-field[data-bright] { --field-ink: hsl(250 40% 14%); }
+  .landing-page .hero-field[data-bright] .theme-box-wide { --spark-a: hsl(var(--primary)); --spark-b: hsl(330 95% 62%); --rail: conic-gradient(from 200deg, hsl(252 100% 64%), hsl(330 95% 62%), hsl(0 0% 100%), hsl(200 100% 55%), hsl(252 100% 64%)); }
 }
 
 /* Zuzu: o penacho anda primeiro, depois as asas e o rosto. */
-.landing-page .zuzu { overflow: visible; pointer-events: none; }
+/* O balanço fica no SVG inteiro: em um grupo interno, o Chrome corta o desenho dentro da cena 3D. */
+.landing-page .zuzu { display: block; width: 100%; overflow: visible; transform-origin: 50% 92%; animation: zuzu-sway 5s ease-in-out infinite; }
 .landing-page .zuzu g { transform-box: view-box; }
-.landing-page .zuzu-body { transform-origin: 320px 620px; animation: zuzu-sway 5s ease-in-out infinite; }
 .landing-page .zuzu-crest { transform-origin: 322px 150px; transition: transform 0.4s cubic-bezier(0.34, 1.8, 0.5, 1); }
 .landing-page .zuzu-wing-open { transform-origin: 176px 376px; transition: transform 0.55s cubic-bezier(0.3, 1.5, 0.5, 1) 0.1s, opacity 0.12s linear 0.1s; }
 .landing-page .zuzu-wing-down { transform-origin: 150px 356px; transition: transform 0.35s ease 0.1s, opacity 0.12s linear 0.1s; }
@@ -425,11 +480,11 @@
 
 .landing-page .zuzu[data-mood="apresentando"] .zuzu-crest { transform: scale(1.14); }
 .landing-page .zuzu[data-mood="apresentando"] .zuzu-wing-down { opacity: 0; transform: rotate(40deg); }
-.landing-page .zuzu[data-mood="ouvindo"] .zuzu-crest { transform: rotate(-9deg) scale(0.92); }
-.landing-page .zuzu[data-mood="ouvindo"] .zuzu-wing-open { opacity: 0; transform: rotate(-55deg) scale(0.6); }
-.landing-page .zuzu[data-mood="ouvindo"] .zuzu-mouth { transform: scaleY(0); }
-.landing-page .zuzu[data-mood="ouvindo"] .zuzu-pupils,
+.landing-page .zuzu[data-mood="acompanhando"] .zuzu-crest { transform: rotate(-9deg) scale(0.92); }
+.landing-page .zuzu[data-mood="acompanhando"] .zuzu-wing-open { opacity: 0; transform: rotate(-55deg) scale(0.6); }
+.landing-page .zuzu[data-mood="acompanhando"] .zuzu-mouth { transform: scaleY(0); }
 .landing-page .zuzu[data-attentive] .zuzu-pupils { transform: translateY(17px); }
+.landing-page .zuzu[data-mood="acompanhando"] .zuzu-pupils { transform: translate(var(--look-x, 0), 6px); transition: none; }
 
 @keyframes zuzu-sway {
   0%, 100% { transform: rotate(-1.6deg); }
