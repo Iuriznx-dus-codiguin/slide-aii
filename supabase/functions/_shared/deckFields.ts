@@ -14,6 +14,9 @@ export interface GalleryPhoto {
   asset?: SlideAsset;
 }
 
+/** Vídeo curto do slide. `poster` é o quadro de capa, guardado como foto do slide. */
+export interface SlideVideo { url: string; poster: string }
+
 export interface DeckFields {
   design?: DesignMark;
   /** Arranjo do modelo de página: cada layout tem dois. */
@@ -24,6 +27,8 @@ export interface DeckFields {
   metrics?: Metric[];
   /** Fotos da galeria (layout `gallery`). */
   gallery?: GalleryPhoto[];
+  /** Vídeo que toca no lugar da foto ao apresentar (ver videoOf em arrangement.ts). */
+  video?: SlideVideo | null;
   /** Recado lateral; o rótulo vem do tipo ("Não confunda", "Limites"…). */
   aside?: string;
   /** Fonte do número ou da informação. */

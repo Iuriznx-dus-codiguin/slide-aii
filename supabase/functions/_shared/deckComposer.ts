@@ -75,6 +75,8 @@ const SIBLINGS: Partial<Record<DeckDiagram, DeckDiagram[]>> = {
 export const PHOTO_SHARE = 0.45;
 /** A partir de quantos slides cabe uma segunda galeria. */
 const SECOND_GALLERY_AT = 14;
+/** Slides com vídeo por apresentação: ele chama atenção porque é raro. */
+export const videoCap = (slides: number): number => (slides >= 12 ? 2 : 1);
 
 export interface ComposeOptions {
   /** Título final da apresentação (o do usuário, corrigido). */
@@ -122,6 +124,8 @@ export interface ComposeReport {
   visuals: (string | null)[];
   charts: (string | null)[];
   photos: number;
+  /** Fotos que procuram antes um vídeo da mesma cena. */
+  videos: number;
   dropped: { charts_disabled: number; invalid_charts: number; invalid_visuals: number; photos_over_cap: number; images_disabled: number };
   trims: number;
   /** Avisos de conteúdo sem fonte escritos no slide ou nas notas. */
@@ -170,12 +174,13 @@ function photoAsset(query: string, subject: string, opts: ComposeOptions, brief:
 
 const both = (layout: LayoutOption[0]): LayoutOption[] => [[layout, "a"], [layout, "b"]];
 
-interface TextShape { headline?: string; body_text?: string; bullets?: string[]; photo: boolean; side: "left" | "right"; section: boolean; closing: boolean }
+interface TextShape { headline?: string; body_text?: string; bullets?: string[]; photo: boolean; video: boolean; side: "left" | "right"; section: boolean; closing: boolean }
 
 function textOptions(t: TextShape): LayoutOption[] {
   const list = t.bullets?.length ?? 0, body = words(t.body_text);
   if (t.closing) return both("closing");
   if (t.section && !list) return both("section");
+  if (t.video) return [...both("video"), ...both("full-image")];
   if (t.photo) {
     const beside = both(t.side === "left" ? "image-left" : "image-right");
     if (list || body > 36) return beside;
@@ -212,7 +217,7 @@ export function composeDeck(input: ComposeInput): { slides: ComposedSlide[]; rep
   const galleryCap = options.includeImages ? (n >= SECOND_GALLERY_AT ? 2 : 1) : 0;
   const transition = options.preferDynamic ? "dynamic" : "fade";
   const report: ComposeReport = {
-    elements: [], layouts: [], visuals: [], charts: [], photos: 0, trims: 0, unsourced: 0,
+    elements: [], layouts: [], visuals: [], charts: [], photos: 0, videos: 0, trims: 0, unsourced: 0,
     dropped: { charts_disabled: 0, invalid_charts: 0, invalid_visuals: 0, photos_over_cap: 0, images_disabled: 0 },
   };
   const out: ComposedSlide[] = [];
@@ -406,6 +411,9 @@ export function composeDeck(input: ComposeInput): { slides: ComposedSlide[]; rep
     const references = last && identity.references && cited.length ? cited : undefined;
     if (last && identity.references && !cited.length) notes = appendNotes(notes, labels.notes.addReferences);
     const closing = element === "text" && (aiType === "conclusion" || (last && aiType !== "bullet_points"));
+    const section = aiType === "section_divider";
+    // Vídeo só onde ele é o conteúdo: cena com movimento e pouco texto por perto.
+    const video = photo && ai.video === true && element === "text" && !closing && !section && !bullets?.length && words(body_text) <= 36 && report.videos < videoCap(n);
     const layoutOptions: LayoutOption[] = element === "visual"
       ? WIDE_FIRST.includes(visual!.command) || !fitsBeside(visual!) ? [["diagram-full", "a"], ["visual-hero", "a"]] : [["visual-hero", "a"], ["diagram-full", "a"]]
       : element === "chart" ? both("data-chart")
@@ -414,7 +422,7 @@ export function composeDeck(input: ComposeInput): { slides: ComposedSlide[]; rep
       : element === "quote" ? both("quote")
       : element === "stat" ? (body_text || bullets?.length ? [["stat-highlight", "b"], ["stat-highlight", "a"]] : both("stat-highlight"))
       : element === "cards" ? both("cards")
-      : textOptions({ headline, body_text, bullets, photo, side: nextSide, section: aiType === "section_divider", closing });
+      : textOptions({ headline, body_text, bullets, photo, video, side: nextSide, section, closing });
     // Mais itens do que o arranjo comporta mudaria o desenho depois da escolha.
     const overflow = bullets?.slice(6);
     if (overflow?.length) {
@@ -501,8 +509,9 @@ export function composeDeck(input: ComposeInput): { slides: ComposedSlide[]; rep
       const q = (query ?? shots[0]?.image_query)!;
       content.image_query = q;
       content.image_strategy = "pexels";
-      content.asset = photoAsset(q, `${q} — ${f.headline ?? options.title}`, options, brief, "PHOTO");
+      content.asset = { ...photoAsset(q, `${q} — ${f.headline ?? options.title}`, options, brief, "PHOTO"), ...(video ? { video } : {}) };
       report.photos++;
+      if (video) report.videos++;
       contentPhotos++;
       if (arrangement.place === "photo-left" || arrangement.place === "photo-right") nextSide = arrangement.place === "photo-left" ? "right" : "left";
     }

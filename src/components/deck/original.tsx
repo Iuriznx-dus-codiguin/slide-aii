@@ -8,6 +8,7 @@ import { rgba } from "@/lib/scene/color";
 import { arrangementOf } from "../../../supabase/functions/_shared/arrangement.ts";
 import { mixColors, toneOn, type DeckPalette } from "../../../supabase/functions/_shared/palette.ts";
 import { fontMetrics } from "./fonts";
+import { Loop, useSettled } from "./blocks";
 import { gap, Piece, photoColumns, Stage, u, useDeck, useEnter } from "./kit";
 import type { FrameProps, Look } from "./look";
 import { Foot } from "./words";
@@ -98,15 +99,9 @@ function Decorations() {
 /** Vídeo discreto atrás do texto, só no visualizador: a transparência preserva o contraste. */
 function AmbientVideo() {
   const { c, p, still, enableVideo } = useDeck();
-  const { src, poster, ref } = useAmbientVideo(videoQueryForSlide(c), enableVideo && !still);
-  if (!src) return null;
-  return (
-    <motion.video
-      ref={ref} src={src} poster={poster ?? undefined} autoPlay muted loop playsInline preload="metadata"
-      initial={{ opacity: 0 }} animate={{ opacity: p.dark ? 0.16 : 0.1 }} transition={{ duration: 2.4 }}
-      className="absolute inset-0 h-full w-full object-cover"
-    />
-  );
+  const settled = useSettled();
+  const { src } = useAmbientVideo(videoQueryForSlide(c), settled && enableVideo && !still);
+  return src && <Loop src={src} opacity={p.dark ? 0.16 : 0.1} fade={2.4} />;
 }
 
 /** Cenas de texto ganham brilho e decoração; dado, diagrama e foto pedem fundo limpo. */
@@ -125,6 +120,8 @@ function Backdrop() {
   return (
     <div className="absolute inset-0 overflow-hidden" style={{ background: [...glows, theme.gradient && !glows.length ? theme.gradient : `linear-gradient(${p.bg}, ${p.bg})`].join(", ") }}>
       {glows.length > 0 && !c.image_url && <><AmbientVideo /><Decorations /></>}
+      {/* A tela do vídeo fica sobre uma faixa de cor: é ela que segura o slide. */}
+      {block === "video" && place === "beside" && <Piece slot="panel" order={0} role="decoration" kind="slide" style={{ position: "absolute", top: 0, bottom: 0, right: 0, width: "33%", background: p.accent }} />}
     </div>
   );
 }

@@ -100,6 +100,8 @@ const DECK_BOXES: Record<string, DeckBox> = {
   "text/beside": [84, 26, 130, 6, 22, 130],
   "text/center": [84, 26, 60, 3, 16, 66],
   "text/photo": [84, 24, 84, 5, 17, 88],
+  "video/beside": [84, 24, 46, 3, 13, 50],
+  "video/under": [96, 26, 32, 3, 10, 36],
   "cards/under": [96, 28, 34, 6, 24, 150],
   "cards/beside": [84, 24, 36, 6, 24, 130],
   "cards/photo": [80, 20, 0, 0, 0, 0],

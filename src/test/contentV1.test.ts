@@ -52,11 +52,13 @@ describe("schema do v1 — só o que exige julgamento da IA", () => {
     expect(slide.properties).not.toHaveProperty("chart");
     expect(slide.properties).not.toHaveProperty("image_query");
     expect(slide.properties).not.toHaveProperty("gallery");
+    expect(slide.properties).not.toHaveProperty("video");
     // Diagrama de dados também é gráfico: some junto.
     expect(slideSchema(REQ).slide.properties.visual.properties.command.enum).toContain("SCALE_COMPARISON");
     expect(slide.properties.visual.properties.command.enum).not.toContain("SCALE_COMPARISON");
     const prompt = buildSystemPromptV1({ ...REQ, includeCharts: false, includeImages: false }, buildDefaultBrief({ title: REQ.title, type: REQ.type, slidesCount: 10 }), buildDefaultOutline({ title: REQ.title, type: REQ.type, slidesCount: 10 }));
     expect(prompt).not.toContain("image_query");
+    expect(prompt).not.toContain("video: true");
     expect(prompt).not.toContain("- chart:");
     expect(prompt).not.toContain("SCALE_COMPARISON");
   });

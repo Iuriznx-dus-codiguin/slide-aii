@@ -13,7 +13,7 @@ const LOOKS = [
   ...["Escolar", "Acadêmico", "Científico", "Corporativo", "Marketing", "Criativo", "Pitch"].map((type) => ({ look: `Estúdio ${type}`, mark: designMark("studio", type, TITLE) })),
 ];
 const LAYOUTS = [
-  "title-only", "section", "statement", "closing", "gallery", "full-image", "cards", "metrics", "image-left", "image-right",
+  "title-only", "section", "statement", "closing", "gallery", "full-image", "video", "cards", "metrics", "image-left", "image-right",
   "title-content", "two-columns", "centered", "stat-highlight", "quote", "data-chart", "diagram-full", "modelo-que-nao-existe",
 ];
 const draw = (layout_template: string, content: Record<string, unknown>, slide_type = "content") => {

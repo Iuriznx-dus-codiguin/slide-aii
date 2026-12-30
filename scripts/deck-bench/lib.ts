@@ -51,6 +51,8 @@ export async function openPage(browser: Browser, url: string, scale = 0.5, optio
     const svg = PHOTOS[new URL(r.request().url()).pathname.split("/").pop()!];
     return r.fulfill({ contentType: "image/svg+xml", headers: { "access-control-allow-origin": "*" }, body: svg });
   });
+  // Nada sai para o servidor do app: a busca de vídeo e de imagem volta vazia.
+  await context.route("**/functions/v1/**", (r) => r.fulfill({ headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "*" }, json: { url: null } }));
   // Fontes do Google: uma busca por arquivo, igual para todos os decks.
   await context.route(/fonts\.(googleapis|gstatic)\.com/, async (r) => {
     const key = r.request().url();

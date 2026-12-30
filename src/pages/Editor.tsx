@@ -52,10 +52,10 @@ import { useProgressiveAssets, type AssetPatch } from "@/hooks/useProgressiveAss
 import { saveResolvedAsset } from "@/lib/assetWrite";
 import { useAuth } from "@/hooks/useAuth";
 import { useDeveloperRole } from "@/hooks/useDeveloperRole";
-import { DeckBlock, DeckGallery, DeckTexts, PagePicker } from "@/components/editor/DeckPanels";
+import { DeckBlock, DeckGallery, DeckTexts, DeckVideo, PagePicker } from "@/components/editor/DeckPanels";
 import { LinesField, TextField } from "@/components/editor/fields";
 import { VisualPanel } from "@/components/editor/VisualPanel";
-import { numberSlides } from "../../supabase/functions/_shared/arrangement.ts";
+import { numberSlides, videoOf } from "../../supabase/functions/_shared/arrangement.ts";
 import { readDesign } from "../../supabase/functions/_shared/designModel.ts";
 
 // Fonte única compartilhada com o backend — ver _shared/slideComposition.ts.
@@ -1253,7 +1253,7 @@ const Editor = () => {
                   {/* Galeria sem foto principal: só as linhas dela. */}
                   {!(marked && c.gallery?.length && !c.image_url) && <>
                   <TextField id="insp-image-url" label="URL da imagem" value={c.image_url} placeholder="https://..." onChange={(image_url) => updateContent(activeIdx, { image_url })} />
-                  {c.image_url && <img src={c.image_url} alt="" className="w-full rounded-lg aspect-video object-cover" />}
+                  {c.image_url && !(marked && videoOf(c)) && <img src={c.image_url} alt="" className="w-full rounded-lg aspect-video object-cover" />}
                   <TextField id="insp-image-query" label="Termo de busca (Pexels) / prompt" value={c.image_query} placeholder="ex: spanish flag sunset" onChange={(image_query) => updateContent(activeIdx, { image_query })} />
                   <div className="space-y-1.5">
                     <Label htmlFor="insp-image-strategy" className="text-xs">Estratégia</Label>
@@ -1306,6 +1306,7 @@ const Editor = () => {
                     }}>
                     <ImageIcon className="h-4 w-4" /> Buscar / gerar imagem
                   </Button>
+                  {marked && <DeckVideo {...deckPanel} />}
                   {marked && (c.image_url || c.asset?.status === "pending") && (
                     <Button variant="ghost" size="sm" className="w-full text-destructive" onClick={() => updateContent(activeIdx, { image_url: null, asset: null })}>
                       <Trash2 className="h-4 w-4" /> Remover imagem

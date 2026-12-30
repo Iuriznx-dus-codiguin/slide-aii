@@ -64,6 +64,8 @@ export interface SlideAsset {
   budget_mode?: "economy" | "balanced" | "premium";
   attempts?: number;
   error?: string;
+  /** Slides com marca: procura antes um vídeo da mesma cena; a foto é a reserva. */
+  video?: boolean;
 }
 
 /** Campos v2 do `slides.content`. Todos opcionais: decks antigos não têm nenhum. */

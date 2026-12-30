@@ -14,8 +14,8 @@
 // próprio comando até a imagem chegar.
 import { useCallback, useEffect, useRef } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { fetchSlideAsset } from "@/lib/slideImage";
-import type { GalleryPhoto } from "../../supabase/functions/_shared/deckFields.ts";
+import { fetchSlideAsset, fetchSlideVideo } from "@/lib/slideImage";
+import type { GalleryPhoto, SlideVideo } from "../../supabase/functions/_shared/deckFields.ts";
 import { imageUrlsOf, type SlideAsset } from "../../supabase/functions/_shared/sceneMedia.ts";
 
 export interface AssetSlide {
@@ -27,12 +27,13 @@ export interface AssetSlide {
 export interface AssetPatch {
   image_url?: string | null;
   asset?: SlideAsset;
+  video?: SlideVideo;
   gallery?: GalleryPhoto[];
 }
 
 /** Uma foto do slide com pedido de mídia; `at` é a posição na galeria (-1 = principal). */
-interface Shot { at: number; asset: SlideAsset; url: string | null; query?: string }
-interface Settled { shot: Shot; url: string | null; asset: SlideAsset }
+interface Shot { at: number; asset: SlideAsset; url: string | null; query?: string; video?: SlideVideo }
+interface Settled { shot: Shot; url: string | null; asset: SlideAsset; video?: SlideVideo }
 
 /** Identidade do pedido de mídia (sem o estado da resolução). */
 const assetKey = (a: SlideAsset) => JSON.stringify({ ...a, status: undefined, attempts: undefined });
@@ -40,7 +41,7 @@ const assetKey = (a: SlideAsset) => JSON.stringify({ ...a, status: undefined, at
 export function shotsOf(content: AssetSlide["content"]): Shot[] {
   const gallery: GalleryPhoto[] = Array.isArray(content?.gallery) ? content.gallery : [];
   return [
-    ...(content?.asset ? [{ at: -1, asset: content.asset, url: content.image_url ?? null, query: content.asset.query ?? content.image_query }] : []),
+    ...(content?.asset ? [{ at: -1, asset: content.asset, url: content.image_url ?? null, query: content.asset.query ?? content.image_query, video: content.video ?? undefined }] : []),
     ...gallery.flatMap((g, at) => (g?.asset ? [{ at, asset: g.asset, url: g.image_url ?? null, query: g.asset.query ?? g.image_query }] : [])),
   ];
 }
@@ -54,11 +55,11 @@ const pendingOf = (content: AssetSlide["content"]) => shotsOf(content).filter((s
 export function settleShots(content: AssetSlide["content"], settled: Settled[]): AssetPatch | null {
   const open = shotsOf(content);
   const patch: AssetPatch = {};
-  for (const { shot, url, asset } of settled) {
+  for (const { shot, url, asset, video } of settled) {
     const i = open.findIndex((s) => (s.at < 0) === (shot.at < 0) && s.url === shot.url && assetKey(s.asset) === assetKey(shot.asset));
     if (i < 0) continue;
     const [{ at }] = open.splice(i, 1);
-    if (at < 0) Object.assign(patch, { image_url: url, asset });
+    if (at < 0) Object.assign(patch, { image_url: url, asset, ...(video ? { video } : {}) });
     else (patch.gallery ??= [...content.gallery])[at] = { ...content.gallery[at], image_url: url, asset };
   }
   return Object.keys(patch).length ? patch : null;
@@ -113,6 +114,12 @@ export function useProgressiveAssets(opts: {
   /** Busca (ou gera) uma foto. Nunca lança: sem resultado, ela fica como falha. */
   const resolve = useCallback(async (shot: Shot, content: AssetSlide["content"]): Promise<Settled> => {
     const { asset } = shot;
+    // Cena em vídeo: a capa dele é a foto do slide. Sem vídeo, segue a busca da foto.
+    const video = asset.video && shot.query ? await fetchSlideVideo(shot.query) : null;
+    if (video && !usedUrls.current.has(video.poster)) {
+      usedUrls.current.add(video.poster);
+      return { shot, url: video.poster, video, asset: { ...asset, status: "ready", attempts: (asset.attempts ?? 0) + 1 } };
+    }
     // Query desduplicada no deck: a mesma busca não traz a mesma foto duas vezes.
     let query = shot.query;
     if (query) {
@@ -151,7 +158,7 @@ export function useProgressiveAssets(opts: {
             return Promise.all(shots.map((shot) => {
               const i = stored.findIndex((s) => assetKey(s.asset) === assetKey(shot.asset));
               const [done] = i < 0 ? [] : stored.splice(i, 1);
-              return done ? { shot, url: done.url, asset: done.asset } : resolve(shot, content);
+              return done ? { shot, url: done.url, asset: done.asset, video: done.video } : resolve(shot, content);
             }));
           });
           const patch = settleShots(slidesRef.current.find((s) => s.id === id)?.content, settled);

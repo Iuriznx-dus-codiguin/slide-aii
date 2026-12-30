@@ -17,7 +17,7 @@
 import type { CreativeBrief } from "../_shared/creativeDirector.ts";
 import type { StoryOutline } from "../_shared/storyEngine.ts";
 import type { DeckDiagram } from "../_shared/arrangement.ts";
-import { V1_VISUAL_CONTRACTS } from "../_shared/deckComposer.ts";
+import { V1_VISUAL_CONTRACTS, videoCap } from "../_shared/deckComposer.ts";
 import { identityForType, type DesignModel } from "../_shared/designModel.ts";
 import { diagramsFor, TYPE_IDENTITIES } from "../_shared/typeIdentity.ts";
 import { CHART_TYPES } from "../_shared/chartSpec.ts";
@@ -146,7 +146,7 @@ ${diagrams}
 - metrics: 2-4 números do mesmo assunto (value curto, como "38 min"; label até 6 palavras);
 - stat_value + stat_label: um número de impacto real;
 - quote_text + quote_author: citação real, com nome completo de quem disse (no máximo ${t.quotesMax} no deck);${req.includeImages ? `
-- image_query: foto real como protagonista (inglês, 3-6 substantivos visuais concretos, sem repetir no deck). Foto sem body_text e sem bullets = slide de impacto em tela cheia;
+- image_query: foto real como protagonista (inglês, 3-6 substantivos visuais concretos, sem repetir no deck). Foto sem body_text e sem bullets = slide de impacto em tela cheia. Se a cena tem movimento real (mar, trânsito, máquina, animais, multidão), video: true troca a foto por um clipe curto: no máximo ${videoCap(n)} no deck, com até 2 frases e sem bullets;
 - gallery: 3 fotos que se completam (image_query em inglês e caption de 1-3 palavras em cada), no máximo 1 no deck.` : ""}
 Em 2-3 slides, some um aside (1 frase curta, ao lado do conteúdo).
 Distribuição em ${n} slides: ${[
@@ -240,6 +240,7 @@ export function buildToolV1(req: ContentV1Request, withTheme: boolean, domain?: 
   };
   if (req.includeImages) {
     slideProps.image_query = { type: "string", description: "Inglês, 3-6 substantivos visuais concretos. Só nos slides com foto e na capa." };
+    slideProps.video = { type: "boolean", description: "Só com image_query de cena em movimento e pouco texto." };
     slideProps.gallery = { type: "array", items: { type: "object", properties: { image_query: text, caption: text }, required: ["image_query"] } };
   }
   if (req.includeCharts) {

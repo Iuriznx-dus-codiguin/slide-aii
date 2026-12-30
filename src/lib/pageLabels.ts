@@ -13,7 +13,7 @@ const COVERS: Record<string, string> = {
   "minimal-centered": "Capa centralizada", "asymmetric-grid": "Capa em blocos", "gradient-mesh": "Capa com degradê",
 };
 const BLOCKS: Record<string, string> = {
-  text: "Texto", cards: "Cartões", chart: "Gráfico", metrics: "Indicadores", "metrics-lead": "Indicador principal",
+  text: "Texto", cards: "Cartões", chart: "Gráfico", metrics: "Indicadores", "metrics-lead": "Indicador principal", video: "Vídeo",
 };
 const PLACES: Record<Place, string> = {
   under: "título em cima", beside: "título ao lado", center: "centralizado", "photo-left": "foto à esquerda", "photo-right": "foto à direita",

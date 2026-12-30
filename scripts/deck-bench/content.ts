@@ -556,7 +556,7 @@ const BASE_DECKS: TypeDeck[] = [
         ),
         image_query: "beach",
       },
-      { slide_type: "image_text", headline: F(l, "O verão chegou", "O verão chegou antes para quem já é cliente"), image_query: "summer" },
+      { slide_type: "image_text", headline: F(l, "O verão chegou", "O verão chegou antes para quem já é cliente"), image_query: "summer", video: true },
       {
         slide_type: "content",
         headline: F(l, "Jornada", "Da descoberta à recompra em quatro momentos"),
@@ -676,7 +676,7 @@ const BASE_DECKS: TypeDeck[] = [
         subtitle: F(l, "Cadernos, ruas e gente", "Um passeio pelos cadernos de desenho que preenchi em ruas, praças e estações"),
         image_query: "city",
       },
-      { slide_type: "image_text", headline: F(l, "Tudo começa na rua", "Todo desenho começa parado numa esquina"), image_query: "street" },
+      { slide_type: "image_text", headline: F(l, "Tudo começa na rua", "Todo desenho começa parado numa esquina"), image_query: "street", video: true },
       {
         slide_type: "section_divider",
         headline: F(l, "Parte 1: olhar", "Parte 1: aprender a olhar antes de desenhar"),

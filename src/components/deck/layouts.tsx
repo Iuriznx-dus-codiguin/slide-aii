@@ -72,6 +72,8 @@ export function Framed() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const chart = useMemo<ChartSpec | null>(() => sanitizeChart(c.chart), [chartKey]);
   const photo = photoOf(c);
+  // Com a foto ao lado, a coluna do texto é estreita.
+  const narrow = place === "photo-left" || place === "photo-right";
   const bullets = c.bullets ?? [];
   const more = bullets.length > 0 || !!c.stat_value || !!c.quote_text;
   const text = !!c.body_text || more;
@@ -83,13 +85,13 @@ export function Framed() {
       <Extras small={small} />
     </>
   );
-  const beside = text && <div className="flex min-w-0 flex-col" style={{ gap: gap(photo ? 20 : 12) }}>{photo && <HeadRow />}{notes(29)}</div>;
+  const beside = text && <div className="flex min-w-0 flex-col" style={{ gap: gap(narrow ? 20 : 12) }}>{narrow && <HeadRow />}{notes(29)}</div>;
   const drawn = (main: ReactNode, flush = false) => (
     <Frame
       place={place} fill flush={flush}
       photo={photo && <Photo url={photo.image_url} className="h-full" />}
-      // Com foto a coluna é estreita: o texto vem embaixo do título, não ao lado.
-      head={place === "beside" ? <HeadColumn>{notes()}</HeadColumn> : photo && beside ? beside : <HeadRow aside={beside || undefined} />}
+      // Na coluna estreita, o texto vem embaixo do título, não ao lado.
+      head={place === "beside" ? <HeadColumn>{notes()}</HeadColumn> : narrow && beside ? beside : <HeadRow aside={beside || undefined} />}
       main={main}
     />
   );
@@ -123,6 +125,12 @@ export function Framed() {
   if (c.metrics?.length) return drawn(<MetricGrid items={c.metrics} feature={block === "metrics-lead"} />, true);
   if (c.cards?.length) return drawn(<CardGrid items={c.cards} columns={place === "under" ? columnsFor(c.cards.length) : c.cards.length > 3 ? 2 : 1} />, true);
 
+  if (photo && block === "video") {
+    // Ao lado do título, a tela tem a proporção do vídeo; embaixo, é de cinema.
+    return drawn(place === "beside"
+      ? <div className="flex h-full flex-col justify-center"><Photo url={photo.image_url} style={{ width: "100%", aspectRatio: "16 / 9", maxHeight: "100%" }} /></div>
+      : <Photo url={photo.image_url} className="h-full" />);
+  }
   if (photo) {
     const bleed = c.layout_variant === "b";
     return (

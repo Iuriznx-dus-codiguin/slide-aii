@@ -1,11 +1,12 @@
 // Blocos de conteúdo dos slides com marca: foto, listas, cartões, indicadores,
 // galeria, recado lateral e fonte. Servem aos dois modelos; a aparência vem da
 // `skin` do modelo.
-import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { motion, type MotionStyle } from "framer-motion";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { motion, useIsPresent, type MotionStyle } from "framer-motion";
+import { canAffordVideo, usePauseWhenHidden } from "@/components/AmbientBackdrop";
 import { sceneIcon } from "@/components/scene/sceneIcons";
 import { useImageInsight, type ImageInsight } from "@/lib/imageAnalysis";
-import { splitBullet } from "../../../supabase/functions/_shared/arrangement.ts";
+import { splitBullet, videoOf } from "../../../supabase/functions/_shared/arrangement.ts";
 import { DECK_LABELS } from "../../../supabase/functions/_shared/deckLabels.ts";
 import { identityOf } from "../../../supabase/functions/_shared/typeIdentity.ts";
 import type { CardItem, GalleryPhoto, Metric } from "../../../supabase/functions/_shared/deckFields.ts";
@@ -52,6 +53,37 @@ function TravellingImage({ url, alt, focus, link }: { url: string; alt: string; 
   );
 }
 
+/** O slide já entrou: só aqui um vídeo começa a carregar, para não dividir a máquina com a passagem. */
+const SETTLED_MS = 1100;
+export function useSettled() {
+  const [settled, setSettled] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setSettled(true), SETTLED_MS);
+    return () => clearTimeout(timer);
+  }, []);
+  return settled;
+}
+
+/** Vídeo mudo em repetição: surge quando começa a tocar e para quando o slide sai ou a aba some. */
+export function Loop({ src, opacity = 1, fade = 0.6, focus }: { src: string; opacity?: number; fade?: number; focus?: string }) {
+  const ref = useRef<HTMLVideoElement>(null);
+  const present = useIsPresent();
+  const [playing, setPlaying] = useState(false);
+  useEffect(() => { if (!present) ref.current?.pause(); }, [present]);
+  usePauseWhenHidden(ref, present);
+  return (
+    <video
+      ref={ref} src={src} autoPlay muted loop playsInline preload="auto" aria-hidden onPlaying={() => setPlaying(true)}
+      className="absolute inset-0 h-full w-full object-cover" style={{ objectPosition: focus, opacity: playing ? opacity : 0, transition: `opacity ${fade}s ease-out` }}
+    />
+  );
+}
+
+/** Vídeo do slide por cima da capa dele. Celular, rede lenta e movimento reduzido ficam com a capa. */
+function Clip({ url, focus }: { url: string; focus: string }) {
+  return useSettled() && canAffordVideo() ? <Loop src={url} focus={focus} /> : null;
+}
+
 interface PhotoProps {
   url: string | null;
   alt?: string;
@@ -65,15 +97,18 @@ interface PhotoProps {
 }
 
 export function Photo({ url, alt = "", order = 1, radius, slot = "photo", className = "", style, children }: PhotoProps) {
-  const { p, skin, still } = useDeck();
+  const { c, p, skin, still, enableVideo } = useDeck();
   const { place, link } = useSlot(slot);
   const insight = useImageInsight(url);
+  const video = enableVideo && !still && slot === "photo" ? videoOf(c) : null;
   return (
     <motion.div
       data-photo=""
       className={`relative overflow-hidden ${className}`}
-      {...place(order, "image", "fade", { borderRadius: u(radius ?? skin.photoRadius), background: `linear-gradient(135deg, ${p.accent}, ${p.accent2})`, ...skin.photoStyle, ...style } as MotionStyle)}
+      {...place(order, "image", "fade", { borderRadius: u(radius ?? skin.photoRadius), ...skin.photoStyle, ...style } as MotionStyle)}
     >
+      {/* Cor enquanto a foto carrega. Fica 1 px para dentro: rente à borda, ela vazava como um fio em volta da foto pronta. */}
+      <div aria-hidden className="absolute inset-px" style={{ background: `linear-gradient(135deg, ${p.accent}, ${p.accent2})` }} />
       {url && (link ? <TravellingImage url={url} alt={alt} focus={focusOf(insight)} link={link} /> : (
         <motion.img
           src={url} alt={alt} draggable={false}
@@ -82,6 +117,7 @@ export function Photo({ url, alt = "", order = 1, radius, slot = "photo", classN
           {...(still ? {} : { initial: { scale: 1.06 }, animate: { scale: 1 }, transition: { duration: 7, ease: "easeOut" as const } })}
         />
       ))}
+      {video && video.poster === url && <Clip key={video.url} url={video.url} focus={focusOf(insight)} />}
       {children}
     </motion.div>
   );

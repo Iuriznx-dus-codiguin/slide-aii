@@ -3,7 +3,7 @@
 // fonte, referências e galeria. Os slides de apresentações antigas não passam
 // por aqui.
 import { useMemo, useState, type ComponentProps, type ReactNode } from "react";
-import { ImageIcon, List } from "lucide-react";
+import { ImageIcon, List, Video } from "lucide-react";
 import { toast } from "sonner";
 import { SlideRendererWithChoreo } from "@/components/SlideRendererWithChoreo";
 import type { SlideData } from "@/components/SlideRenderer";
@@ -13,13 +13,13 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { CHART_LABELS, pageLabels } from "@/lib/pageLabels";
-import { fetchSlideImage } from "@/lib/slideImage";
+import { fetchSlideImage, fetchSlideVideo } from "@/lib/slideImage";
 import { itemFromBullet } from "@/lib/visualItems";
-import { photosOf, sceneOf, shapeOf, splitBullet } from "../../../supabase/functions/_shared/arrangement.ts";
+import { photosOf, sceneOf, shapeOf, splitBullet, videoOf } from "../../../supabase/functions/_shared/arrangement.ts";
 import { chartToBullets, type ChartSpec, type ChartType } from "../../../supabase/functions/_shared/chartSpec.ts";
 import { cardLine, MAX_CARDS, MAX_METRICS, MAX_PHOTOS, metricLine } from "../../../supabase/functions/_shared/deckContent.ts";
 import type { CardItem, DeckFields, GalleryPhoto, Metric } from "../../../supabase/functions/_shared/deckFields.ts";
-import { pageKey, pageOptions } from "../../../supabase/functions/_shared/layoutPicker.ts";
+import { pageKey, pageOptions, videoLayout } from "../../../supabase/functions/_shared/layoutPicker.ts";
 import { SCENE_ENGINE_VERSION } from "../../../supabase/functions/_shared/sceneMedia.ts";
 import { identityOf } from "../../../supabase/functions/_shared/typeIdentity.ts";
 import { IconSelect, LinesField, NumberInput, RowList, TextField } from "./fields";
@@ -176,6 +176,40 @@ export function DeckTexts({ slide, change, last }: PanelProps & { last: boolean 
         <LinesField id="deck-references" label="Referências (uma por linha)" rows={4} value={c.references ?? []} onChange={(references) => change({ references })} />
       )}
     </>
+  );
+}
+
+// ── Vídeo ────────────────────────────────────────────────────────────
+
+/** Vídeo no lugar da foto principal; a capa dele fica como imagem do slide. */
+export function DeckVideo({ slide, change }: PanelProps) {
+  const c = slide.content;
+  const [busy, setBusy] = useState(false);
+  const video = videoOf(c);
+  if (video) {
+    return (
+      <div className="space-y-2">
+        <video src={video.url} poster={video.poster} controls muted loop playsInline preload="none" className="aspect-video w-full rounded-lg object-cover" />
+        <p className="text-[11px] text-muted-foreground">Toca ao apresentar no computador. No celular, no PDF e no PowerPoint aparece a imagem.</p>
+        <Button variant="outline" size="sm" className="w-full" onClick={() => change({ video: null })}>
+          <ImageIcon className="h-4 w-4" /> Usar só a imagem
+        </Button>
+      </div>
+    );
+  }
+  const query = c.image_query?.trim();
+  const search = async () => {
+    setBusy(true);
+    const found = await fetchSlideVideo(query!);
+    setBusy(false);
+    if (!found) { toast.error("Não encontramos um vídeo para esse termo."); return; }
+    const patch = { image_url: found.poster, video: found, asset: null };
+    change(patch, videoLayout(shapeOf(slide), { ...c, ...patch }));
+  };
+  return (
+    <Button variant="outline" size="sm" className="w-full" disabled={!query || busy} onClick={search}>
+      <Video className="h-4 w-4" /> {busy ? "Buscando…" : "Buscar vídeo"}
+    </Button>
   );
 }
 

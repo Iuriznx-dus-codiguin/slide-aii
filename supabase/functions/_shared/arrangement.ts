@@ -6,7 +6,7 @@
 // sustenta, e o que o slide tem nunca some. Módulo puro (Deno e Vite).
 
 import { sanitizeChart } from "./chartSpec.ts";
-import type { CardItem, DeckFields, GalleryPhoto } from "./deckFields.ts";
+import type { CardItem, DeckFields, GalleryPhoto, SlideVideo } from "./deckFields.ts";
 import { readDesign } from "./designModel.ts";
 import type { SlideAsset } from "./sceneMedia.ts";
 import type { SceneVisual } from "./visualBlock.ts";
@@ -25,13 +25,13 @@ export type Place = "under" | "beside" | "center" | "photo-left" | "photo-right"
 export type LayoutVariant = "a" | "b";
 
 /** O que a conta precisa do conteúdo do slide. */
-export interface ArrangementContent extends Pick<DeckFields, "layout_variant" | "cards" | "metrics" | "gallery"> {
+export interface ArrangementContent extends Pick<DeckFields, "layout_variant" | "cards" | "metrics" | "gallery" | "video"> {
   body_text?: string;
   bullets?: string[];
   stat_value?: string;
   quote_text?: string;
   image_url?: string | null;
-  asset?: Pick<SlideAsset, "status">;
+  asset?: Pick<SlideAsset, "status" | "video"> | null;
   cover_variant?: string;
   visual?: SceneVisual | null;
   chart?: unknown;
@@ -56,6 +56,9 @@ export function photosOf(c: ArrangementContent): GalleryPhoto[] {
 
 /** A foto do slide: pronta, a caminho (o lugar fica reservado) ou nenhuma. */
 export const photoOf = (c: ArrangementContent): GalleryPhoto | null => photosOf(c)[0] ?? null;
+
+/** O vídeo do slide, que só vale enquanto a foto for a capa dele: trocar a foto tira o vídeo. */
+export const videoOf = (c: Pick<ArrangementContent, "video" | "image_url">): SlideVideo | null => (c.video && c.image_url === c.video.poster ? c.video : null);
 
 export const canDraw = (visual?: SceneVisual | null): visual is SceneVisual =>
   !!visual && (DECK_DIAGRAMS as readonly string[]).includes(visual.command) && visual.items.length >= 2;
@@ -118,6 +121,7 @@ export function arrangementOf(slide: SlideShape): Arrangement {
   if (c.chart && sanitizeChart(c.chart)) return framed("chart", photo ? "photo-right" : variant === "a" ? "beside" : "under");
   if (c.metrics?.length) return framed(variant === "b" && c.metrics.length > 1 ? "metrics-lead" : "metrics", photo ? "photo-right" : "under");
   if (c.cards?.length) return framed("cards", photo ? "photo-right" : cardsBeside(c.cards.length, variant) ? "beside" : "under");
+  if (photo && layout === "video") return framed("video", variant === "b" ? "under" : "beside");
   if (photo) return framed("text", layout === "image-left" ? "photo-left" : "photo-right", variant === "b" ? "/bleed" : "");
   if (layout === "centered" && variant === "a") return framed("text", "center");
   const cards = !c.body_text && !c.stat_value && !c.quote_text && layout !== "title-content" ? cardsFrom(c.bullets) : null;

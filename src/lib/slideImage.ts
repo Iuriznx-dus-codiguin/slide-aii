@@ -9,6 +9,7 @@
 
 import { supabase } from "@/integrations/supabase/client";
 import type { AiSlide } from "@/lib/aiSlide";
+import type { SlideVideo } from "../../supabase/functions/_shared/deckFields.ts";
 import type { SlideAsset } from "../../supabase/functions/_shared/sceneMedia.ts";
 
 export interface SlideImageRequest extends Pick<AiSlide, "ai_image_prompt" | "image_strategy" | "image_style"> {
@@ -40,6 +41,33 @@ export async function fetchSlideImage(req: SlideImageRequest): Promise<string | 
     return data?.url ?? null;
   } catch (e) {
     console.warn("fetch-image falhou", e);
+    return null;
+  }
+}
+
+/**
+ * A capa vem recortada para prévia de rede social (1200×630), e o vídeo é 16:9:
+ * sem o recorte, os dois coincidem e o vídeo começa sem salto.
+ */
+function wholeFrame(poster: string): string {
+  try {
+    const url = new URL(poster);
+    if (!url.searchParams.has("h")) return poster;
+    for (const cut of ["fit", "h"]) url.searchParams.delete(cut);
+    url.searchParams.set("w", "1600");
+    return url.href;
+  } catch {
+    return poster;
+  }
+}
+
+/** Vídeo curto de uma cena, com o quadro de capa que fica como foto do slide. Null em qualquer falha. */
+export async function fetchSlideVideo(query: string): Promise<SlideVideo | null> {
+  try {
+    const { data } = await supabase.functions.invoke("fetch-image", { body: { strategy: "video", query } });
+    return data?.url && data?.poster ? { url: data.url, poster: wholeFrame(data.poster) } : null;
+  } catch (e) {
+    console.warn("fetch-image (vídeo) falhou", e);
     return null;
   }
 }

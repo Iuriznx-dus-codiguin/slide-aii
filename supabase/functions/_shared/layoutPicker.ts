@@ -3,7 +3,7 @@
 // semente da apresentação desempata, para dois decks do mesmo assunto não
 // saírem iguais. Módulo puro (Deno e Vite).
 
-import { arrangementOf, type Arrangement, type ArrangementContent, type LayoutVariant, type SlideShape } from "./arrangement.ts";
+import { arrangementOf, photosOf, videoOf, type Arrangement, type ArrangementContent, type LayoutVariant, type SlideShape } from "./arrangement.ts";
 import { readDesign } from "./designModel.ts";
 import { COVER_VARIANTS } from "./sceneResolver.ts";
 import { DECK_LAYOUTS, type DeckLayout } from "./slideComposition.ts";
@@ -70,6 +70,10 @@ export function pageKey(slide: SlideShape): string {
   return scene === "cover" && readDesign(slide.c)?.model === "studio" ? `cover/${slide.c.layout_variant === "b" ? "b" : "a"}` : key;
 }
 
+/** O slide que ainda não tinha foto e ganha um vídeo passa ao modelo dele, se o conteúdo couber. */
+export const videoLayout = (before: SlideShape, after: ArrangementContent): DeckLayout | undefined =>
+  (!photosOf(before.c).length && arrangementOf({ ...before, layout: "video", c: after }).block === "video" ? "video" : undefined);
+
 /** Modelos de página que mudam de fato o desenho deste conteúdo, um por desenho e sempre na mesma ordem. */
 export function pageOptions(slide: SlideShape): PageOption[] {
   const { type, layout, c } = slide;
@@ -82,7 +86,10 @@ export function pageOptions(slide: SlideShape): PageOption[] {
   if (arrangementOf(slide).scene === "cover" && readDesign(c)?.model !== "studio") {
     for (const cover_variant of COVER_VARIANTS) add(layout, { cover_variant });
   } else {
+    // O modelo de vídeo só entra na lista quando o slide tem vídeo, ou já está nele.
+    const filmed = layout === "video" || !!videoOf(c) || !!(c.asset?.status === "pending" && c.asset.video);
     for (const at of arrangementOf(slide).scene === "cover" ? [layout] : DECK_LAYOUTS) {
+      if (at === "video" && !filmed) continue;
       for (const layout_variant of ["a", "b"] as const) add(at, { layout_variant });
     }
   }

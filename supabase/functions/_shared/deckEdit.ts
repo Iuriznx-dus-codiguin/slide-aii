@@ -6,14 +6,14 @@
 // Slides de apresentações antigas seguem pelo caminho de sempre
 // (editDirector.ts). Módulo puro (Deno e Vite).
 
-import { DECK_DIAGRAMS, fitsBeside, shapeOf } from "./arrangement.ts";
+import { DECK_DIAGRAMS, fitsBeside, shapeOf, videoOf, type ArrangementContent } from "./arrangement.ts";
 import { chartToBullets, sanitizeChart, type ChartSpec } from "./chartSpec.ts";
 import { appendNotes, cardLine, dashed, itemLine, MAX_CARDS, MAX_METRICS, MAX_PHOTOS, metricLine, readCards, readMetrics, readShots, resolveDiagram } from "./deckContent.ts";
 import type { CardItem, GalleryPhoto, Metric } from "./deckFields.ts";
 import { DECK_LABELS } from "./deckLabels.ts";
 import type { DesignMark } from "./designModel.ts";
 import { comesFromUser, isNamedAuthor, typedByUser, unsourcedNumbers } from "./honesty.ts";
-import { pageKey, pageOptions } from "./layoutPicker.ts";
+import { pageKey, pageOptions, videoLayout } from "./layoutPicker.ts";
 import { SCENE_ICONS } from "./sceneIcons.ts";
 import { SCENE_ENGINE_VERSION, type SlideAsset } from "./sceneMedia.ts";
 import { str, strList } from "./sceneResolver.ts";
@@ -61,6 +61,7 @@ export function deckPatchProps(base: Props): Props {
       description: `Lista COMPLETA das fotos da galeria (2 a ${MAX_PHOTOS}); repita a image_query das que ficam.`,
       items: { type: "object", properties: { image_query: text, caption: text }, required: ["image_query"] },
     },
+    video: { type: "boolean", description: "Com replace_image: true para um vídeo curto no lugar da foto." },
     aside: { type: "string", description: "Recado de 1 frase, ao lado do conteúdo." },
     source: { type: "string", description: "Fonte e ano do número do slide." },
     references: { type: "array", items: text, description: "Só as referências que o usuário informou." },
@@ -71,7 +72,8 @@ export const DECK_EDIT_RULES = `CAMPOS DESTES SLIDES:
 - cards: ideias independentes (label até 4 palavras, detail curto, icon). metrics: números do mesmo assunto (value curto, como "38 min"). gallery: fotos que se completam (image_query em inglês, caption de 1-3 palavras). aside: 1 frase ao lado do conteúdo. source: fonte e ano do número. references: só as que o usuário informar.
 - Um protagonista por slide: visual, chart, metrics, cards, gallery, quote ou stat. Para trocar, remova o antigo e mande o novo no mesmo patch.
 - "Mude o layout" ou "mude o arranjo" = layout_template e/ou layout_variant ("a" ou "b"), sem mexer no texto.
-- Trocar uma foto da galeria = gallery completa com a image_query nova no lugar da antiga.`;
+- Trocar uma foto da galeria = gallery completa com a image_query nova no lugar da antiga.
+- Vídeo no lugar da foto = replace_image:true + video:true + image_query de uma cena com movimento.`;
 
 /** Foto a buscar em segundo plano: real primeiro; IA só se a busca não achar. */
 export function pendingPhoto(query: string, subject: string, allowAi = true): SlideAsset {
@@ -137,6 +139,10 @@ export function settleDeckSlide(next: Slide, orig: Slide, patch: Slide, mark: De
   for (const k of DECK_REMOVABLE) if (removed.has(k) || !filled(next[k])) next[k] = null;
   // "Tire a imagem" vale para todas as fotos do slide.
   if (removed.has("image")) next.gallery = null;
+  // O vídeo sai com a foto que era a capa dele; o pedido novo é buscado como o da foto.
+  if (next.video && !videoOf(next as ArrangementContent)) next.video = null;
+  const asset = next.asset as SlideAsset | null | undefined;
+  if (patch.video === true && asset?.status === "pending") next.asset = { ...asset, video: true };
 
   // ── Diagrama e gráfico que estes slides desenham ────────────────────────
   if (next.visual) {
@@ -192,6 +198,7 @@ export function settleDeckSlide(next: Slide, orig: Slide, patch: Slide, mark: De
   if (!asked) {
     const to = LAYOUT_FOR.find(([k]) => came(k))?.[1];
     if (to) next.layout_template = to === "visual-hero" && !fitsBeside(next.visual as SceneVisual) ? "diagram-full" : to;
+    else if (patch.video === true) next.layout_template = videoLayout(row(orig), next as ArrangementContent) ?? next.layout_template;
     return;
   }
   // "Mude o layout" precisa mudar o desenho: o que não muda nada dá lugar ao próximo.

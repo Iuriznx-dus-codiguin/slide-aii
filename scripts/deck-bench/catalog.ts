@@ -54,6 +54,8 @@ function slides(len: Len, photo: () => string): { slide_type: string; layout_tem
     ...both("closing", { body_text: body, bullets: bullets.slice(0, 3), references: ["Caderno de campo da horta, 2025", "Relatório anual da associação de moradores, 2025", "Guia de hortas urbanas da prefeitura, 2024"] }, "conclusion"),
     s("closing", { body_text: body, image_url: photo() }, "conclusion"),
     ...both("full-image", { subtitle: sub, image_url: photo() }), ...both("gallery", { subtitle: sub, gallery: gallery(3) }), ...both("gallery", { gallery: gallery(4) }),
+    ...both("video", { subtitle: sub, image_url: photo() }), ...both("video", { subtitle: sub, body_text: body, image_url: photo(), aside, source }),
+    ...both("video", { bullets: bullets.slice(0, 3), image_url: photo() }),
     ...both("image-left", { subtitle: sub, bullets, image_url: photo() }), ...both("image-right", { body_text: body, image_url: photo(), aside, source }),
     ...both("title-content", { subtitle: sub, bullets }), ...both("title-content", { body_text: body, aside }), ...both("two-columns", { bullets, source }),
     ...both("two-columns", { body_text: body, bullets: bullets.slice(0, 3) }), ...both("centered", { body_text: body }), ...both("centered", { bullets: bullets.slice(0, 3) }),
@@ -105,6 +107,7 @@ function crowded(len: Len, photo: () => string): ReturnType<typeof slides> {
   const blocks: [string, Content][] = [
     ["gallery", { gallery: pick((c) => !!c.gallery).gallery }],
     ["cards", { cards: pick((c) => !!c.cards).cards }],
+    ["video", {}],
     ["metrics", { metrics: pick((c) => !!c.metrics).metrics }],
     ["data-chart", { chart: pick((c) => !!c.chart).chart }],
     ["stat-highlight", { stat_value: "92%", stat_label: "das famílias querem continuar no próximo ano" }],
