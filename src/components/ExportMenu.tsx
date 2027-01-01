@@ -170,7 +170,7 @@ export const ExportMenu = ({
       <DropdownMenuContent align="end" className="w-72">
         <DropdownMenuLabel className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">Apresentação</DropdownMenuLabel>
         {item("pdf", FileText, "PDF", "Alta resolução, igual à tela, texto pesquisável")}
-        {item("pptx", Presentation, "PowerPoint editável (.pptx)", "Visual da tela com o texto editável")}
+        {item("pptx", Presentation, "PowerPoint editável (.pptx)", "Texto editável, com as transições da tela")}
         {item("pptxImage", FileDown, "PowerPoint em imagens (.pptx)", "Idêntico à tela, sem edição")}
         {item("png", ImageDown, getCurrentIndex ? "Imagem do slide atual (.png)" : "Imagem da capa (.png)", "3840 × 2160 px")}
         {item("zip", Images, "Todos os slides em imagens (.zip)", "Um PNG por slide")}

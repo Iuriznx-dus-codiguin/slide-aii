@@ -5,7 +5,8 @@
 //
 //   node --experimental-strip-types scripts/deck-bench/compare-legacy.ts
 //
-// Opções: --ref 456626a (versão de referência), --themes auto,..., --par 6 e
+// Opções: --como arquivo (compara o que sai no PDF e nas imagens, em vez da
+// tela), --ref 456626a (versão de referência), --themes auto,..., --par 6 e
 // --out pasta (padrão: node_modules/.cache/deck-bench/antigos).
 // As capturas da versão de referência não mudam: ficam guardadas e a segunda
 // execução só desenha a versão atual (--fresh 1 refaz).
@@ -17,9 +18,10 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Page } from "playwright";
 import type { BenchDeck } from "./decks.ts";
-import { arg, CACHE, launch, openPage, pool, ROOT, serve, show } from "./lib.ts";
+import { arg, CACHE, capture, launch, openPage, pool, ROOT, serve, show } from "./lib.ts";
 
 const REF = arg("ref", "456626a");
+const FILE = arg("como", "tela") === "arquivo";
 /** Até esta fração dos pixels, as duas capturas são a mesma. */
 const SAME = 0.0002;
 const OUT = resolve(arg("out", join(CACHE, "antigos")));
@@ -56,7 +58,9 @@ const difference = (page: Page, a: Buffer, b: Buffer) => page.evaluate(async ([x
   return n / (p.length / 4);
 }, [a.toString("base64"), b.toString("base64")]);
 
-const jobs = decks.flatMap((deck) => deck.slides.map((_, i) => ({ deck, i })));
+// No arquivo, os slides com foto mudaram de propósito: o zoom lento era capturado
+// no meio do caminho e agora sai parado.
+const jobs = decks.flatMap((deck) => deck.slides.map((_, i) => ({ deck, i }))).filter(({ deck, i }) => !(FILE && deck.slides[i].content.image_url));
 const before = await serve(OLD, `versao-${REF}`);
 const after = await serve();
 const browser = await launch();
@@ -76,25 +80,27 @@ try {
     // Slides com foto usam o quadro final das animações (o "menos movimento"
     // deles foi corrigido de propósito); os demais, o quadro parado.
     const input = { slide: deck.slides[i], themeId: deck.theme, fontId: deck.fontId, dynamicTheme: deck.dynamicTheme, index: i, noAnimate: !deck.slides[i].content.image_url };
-    const saved = join(SAVED, `${createHash("sha1").update(JSON.stringify(input)).digest("hex")}.png`);
+    const saved = join(SAVED, `${createHash("sha1").update(`${FILE ? "arquivo" : ""}${JSON.stringify(input)}`).digest("hex")}.png`);
     const thenPage = () => {
       if (!old.has(page)) old.set(page, openPage(browser, before.url).then((o) => o.page));
       return old.get(page)!;
     };
-    const shot = (p: Page) => p.screenshot({ type: "png" });
+    const draw = async (p: Page, wait = 0): Promise<Buffer> => {
+      if (FILE) return capture(p, input);
+      await show(p, input);
+      await p.waitForTimeout(wait);
+      return p.screenshot({ type: "png" });
+    };
     const compare = async (a: Buffer, b: Buffer) => (a.equals(b) ? 0 : difference(page, a, b));
     const [a0, b0] = await Promise.all([
-      existsSync(saved) ? readFileSync(saved) : thenPage().then(async (p) => (await show(p, input), shot(p))),
-      show(page, input).then(() => shot(page)),
+      existsSync(saved) ? readFileSync(saved) : thenPage().then((p) => draw(p)),
+      draw(page),
     ]);
     let a = a0, b = b0;
     let share = await compare(a, b);
     // Gráfico ainda se desenhando com a máquina ocupada: confere de novo antes de acusar.
     if (share > SAME) {
-      const then = await thenPage();
-      await show(then, input);
-      await page.waitForTimeout(1200);
-      [a, b] = await Promise.all([shot(then), shot(page)]);
+      [a, b] = await Promise.all([thenPage().then((p) => draw(p, 1200)), draw(page, 1200)]);
       share = await compare(a, b);
     }
     writeFileSync(saved, a);

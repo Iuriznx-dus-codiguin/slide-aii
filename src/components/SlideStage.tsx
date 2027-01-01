@@ -18,8 +18,7 @@ import { useEffect, useRef, useState } from "react";
 import { motion, AnimatePresence, LayoutGroup } from "framer-motion";
 import { SlideRenderer, type SlideData } from "@/components/SlideRenderer";
 import { ChoreographyProvider, NEUTRAL_CHOREOGRAPHY, useSlideChoreography, type ChoreographyName, type AnimationIntent } from "@/lib/slideChoreography";
-import { DECK_DYNAMIC_TRANSITION_CONFIG, pickTransition, getTransitionConfig, REDUCED_MOTION_TRANSITION_CONFIG, type SlideTransition } from "@/lib/slideTransitions";
-import type { NarrativeAct } from "@/components/CinematicHUD";
+import { DECK_DYNAMIC_TRANSITION_CONFIG, getTransitionConfig, REDUCED_MOTION_TRANSITION_CONFIG, transitionOf } from "@/lib/slideTransitions";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 import type { CreativeBrief } from "@/lib/creativeBrief";
 import { readDesign } from "../../supabase/functions/_shared/designModel.ts";
@@ -58,23 +57,15 @@ export const SlideStage = ({
   slideId, slide, themeId, fontId, dynamicTheme, idx, prevIdxRef, enableVideo = false, layoutGroupId, accent: accentProp, creativeBrief,
 }: SlideStageProps) => {
   const accent = accentProp ?? dynamicTheme?.accent ?? "#A855F7";
-  const transitionHint = slide?.content?.transition as SlideTransition | undefined;
   const choreoHint = slide?.content?.choreography as ChoreographyName | undefined;
   const animationIntent = slide?.content?.animation_intent as AnimationIntent | undefined;
-  const narrativeAct = slide?.content?.narrative_act as NarrativeAct | undefined;
   // Slide com a marca do modelo de design; sem ela, tudo segue como antes.
   const marked = !!readDesign(slide?.content);
 
   // Fase 3 (Motion Director): decide a transição a partir de narrative_act/
   // animation_intent (sempre presentes em conteúdo gerado por IA) e, quando
   // disponível, das restrições do Creative Brief. Ver src/lib/slideTransitions.tsx.
-  const slideTransition = pickTransition(idx, slide?.slide_type, transitionHint, {
-    narrativeAct,
-    animationIntent,
-    allowed: creativeBrief?.allowed_transitions as SlideTransition[] | undefined,
-    forbidden: creativeBrief?.forbidden_effects,
-    strict: marked,
-  });
+  const slideTransition = transitionOf(slide, idx, creativeBrief);
   const prefersReducedMotion = usePrefersReducedMotion();
   const cfg = prefersReducedMotion ? REDUCED_MOTION_TRANSITION_CONFIG
     : marked && slideTransition === "dynamic" ? DECK_DYNAMIC_TRANSITION_CONFIG

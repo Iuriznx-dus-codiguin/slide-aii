@@ -265,12 +265,15 @@ const KINDS: Record<Kind, [from: Record<string, number>, to: Record<string, numb
 export const delayOf = (order: number, energy: number) => 0.1 + order * (0.06 + energy * 0.012);
 export const durationOf = (energy: number) => 0.4 + energy * 0.06;
 
+/** Parado, só fica dito para que lado a peça cresce: é o que a exportação do PowerPoint lê. */
+const GROWS: Partial<Record<Kind, { "data-grow": "x" | "y" }>> = { growX: { "data-grow": "x" }, growY: { "data-grow": "y" } };
+
 /** Props de entrada e saída de um elemento, na ordem de leitura. */
 export function useEnter() {
   const { still, skin } = useDeck();
   const choreo = useChoreo();
   const arrival = useArrival();
-  return (order: number, role: ElementRole = "body", kind: Kind = "rise") => still ? {} : {
+  return (order: number, role: ElementRole = "body", kind: Kind = "rise") => still ? GROWS[kind] ?? {} : {
     initial: KINDS[kind][0],
     animate: KINDS[kind][1],
     exit: choreo.exitFor(role, order),
@@ -317,7 +320,7 @@ function useLinked() {
 }
 
 interface PieceProps extends Omit<HTMLMotionProps<"div">, "children"> {
-  /** Lugar da forma no slide (continuity.ts); sem ele, só entra animada. */
+  /** Lugar da forma no slide (continuity.ts); sem ele, só entra animada. Vai para `data-slot`: a exportação do PowerPoint separa as formas por ele. */
   slot?: string;
   order: number;
   role?: ElementRole;
@@ -331,7 +334,7 @@ export function Piece({ slot, order, role = "card", kind = "pop", style, ...rest
   const link = useLink(slot, dynamic && !still);
   const enter = useEnter();
   const linked = useLinked();
-  return <motion.div aria-hidden {...rest} {...(link ? linked(link, order, role, kind, style) : { ...enter(order, role, kind), style })} />;
+  return <motion.div aria-hidden data-slot={slot} {...rest} {...(link ? linked(link, order, role, kind, style) : { ...enter(order, role, kind), style })} />;
 }
 
 /** Para quem desenha a própria forma (a foto): as mesmas regras do Piece. */
@@ -378,7 +381,7 @@ export function Block({ slot, order, role = "card", kind = "rise", style = {}, a
   const link = useLink(slot, dynamic && !still);
   const enter = useEnter();
   const linked = useLinked();
-  if (!link) return <motion.div {...enter(order, role, kind)} className={className} {...rest} style={style as MotionStyle}>{art}{children}</motion.div>;
+  if (!link) return <motion.div data-slot={slot} {...enter(order, role, kind)} className={className} {...rest} style={style as MotionStyle}>{art}{children}</motion.div>;
   const { background, borderRadius, border, borderTop, boxShadow, ...layout } = style;
   const side = `calc(${widthOf(border)} * -1)`, top = `calc(${widthOf(borderTop ?? border)} * -1)`;
   // Cortar aqui esconderia a forma enquanto ela está maior que o lugar dela.
@@ -418,7 +421,7 @@ export function Ground({ fill, order, role = "card", kind, style, children, ...r
   }, [deck, fill]);
   const css = { background: fill, color: inner.p.ink, ...style };
   const content = <DeckProvider value={inner}>{children}</DeckProvider>;
-  if (order === undefined && (deck.still || !deck.dynamic)) return <motion.div {...rest} style={css as MotionStyle}>{content}</motion.div>;
+  if (order === undefined && (deck.still || !deck.dynamic)) return <motion.div data-slot="panel" {...rest} style={css as MotionStyle}>{content}</motion.div>;
   return <Block slot="panel" order={order ?? 0} role={role} kind={kind ?? (order === undefined ? "fade" : undefined)} {...rest} style={css}>{content}</Block>;
 }
 

@@ -17,7 +17,7 @@ const PX = INCH_PER_PX;
  * costuma ser um pouco mais larga, e sem folga uma linha a mais empurrava o
  * texto para baixo.
  */
-export function textBoxFor(block: TextBlock) {
+export function textBoxFor(block: TextBlock, lang = "pt-BR") {
   // Até 3 linhas (títulos, citações, rótulos): mantém as quebras da tela, para
   // a forma do texto não mudar com outra fonte. Parágrafos longos quebram
   // sozinhos no PowerPoint (editar texto com quebra forçada é ruim).
@@ -59,6 +59,7 @@ export function textBoxFor(block: TextBlock) {
       charSpacing: r.letterSpacing ? Math.round(r.letterSpacing * PT_PER_PX * 10) / 10 : undefined,
       transparency: r.alpha < 0.99 ? Math.round((1 - Math.max(0, r.alpha)) * 100) : undefined,
       softBreakBefore: r.breakBefore || undefined,
+      lang,
     },
   }));
   // Altura medida + folga: o PowerPoint não corta, mas a seleção fica certa.
@@ -74,6 +75,8 @@ export function textBoxFor(block: TextBlock) {
       h: Math.max(0.05, h * PX),
       rotate: block.tilt ? (block.tilt.deg + 360) % 360 : undefined,
       margin: 0,
+      // Sem isto o leitor de tela anuncia o texto como desenho.
+      isTextBox: true,
       valign: "top" as const,
       align: block.align,
       wrap: !keepLines,

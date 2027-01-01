@@ -33,6 +33,7 @@ import { FONTS, type ThemeColors } from "@/lib/slugify";
 import { slideFontsReady } from "@/lib/slideFonts";
 import type { CreativeBrief } from "@/lib/creativeBrief";
 import { throwIfAborted } from "@/lib/exportFiles";
+import { readDesign } from "../../supabase/functions/_shared/designModel.ts";
 import { imageUrlsOf } from "../../supabase/functions/_shared/sceneMedia.ts";
 
 export const SLIDE_W = 1920;
@@ -102,6 +103,8 @@ export interface TextBlock {
   lines: TextLine[];
   /** Texto torto: as medidas acima são do texto reto, girado `deg` graus (sentido horário) em torno deste ponto. */
   tilt?: { deg: number; x: number; y: number };
+  /** Posição do elemento no slide: a ordem de leitura. */
+  order?: number;
 }
 
 export interface CaptureOptions {
@@ -113,6 +116,8 @@ export interface CaptureOptions {
   collectText?: boolean;
   /** Pinta o slide SEM o texto (fica só no que foi medido). */
   hideText?: boolean;
+  /** Mexe no clone do slide antes da pintura (as formas que viram objetos no PowerPoint saem dele). */
+  prepare?: (root: HTMLElement) => void;
   render?: SceneRenderOptions;
 }
 
@@ -147,7 +152,7 @@ export function primaryFamily(stack: string): string {
   return first.replace(/^['"]|['"]$/g, "") || "Calibri";
 }
 
-function cssColorToHex(color: string): { hex: string; alpha: number } {
+export function cssColorToHex(color: string): { hex: string; alpha: number } {
   const m = color.match(/rgba?\(([^)]+)\)/i);
   if (!m) {
     const h = color.match(/^#([0-9a-f]{6})/i);
@@ -269,6 +274,8 @@ async function waitImages(root: HTMLElement, timeoutMs: number): Promise<void> {
         img.addEventListener("load", () => res(), { once: true });
         img.addEventListener("error", () => res(), { once: true });
       })))), timeoutMs);
+  // No clone a imagem ainda pode estar chegando: quem falhou fica anotado aqui.
+  for (const img of imgs) if (!img.naturalWidth) img.dataset.broken = "";
 }
 
 /** Resolve quando o DOM do slide fica `quietMs` sem mudar (estado assíncrono, medições). */
@@ -611,11 +618,13 @@ export function extractTextBlocks(root: HTMLElement): TextBlock[] {
     return { x: r.left + r.width / 2 - origin.left, y: r.top + r.height / 2 - origin.top };
   };
   const blocks: TextBlock[] = [];
+  const all = Array.from(root.querySelectorAll("*"));
   for (const [block, nodes] of groups) {
     const { deg, turned } = tiltOf(block, win, root);
+    const order = all.indexOf(block);
     if (!turned.length) {
       const found = measure(block, nodes);
-      if (found) blocks.push(found);
+      if (found) blocks.push({ ...found, order });
       continue;
     }
     // Girado, cada palavra só informa o retângulo em volta dela: mede o texto
@@ -630,7 +639,7 @@ export function extractTextBlocks(root: HTMLElement): TextBlock[] {
     const dx = seen.x - straight.x;
     const dy = seen.y - straight.y;
     const move = <T extends { x: number; y: number }>(box: T): T => ({ ...box, x: box.x + dx, y: box.y + dy });
-    blocks.push({ ...move(found), lines: found.lines.map(move), tilt: { deg, ...seen } });
+    blocks.push({ ...move(found), lines: found.lines.map(move), tilt: { deg, ...seen }, order });
   }
   return blocks;
 }
@@ -638,6 +647,29 @@ export function extractTextBlocks(root: HTMLElement): TextBlock[] {
 function sameStyle(a: Omit<TextRun, "text">, b: Omit<TextRun, "text">): boolean {
   return a.color === b.color && a.alpha === b.alpha && a.bold === b.bold && a.italic === b.italic && a.underline === b.underline
     && a.strike === b.strike && a.fontSize === b.fontSize && a.fontFamily === b.fontFamily && a.letterSpacing === b.letterSpacing;
+}
+
+/** Estilos da caixa do desenho, que não dizem nada sobre o que está dentro dela. */
+const BOX_STYLE = /^(margin|inset|(top|right|bottom|left|transform|rotate|scale|translate|opacity)$)/;
+
+/**
+ * O html2canvas pinta cada SVG como imagem, com todo o estilo copiado para
+ * dentro: margem, giro e opacidade valiam para o elemento e de novo na cópia (o
+ * ícone com margem saía cortado; a figura girada, reta). Numa folha de estilos,
+ * a regra vale para o elemento e fica fora da cópia.
+ */
+export function styleDrawingsOnce(root: HTMLElement): void {
+  const doc = root.ownerDocument;
+  const rules: string[] = [];
+  for (const svg of root.querySelectorAll<SVGSVGElement>("svg")) {
+    const own = Array.from(svg.style).filter((name) => BOX_STYLE.test(name));
+    if (svg.ownerSVGElement || !own.length) continue;
+    const moved = own.map((name) => `${name}: ${svg.style.getPropertyValue(name)} !important;`);
+    own.forEach((name) => svg.style.removeProperty(name));
+    svg.dataset.drawing = `${rules.length}`;
+    rules.push(`svg[data-drawing="${rules.length}"] { ${moved.join(" ")} }`);
+  }
+  if (rules.length) doc.head.append(Object.assign(doc.createElement("style"), { textContent: rules.join("\n") }));
 }
 
 /** Esconde o texto HTML no clone (o PPTX o recoloca como caixa editável). */
@@ -808,6 +840,9 @@ export async function createSlideRasterizer(
             // senão a quebra de linha sai medida com a fonte reserva.
             void cloneDoc.body?.offsetHeight;
             await loadFonts([cloneDoc], specs, 4000);
+            opts.prepare?.(cloneEl);
+            // Nas apresentações antigas o arquivo segue como sempre foi.
+            if (readDesign(slide.content)) styleDrawingsOnce(cloneEl);
             replaceObjectFit(cloneEl);
             if (opts.collectText) text = extractTextBlocks(cloneEl);
             if (opts.hideText) hideHtmlText(cloneEl);

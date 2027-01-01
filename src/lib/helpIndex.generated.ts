@@ -916,7 +916,11 @@ export const HELP_INDEX: HelpIndexEntry[] = [
       "fonte",
       "trocada",
       "layout",
-      "animação"
+      "animação",
+      "transição",
+      "transformar",
+      "morph",
+      "vídeo"
     ]
   },
   {
@@ -1156,7 +1160,9 @@ export const HELP_INDEX: HelpIndexEntry[] = [
       "magic move",
       "transição",
       "animação",
-      "continuidade"
+      "continuidade",
+      "transformar",
+      "morph"
     ]
   },
   {
@@ -1225,6 +1231,7 @@ export const HELP_INDEX: HelpIndexEntry[] = [
     "keywords": [
       "imagem",
       "foto",
+      "vídeo",
       "trocar imagem",
       "galeria",
       "pexels",

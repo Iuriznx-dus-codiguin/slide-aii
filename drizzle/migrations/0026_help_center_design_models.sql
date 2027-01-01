@@ -35,6 +35,7 @@ VALUES ($ha$classico-vs-magic-move$ha$, $ha$Clássico ou Magic Move — qual ani
 | Como é | Transições tradicionais entre slides | Elementos mudam de posição, escala e forma entre slides |
 | Indicado para | Apresentações formais, bancas, leitura linear | Narrativas visuais, lançamentos, pitches |
 | Desempenho | Leve em qualquer computador | Pede um computador com boa capacidade gráfica |
+| No PowerPoint exportado | A transição mais parecida com a da tela | A transição **Transformar** |
 
 ## Como escolher
 
@@ -1013,22 +1014,29 @@ ON CONFLICT (slug) DO UPDATE SET title = EXCLUDED.title, category = EXCLUDED.cat
     IS DISTINCT FROM (EXCLUDED.title, EXCLUDED.category, EXCLUDED.content_md, EXCLUDED.keywords, true);
 
 INSERT INTO public.help_articles (slug, title, category, content_md, keywords, is_published)
-VALUES ($ha$slide-dinamico$ha$, $ha$O que é o Slide Dinâmico (Magic Move)$ha$, $ha$editor$ha$, $ha$No **Slide Dinâmico**, título e imagem principal "viajam" de um slide para o outro — mudam de posição, tamanho e forma — em vez de a tela simplesmente trocar. O efeito dá continuidade à narrativa e acabamento de apresentação premium.
+VALUES ($ha$slide-dinamico$ha$, $ha$O que é o Slide Dinâmico (Magic Move)$ha$, $ha$editor$ha$, $ha$No **Slide Dinâmico**, os elementos passam de um slide para o outro em vez de a tela simplesmente trocar. Título, número em destaque, fotos, cartões e as formas dos diagramas mudam de lugar, tamanho e cor até a posição nova. O que é novo no slide entra em seguida, na ordem de leitura.
 
 ## Como ativar
 
-- **Na geração:** deixe ligada a opção **Slide Dinâmico (Magic Move)** no formulário. O motor planeja a apresentação para aproveitar o efeito.
+- **Na geração:** deixe ligada a opção **Slide Dinâmico (Magic Move)** no formulário. O motor planeja slides seguidos com os mesmos itens para aproveitar o efeito.
 - **No editor:** na aba **Animação**, escolha a transição de cada slide.
 
 ## Quando funciona melhor
 
+- Slides seguidos que falam dos mesmos itens: etapas, indicadores, categorias. Com o **mesmo nome** nos dois slides, o cartão ou a barra vai de um para o outro.
 - Slides seguidos com a mesma imagem ou com títulos curtos e relacionados.
 - Telas grandes e computadores com boa capacidade gráfica.
+
+Apresentações criadas antes desta mudança continuam com o movimento que já tinham: título, imagem principal e número.
+
+## No PowerPoint
+
+O arquivo exportado leva o mesmo efeito com a transição **Transformar**. Veja [O PowerPoint exportado ficou diferente do editor](/ajuda/pptx-diferente-do-editor).
 
 ## Quando preferir o clássico
 
 Em computadores antigos ou em bancas e avaliações formais, transições clássicas são mais leves e sóbrias. Veja [Clássico ou Magic Move](/ajuda/classico-vs-magic-move).
-$ha$, ARRAY[$ha$dinâmico$ha$, $ha$dynamic$ha$, $ha$magic move$ha$, $ha$transição$ha$, $ha$animação$ha$, $ha$continuidade$ha$]::text[], true)
+$ha$, ARRAY[$ha$dinâmico$ha$, $ha$dynamic$ha$, $ha$magic move$ha$, $ha$transição$ha$, $ha$animação$ha$, $ha$continuidade$ha$, $ha$transformar$ha$, $ha$morph$ha$]::text[], true)
 ON CONFLICT (slug) DO UPDATE SET title = EXCLUDED.title, category = EXCLUDED.category, content_md = EXCLUDED.content_md,
   keywords = EXCLUDED.keywords, is_published = true, updated_at = now()
   WHERE (help_articles.title, help_articles.category, help_articles.content_md, help_articles.keywords, help_articles.is_published)
@@ -1069,6 +1077,10 @@ VALUES ($ha$trocar-imagem$ha$, $ha$Como trocar a imagem de um slide$ha$, $ha$edi
 
 Um slide com foto, sem diagrama, gráfico, cartões ou número em destaque, pode ter até **quatro fotos**. Na aba **Imagem**, em **Fotos da galeria**, adicione a foto, informe a busca e a legenda e use **Buscar foto**.
 
+## Vídeo no lugar da foto
+
+Na aba **Imagem**, **Buscar vídeo** procura no Pexels um vídeo curto para o mesmo termo da foto. Ele toca sem som ao apresentar no computador. No celular, no PDF e no PowerPoint aparece a imagem de capa do vídeo. Para voltar à foto, use **Usar só a imagem**.
+
 ## Custo e limites
 
 Trocar imagens **não consome créditos**. Imagens por IA pedidas no editor têm limite de **15 por hora** por conta, e exigem plano ativo ou créditos disponíveis.
@@ -1084,7 +1096,7 @@ Veja [Direitos sobre as apresentações e uso comercial](/ajuda/direitos-autorai
 
 - [Imagens não carregam ou saem borradas](/ajuda/problemas-imagem)
 - [Fotos ou imagens geradas por IA](/ajuda/imagens-ia-vs-pexels)
-$ha$, ARRAY[$ha$imagem$ha$, $ha$foto$ha$, $ha$trocar imagem$ha$, $ha$galeria$ha$, $ha$pexels$ha$, $ha$ia$ha$, $ha$link$ha$, $ha$url$ha$, $ha$banner$ha$]::text[], true)
+$ha$, ARRAY[$ha$imagem$ha$, $ha$foto$ha$, $ha$vídeo$ha$, $ha$trocar imagem$ha$, $ha$galeria$ha$, $ha$pexels$ha$, $ha$ia$ha$, $ha$link$ha$, $ha$url$ha$, $ha$banner$ha$]::text[], true)
 ON CONFLICT (slug) DO UPDATE SET title = EXCLUDED.title, category = EXCLUDED.category, content_md = EXCLUDED.content_md,
   keywords = EXCLUDED.keywords, is_published = true, updated_at = now()
   WHERE (help_articles.title, help_articles.category, help_articles.content_md, help_articles.keywords, help_articles.is_published)
@@ -1116,7 +1128,7 @@ VALUES ($ha$exportar-pdf-pptx$ha$, $ha$Como exportar em PDF, PowerPoint ou image
 
 | Formato | O que gera | Observações |
 | --- | --- | --- |
-| **PowerPoint (.pptx)** | Arquivo editável no PowerPoint, Keynote ou Google Slides | Animações avançadas viram estáticas; veja [PPTX diferente do editor](/ajuda/pptx-diferente-do-editor) |
+| **PowerPoint (.pptx)** | Arquivo editável no PowerPoint, Keynote ou Google Slides | Leva as transições entre slides e a entrada dos elementos; vídeos viram imagem. Veja [PPTX diferente do editor](/ajuda/pptx-diferente-do-editor) |
 | **PDF (alta fidelidade)** | Um slide por página, com a paleta e as fontes da apresentação | Ideal para enviar, imprimir e arquivar |
 | **Imagem (.png)** | Imagem do slide que está na tela | Funciona no visualizador: abra o slide desejado e exporte |
 
@@ -1157,17 +1169,30 @@ ON CONFLICT (slug) DO UPDATE SET title = EXCLUDED.title, category = EXCLUDED.cat
     IS DISTINCT FROM (EXCLUDED.title, EXCLUDED.category, EXCLUDED.content_md, EXCLUDED.keywords, true);
 
 INSERT INTO public.help_articles (slug, title, category, content_md, keywords, is_published)
-VALUES ($ha$pptx-diferente-do-editor$ha$, $ha$O PowerPoint exportado ficou diferente do editor$ha$, $ha$exportacao$ha$, $ha$## Por que acontece
+VALUES ($ha$pptx-diferente-do-editor$ha$, $ha$O PowerPoint exportado ficou diferente do editor$ha$, $ha$exportacao$ha$, $ha$## O que vai para o PowerPoint editável
 
-O PowerPoint não suporta todos os recursos do SlideAI: animações de elementos, alguns efeitos de composição e fontes que não estão instaladas no computador que abre o arquivo.
+- **Textos** em caixas editáveis.
+- **Cartões, painéis, barras e fotos** como objetos separados: dá para mover, mudar a cor ou apagar.
+- **Transições:** o Slide Dinâmico usa a transição **Transformar**, que leva títulos, cartões e fotos de um slide para o outro. O modo clássico usa a transição do PowerPoint mais parecida com a da tela.
+- **Entrada dos elementos** na ordem de leitura, sem precisar clicar.
+
+Em apresentações mais antigas, só os textos e as transições vão separados; o resto do desenho entra como imagem.
+
+O **Transformar** existe no Microsoft 365 e no PowerPoint 2019 ou mais novo. Em versões anteriores e em outros programas, a troca aparece como um fade.
+
+## O que não vai
+
+- Números contando, linhas que se desenham e o zoom lento das fotos: aparecem prontos.
+- Vídeos: entra a imagem de capa.
+- Ícones e desenhos menores ficam como imagem.
 
 ## Como reduzir as diferenças
 
 1. **Fontes trocadas:** instale as fontes da apresentação (são do Google Fonts, gratuitas) ou abra o arquivo no Google Slides, que as carrega sozinho. Sem elas, o PowerPoint usa outra letra, às vezes mais larga, e o texto pode mudar de linha ou encostar na foto.
 2. Prefira o **PDF** quando o objetivo é apenas distribuir: o visual é fiel.
 3. Ajuste posições pontuais direto no PowerPoint.
-4. Para apresentar com o visual completo e as animações, use o **link publicado**.
-$ha$, ARRAY[$ha$pptx$ha$, $ha$powerpoint$ha$, $ha$diferente$ha$, $ha$fonte$ha$, $ha$trocada$ha$, $ha$layout$ha$, $ha$animação$ha$]::text[], true)
+4. Para apresentar com todas as animações e os vídeos, use o **link publicado**.
+$ha$, ARRAY[$ha$pptx$ha$, $ha$powerpoint$ha$, $ha$diferente$ha$, $ha$fonte$ha$, $ha$trocada$ha$, $ha$layout$ha$, $ha$animação$ha$, $ha$transição$ha$, $ha$transformar$ha$, $ha$morph$ha$, $ha$vídeo$ha$]::text[], true)
 ON CONFLICT (slug) DO UPDATE SET title = EXCLUDED.title, category = EXCLUDED.category, content_md = EXCLUDED.content_md,
   keywords = EXCLUDED.keywords, is_published = true, updated_at = now()
   WHERE (help_articles.title, help_articles.category, help_articles.content_md, help_articles.keywords, help_articles.is_published)

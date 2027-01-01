@@ -20,7 +20,7 @@ function ShapePanel() {
   const { p } = useDeck();
   const { place } = useSlot("photo");
   return (
-    <motion.div aria-hidden className="relative h-full overflow-hidden" {...place(1, "decoration", "fade", { background: `linear-gradient(135deg, ${p.accent}, ${p.accent2})` })}>
+    <motion.div aria-hidden data-slot="photo" className="relative h-full overflow-hidden" {...place(1, "decoration", "fade", { background: `linear-gradient(135deg, ${p.accent}, ${p.accent2})` })}>
       <svg viewBox="0 0 600 600" preserveAspectRatio="xMidYMid slice" className="absolute inset-0 h-full w-full">
         {[250, 190, 130, 70].map((r, i) => <circle key={r} cx={420} cy={330} r={r} fill="none" stroke={p.onAccent} strokeOpacity={0.24 + i * 0.12} strokeWidth={3} />)}
         <circle cx={420} cy={330} r={18} fill={p.onAccent} />

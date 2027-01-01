@@ -28,7 +28,7 @@ export async function serve(root = ROOT, name = "atual"): Promise<{ server: Vite
     resolve: { alias: { "@": join(root, "src") }, dedupe: ["react", "react-dom"] },
     css: { postcss: root },
     server: { host: "127.0.0.1", port: 0, hmr: false, watch: null, fs: { strict: false } },
-    optimizeDeps: { entries: ["scripts/deck-bench/page.tsx", "scripts/deck-bench/motion.tsx"].filter((f) => existsSync(join(root, f))) },
+    optimizeDeps: { entries: ["scripts/deck-bench/page.tsx", "scripts/deck-bench/motion.tsx", "scripts/deck-bench/pptx.tsx"].filter((f) => existsSync(join(root, f))) },
   });
   await server.listen();
   const address = server.httpServer?.address();
@@ -94,6 +94,10 @@ export async function pool<T>(items: T[], size: number, open: () => Promise<{ pa
 
 export const show = (page: Page, input: unknown) =>
   page.evaluate((v) => (window as unknown as { bench: { show(i: unknown): Promise<void> } }).bench.show(v), input);
+
+/** O slide como sai no PDF e nas imagens. */
+export const capture = async (page: Page, input: unknown, hideText = false) =>
+  Buffer.from((await page.evaluate(([v, h]) => (window as unknown as { bench: { capture(i: unknown, h: unknown): Promise<string> } }).bench.capture(v, h), [input, hideText])).split(",")[1], "base64");
 
 export interface TextItem {
   text: string;

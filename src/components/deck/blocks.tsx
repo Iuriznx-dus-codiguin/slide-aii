@@ -103,7 +103,7 @@ export function Photo({ url, alt = "", order = 1, radius, slot = "photo", classN
   const video = enableVideo && !still && slot === "photo" ? videoOf(c) : null;
   return (
     <motion.div
-      data-photo=""
+      data-photo="" data-slot={slot}
       className={`relative overflow-hidden ${className}`}
       {...place(order, "image", "fade", { borderRadius: u(radius ?? skin.photoRadius), ...skin.photoStyle, ...style } as MotionStyle)}
     >
@@ -133,14 +133,14 @@ export function Marker({ size, color, slot }: { size: number; color: string; /**
     return <Piece slot={slot} order={0} kind="fade" style={{ ...box, ...(dash ? { width: u(size * 0.7), height: u(3), marginTop: fs(size * 0.68, 18) } : {}), borderRadius: u(skin.marker === "dot" ? size * 0.17 : skin.marker === "diamond" ? 3 : 0), rotate: skin.marker === "diamond" ? 45 : 0 } as MotionStyle} />;
   }
   switch (skin.marker) {
-    case "diamond": return <span aria-hidden style={{ ...box, borderRadius: u(3), transform: "rotate(45deg)" }} />;
-    case "dot": return <span aria-hidden style={{ ...box, borderRadius: "50%" }} />;
-    case "dash": return <span aria-hidden style={{ ...box, width: u(size * 0.7), height: u(3), marginTop: fs(size * 0.68, 18) }} />;
-    case "square": return <span aria-hidden style={box} />;
+    case "diamond": return <span aria-hidden data-slot={slot} style={{ ...box, borderRadius: u(3), transform: "rotate(45deg)" }} />;
+    case "dot": return <span aria-hidden data-slot={slot} style={{ ...box, borderRadius: "50%" }} />;
+    case "dash": return <span aria-hidden data-slot={slot} style={{ ...box, width: u(size * 0.7), height: u(3), marginTop: fs(size * 0.68, 18) }} />;
+    case "square": return <span aria-hidden data-slot={slot} style={box} />;
     case "arrow":
     case "check":
       return (
-        <svg aria-hidden viewBox="0 0 20 20" style={{ flexShrink: 0, width: u(size * 0.72), height: u(size * 0.72), marginTop: fs(size * 0.34, 9) }}>
+        <svg aria-hidden data-slot={slot} viewBox="0 0 20 20" style={{ flexShrink: 0, width: u(size * 0.72), height: u(size * 0.72), marginTop: fs(size * 0.34, 9) }}>
           <path d={skin.marker === "arrow" ? "M3 10h13M11 4.5 16.5 10 11 15.5" : "M3 10.5 8 15.5 17 5.5"} fill="none" stroke={color} strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
       );

@@ -7,6 +7,7 @@ import { createRoot } from "react-dom/client";
 import { MotionConfig } from "framer-motion";
 import "../../src/index.css";
 import { SlideRendererWithChoreo } from "../../src/components/SlideRendererWithChoreo";
+import { createSlideRasterizer, type SlideRasterizer } from "../../src/lib/exportRaster";
 import { ensureSlideFonts, slideFontsReady } from "../../src/lib/slideFonts";
 
 export interface BenchSlide {
@@ -51,4 +52,17 @@ async function show(input: BenchSlide) {
   await sleep(90);
 }
 
-(window as unknown as { bench: { show: typeof show } }).bench = { show };
+let session: { look: string; raster: SlideRasterizer } | null = null;
+
+/** O mesmo slide como sai no PDF e nas imagens (`hideText`: só o desenho). */
+async function capture({ slide, index, themeId, fontId, dynamicTheme }: BenchSlide, hideText = false) {
+  const look = { themeId, fontId, dynamicTheme, creativeBrief: null };
+  if (session?.look !== JSON.stringify(look)) {
+    session?.raster.dispose();
+    session = { look: JSON.stringify(look), raster: await createSlideRasterizer(look, [slide]) };
+  }
+  const { canvas } = await session.raster.capture(slide, index, { scale: devicePixelRatio, background: "#000000", hideText });
+  return canvas.toDataURL("image/png");
+}
+
+(window as unknown as { bench: unknown }).bench = { show, capture };
