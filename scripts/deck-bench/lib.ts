@@ -212,6 +212,23 @@ export const misfits = (page: Page): Promise<string[]> => page.evaluate(() =>
     return off > 0.02 ? [`caixa de ${Math.round(r.width)} × ${Math.round(r.height)}, desenho para ${Math.round(width)} × ${Math.round(height)}`] : [];
   }));
 
+/** Rótulos de blocos lado a lado, do mesmo tamanho, que não ficam na mesma linha. */
+export const crooked = (page: Page): Promise<string[]> => page.evaluate(() => {
+  const labels = [...document.querySelectorAll<HTMLElement>("#stage h3")].map((el) => {
+    // O maior bloco que só tem este rótulo; quem só agrupa (display: contents) não tem caixa.
+    let cell: HTMLElement = el;
+    for (let up = el.parentElement; up?.querySelectorAll("h3").length === 1; up = up.parentElement) if (up.offsetHeight) cell = up;
+    return { text: el.textContent!.trim().slice(0, 24), at: el.getBoundingClientRect(), cell: cell.getBoundingClientRect(), box: el.closest("[data-box]") };
+  });
+  const apart = (a: number, b: number) => Math.abs(a - b) > 2;
+  return labels.flatMap((a, i) => {
+    const b = labels.slice(i + 1).find((o) => o.box === a.box && !apart(o.cell.top, a.cell.top) && !apart(o.cell.bottom, a.cell.bottom)
+      // Centrado dentro da própria forma também é alinhado.
+      && apart(o.at.top, a.at.top) && apart(o.at.top + o.at.bottom, a.at.top + a.at.bottom));
+    return b ? [`"${a.text}" e "${b.text}": ${Math.round(Math.abs(a.at.top - b.at.top))}px`] : [];
+  }).slice(0, 1);
+});
+
 const HIDE_TEXT = `#stage * { color: transparent !important; -webkit-text-fill-color: transparent !important; text-shadow: none !important; }
   #stage svg text, #stage svg tspan { fill: transparent !important; }`;
 

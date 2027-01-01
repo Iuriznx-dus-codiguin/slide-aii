@@ -211,6 +211,7 @@ sem imagens × textos curtos e longos; 680 slides por modelo).
 | Texto abaixo do contraste AA (4,5; 3,0 para texto grande) | 109 casos | 0 |
 | Texto de conteúdo com menos de 26 px em 1920 (13 pt) ou fonte com menos de 20 px (10 pt) | 1.114 casos | 0 |
 | Mesmo arranjo em slides seguidos | 12 casos | 0 |
+| Rótulos de cartões vizinhos fora da mesma linha | 25 em 680 slides, na primeira versão destes modelos | 0 |
 | O mesmo conteúdo nos sete tipos do Estúdio | um desenho só | sete desenhos |
 | Apresentações antigas na tela | — | 1.020 de 1.020 slides idênticos aos da versão 456626a |
 | Apresentações antigas no arquivo, fora os slides com foto | — | 306 de 306 idênticos |

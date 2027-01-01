@@ -11,7 +11,7 @@ import { photoOf, type DeckDiagram } from "../../../supabase/functions/_shared/a
 import { formatChartValue } from "../../../supabase/functions/_shared/chartSpec.ts";
 import { mixColors, toneOn, type DeckPalette, type Tone } from "../../../supabase/functions/_shared/palette.ts";
 import { analyzeItems, type SceneVisual, type VisualItem } from "../../../supabase/functions/_shared/visualBlock.ts";
-import { atLeast, Card, textScale } from "./blocks";
+import { atLeast, Card, paired, textScale } from "./blocks";
 import { itemSlot } from "./continuity";
 import { Block, Enter, fs, gap, Mark, Piece, room, T, u, useBox, useDeck, useDraw, useEnter } from "./kit";
 
@@ -75,11 +75,11 @@ function Node({ order, i, className = "", style, ...badge }: BadgeProps & { orde
   );
 }
 
-function Arrow({ order, down, size = 52 }: { order: number; down?: boolean; size?: number }) {
+function Arrow({ order, down, size = 52, style }: { order: number; down?: boolean; size?: number; style?: CSSProperties }) {
   const { p } = useDeck();
   const draw = useDraw();
   return (
-    <svg aria-hidden viewBox="0 0 40 40" className="self-center justify-self-center" style={{ width: gap(size), height: gap(size), flexShrink: 0 }}>
+    <svg aria-hidden viewBox="0 0 40 40" className="self-center justify-self-center" style={{ width: gap(size), height: gap(size), flexShrink: 0, ...style }}>
       <motion.path d={down ? "M20 5V33M31 22 20 33 9 22" : "M5 20H33M22 9 33 20 22 31"} fill="none" stroke={p.accent} strokeWidth={3.4} strokeLinecap="round" strokeLinejoin="round" {...draw(order, 0.4)} />
     </svg>
   );
@@ -156,6 +156,9 @@ function Timeline({ items, order, tall }: DrawProps) {
   );
 }
 
+/** Seta entre cartões de uma fileira de `paired`: no meio das duas faixas. */
+const BOTH: CSSProperties = { gridRow: "span 2" };
+
 function ProcessFlow({ items, order, tall }: DrawProps) {
   const { c, skin } = useDeck();
   const n = items.length;
@@ -163,19 +166,20 @@ function ProcessFlow({ items, order, tall }: DrawProps) {
   const number = (i: number) => (items[i].icon ? undefined : i + 1);
   if (!single) {
     const columns = tall ? 2 : 3;
+    // Com foto sobra menos altura: o número vai ao lado do texto.
+    const flat = tall && !!photoOf(c);
     return (
-      <div data-box="" className="grid h-full min-h-0" style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`, gridAutoRows: atLeast(tall ? 230 : 290), alignContent: "center", gap: gap(skin.space ?? 26) }}>
-        {/* Com foto sobra menos altura: o número vai ao lado do texto. */}
-        {items.map((item, i) => <Card key={i} item={item} i={i} order={order + i} number={number(i)} size={textScale(items, columns)} flat={tall && !!photoOf(c)} />)}
+      <div data-box="" className="grid h-full min-h-0" style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`, ...(flat ? { gridAutoRows: atLeast(180) } : paired(tall ? 70 : 90, Math.ceil(n / columns))), alignContent: "center", gap: gap(skin.space ?? 26) }}>
+        {items.map((item, i) => <Card key={i} item={item} i={i} order={order + i} number={number(i)} size={textScale(items, columns)} flat={flat} lined={!flat} style={flat ? { alignItems: "flex-start" } : undefined} />)}
       </div>
     );
   }
   return (
-    <div data-box="" className="grid h-full min-h-0" style={tall ? { alignContent: "center", rowGap: u(8) } : { gridTemplateColumns: Array(n).fill("minmax(0, 1fr)").join(" auto "), gridTemplateRows: atLeast(420), alignContent: "center", columnGap: u(16) }}>
+    <div data-box="" className="grid h-full min-h-0" style={tall ? { alignContent: "center", rowGap: u(8) } : { gridTemplateColumns: Array(n).fill("minmax(0, 1fr)").join(" auto "), ...paired(170), alignContent: "center", columnGap: u(16) }}>
       {items.map((item, i) => (
         <div key={i} className="contents">
-          {i > 0 && <Arrow order={order + i} down={tall} size={tall ? 40 : 52} />}
-          <Card item={item} i={i} order={order + i} number={number(i)} size={textScale(items, tall ? 2 : n)} flat={tall} style={tall ? { paddingBlock: gap(24) } : undefined} />
+          {i > 0 && <Arrow order={order + i} down={tall} size={tall ? 40 : 52} style={tall ? undefined : BOTH} />}
+          <Card item={item} i={i} order={order + i} number={number(i)} size={textScale(items, tall ? 2 : n)} flat={tall} lined={!tall} style={tall ? { paddingBlock: gap(24) } : undefined} />
         </div>
       ))}
     </div>
@@ -340,11 +344,11 @@ function Loop({ items, order }: DrawProps) {
   return (
     <div className="flex h-full min-h-0 flex-col justify-center">
     <div ref={ref} className="relative min-h-0 flex-1" style={{ maxHeight: u(620) }}>
-      <div data-box="" className="absolute inset-x-0 top-0 grid" style={{ bottom: pct(foot, h), gridTemplateColumns: Array(n).fill("minmax(0, 1fr)").join(" auto "), columnGap: u(14) }}>
+      <div data-box="" className="absolute inset-x-0 top-0 grid" style={{ bottom: pct(foot, h), gridTemplateColumns: Array(n).fill("minmax(0, 1fr)").join(" auto "), ...paired("1fr"), columnGap: u(14) }}>
         {items.map((item, i) => (
           <div key={i} className="contents">
-            {i > 0 && <Arrow order={order + i} />}
-            <Card item={item} i={i} order={order + i} size={textScale(items, n)} number={item.icon ? undefined : i + 1} />
+            {i > 0 && <Arrow order={order + i} style={BOTH} />}
+            <Card item={item} i={i} order={order + i} size={textScale(items, n)} number={item.icon ? undefined : i + 1} lined />
           </div>
         ))}
       </div>
@@ -530,15 +534,20 @@ function Sides({ items, order, tall }: DrawProps) {
   const { p, skin } = useDeck();
   const fills = [p.surface2, p.accent, p.accent2];
   const [label, detail] = textScale(items, tall ? 1.6 : items.length).map((v) => v * (tall ? 1.1 : 1.3));
+  // Lado a lado, o conteúdo fica no meio do bloco, e ícone e texto dividem as
+  // faixas da grade: começam na mesma linha em todos os lados.
+  const signs = items.some((i) => sceneIcon(i.icon)) ? 1 : 0;
+  const space = `minmax(${gap(44)}, ${u(130)})`;
+  const side: CSSProperties = tall ? { padding: `${gap(32)} ${u(60)}` } : { padding: `0 ${u(60)}`, display: "grid", gridRow: "1 / -1", gridTemplateRows: "subgrid", alignContent: "center" };
   return (
-    <div data-box="" className="grid h-full min-h-0" style={tall ? { gridAutoRows: "minmax(auto, 1fr)", gap: gap(skin.space ?? 26) } : { gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))`, gridTemplateRows: atLeast(500), alignContent: "center", gap: gap(skin.space ?? 26) }}>
+    <div data-box="" className="grid h-full min-h-0" style={tall ? { gridAutoRows: "minmax(auto, 1fr)", gap: gap(skin.space ?? 26) } : { gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))`, gridTemplateRows: `${space} repeat(${signs + 1}, max-content) ${space}`, alignContent: "center", columnGap: gap(skin.space ?? 26) }}>
       {items.map((item, i) => {
         const tone = toneOn(fills[i % 3], p);
         const Icon = sceneIcon(item.icon);
         return (
-          <Block key={i} data-b="" slot={itemSlot(i)} order={order + i} className={`flex justify-center ${tall && Icon ? "items-center" : "flex-col"}`} style={{ background: tone.bg, borderRadius: u(skin.radius), padding: `${gap(tall ? 32 : 44)} ${u(60)}`, gap: gap(tall ? 44 : 24) }}>
-            {Icon && <Mark><Icon aria-hidden color={tone.accent} strokeWidth={1.6} style={{ width: gap(84), height: gap(84), flexShrink: 0 }} /></Mark>}
-            <Words item={item} tone={tone} size={label} detail={detail} style={{ gap: gap(tall ? 12 : 20), flex: tall && Icon ? 1 : undefined }} />
+          <Block key={i} data-b="" slot={itemSlot(i)} order={order + i} className={`flex justify-center ${tall && Icon ? "items-center" : "flex-col"}`} style={{ background: tone.bg, borderRadius: u(skin.radius), gap: gap(tall ? 44 : 24), ...side }}>
+            {Icon && <div style={{ gridRow: 2 }}><Mark><Icon aria-hidden color={tone.accent} strokeWidth={1.6} style={{ width: gap(84), height: gap(84), flexShrink: 0 }} /></Mark></div>}
+            <Words item={item} tone={tone} size={label} detail={detail} style={{ gap: gap(tall ? 12 : 20), flex: tall && Icon ? 1 : undefined, gridRow: signs + 2 }} />
           </Block>
         );
       })}

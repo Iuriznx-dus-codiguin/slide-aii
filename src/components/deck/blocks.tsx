@@ -207,10 +207,19 @@ export function textScale(items: { label: string; detail?: string }[], columns: 
 /** Linha de cartões com altura mínima que nunca corta um texto maior. */
 export const atLeast = (px: number) => `minmax(max-content, ${u(px)})`;
 
-interface CardProps { item: CardItem; i: number; order: number; number?: number; size: [number, number]; flat?: boolean; style?: CSSProperties }
+/**
+ * Fileiras em que os cartões dividem as faixas da grade: o sinal em cima, com
+ * pelo menos `mark` de altura, e os textos embaixo começando na mesma linha.
+ */
+export const paired = (mark: number | "1fr", rows = 1): CSSProperties =>
+  ({ gridTemplateRows: `repeat(${rows}, minmax(max-content, ${mark === "1fr" ? mark : u(mark)}) max-content)` });
+/** Quem ocupa uma dessas fileiras. Sem subgrid no navegador, cada cartão se arruma sozinho. */
+export const inPair: CSSProperties = { display: "grid", gridRow: "span 2", gridTemplateRows: "subgrid", alignContent: "space-between" };
+
+interface CardProps { item: CardItem; i: number; order: number; number?: number; size: [number, number]; flat?: boolean; /** Numa fileira de `paired`. */ lined?: boolean; style?: CSSProperties }
 
 /** Cartão: sinal em cima e texto embaixo; `flat` põe o sinal ao lado. */
-export function Card({ item, i, order, number, size, flat, style }: CardProps) {
+export function Card({ item, i, order, number, size, flat, lined, style }: CardProps) {
   const { skin } = useDeck();
   const tone = skin.card(i);
   const Icon = sceneIcon(item.icon);
@@ -220,10 +229,10 @@ export function Card({ item, i, order, number, size, flat, style }: CardProps) {
   return (
     <Block
       data-b="" slot={itemSlot(i)} order={order} className={`flex min-w-0 ${flat ? "items-center" : "flex-col justify-between"}`}
-      style={{ background: tone.bg, color: tone.ink, borderRadius: u(skin.radius), padding: `${gap(36)} ${u(40)}`, gap: gap(flat ? 36 : 30), ...skin.cardStyle, ...style }}
+      style={{ background: tone.bg, color: tone.ink, borderRadius: u(skin.radius), padding: `${gap(36)} ${u(40)}`, gap: gap(flat ? 36 : 30), ...(lined ? inPair : {}), ...skin.cardStyle, ...style }}
     >
       {mark && <Mark>{mark}</Mark>}
-      <div className="flex min-w-0 flex-col" style={{ gap: gap(12) }}>
+      <div className="flex min-w-0 flex-col" style={{ gap: gap(12), gridRow: lined ? 2 : undefined }}>
         <T as="h3" face="display" size={label} color={tone.ink} style={{ lineHeight: 1.16 }}>{item.label}</T>
         {item.detail && <T size={detail} color={tone.muted} style={{ lineHeight: 1.36 }}>{item.detail}</T>}
       </div>
@@ -238,13 +247,17 @@ export function CardGrid({ items, columns, order = 2, numbered }: { items: CardI
   const flat = columns === 1;
   // Blocos colados (sem espaço entre eles) só funcionam cobrindo a área toda.
   const stretch = flat || skin.space === 0;
+  const lined = !flat && (numbered || items.some((i) => sceneIcon(i.icon)));
   return (
     <div
       data-box="" className="grid h-full min-h-0 w-full"
-      style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`, gridAutoRows: stretch ? "minmax(auto, 1fr)" : atLeast(rows > 1 ? 270 : 400), alignContent: stretch ? undefined : "center", gap: gap(skin.space ?? 26) }}
+      style={{
+        gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`, alignContent: stretch ? undefined : "center", gap: gap(skin.space ?? 26),
+        ...(lined ? paired(stretch ? "1fr" : rows > 1 ? 80 : 150, rows) : { gridAutoRows: stretch ? "minmax(auto, 1fr)" : atLeast(rows > 1 ? 270 : 400) }),
+      }}
     >
       {items.map((item, i) => (
-        <Card key={i} item={item} i={i} order={order + i} size={size} flat={flat} number={numbered && !item.icon ? i + 1 : undefined} />
+        <Card key={i} item={item} i={i} order={order + i} size={size} flat={flat} lined={lined} number={numbered && !item.icon ? i + 1 : undefined} />
       ))}
     </div>
   );

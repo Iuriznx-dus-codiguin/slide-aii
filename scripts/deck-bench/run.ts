@@ -18,7 +18,7 @@ import { join, resolve } from "node:path";
 import { arrangementOf } from "../../supabase/functions/_shared/arrangement.ts";
 import { buildCatalog } from "./catalog.ts";
 import { buildDecks, type BenchDeck } from "./decks.ts";
-import { arg, CACHE, contrasts, launch, measure, misfits, openPage, pool, serve, show, type TextItem } from "./lib.ts";
+import { arg, CACHE, contrasts, crooked, launch, measure, misfits, openPage, pool, serve, show, type TextItem } from "./lib.ts";
 import type { Len } from "./content.ts";
 
 const list = (name: string, fallback: string) => arg(name, fallback).split(",").filter(Boolean);
@@ -40,7 +40,7 @@ const options = {
   themes: list("themes", "auto"),
 };
 const decks = CATALOG ? await buildCatalog({ ...options, crowded: CROWDED }) : buildDecks(options);
-interface Result { deck: BenchDeck; i: number; misfits: string[]; items: (TextItem & { contrast: number | null })[] }
+interface Result { deck: BenchDeck; i: number; misfits: string[]; crooked: string[]; items: (TextItem & { contrast: number | null })[] }
 const [first, last = first] = arg("slides", "1-999").split("-").map(Number);
 const jobs = decks.flatMap((deck) => deck.slides.map((_, i) => ({ deck, i }))).filter(({ i }) => i + 1 >= first && i < last);
 const results: Result[] = [];
@@ -56,7 +56,7 @@ try {
     const items = await measure(page);
     if (SHOTS) await page.screenshot({ path: join(OUT, `${deck.slug}_${String(i + 1).padStart(2, "0")}.jpg`), type: "jpeg", quality: 85 });
     const contrast = await contrasts(page, items);
-    results.push({ deck, i, misfits: await misfits(page), items: items.map((it, k) => ({ ...it, contrast: contrast[k] })) });
+    results.push({ deck, i, misfits: await misfits(page), crooked: await crooked(page), items: items.map((it, k) => ({ ...it, contrast: contrast[k] })) });
   });
 
   // ── Resumo ────────────────────────────────────────────────────────────────
@@ -66,6 +66,7 @@ try {
     problems.push({ kind, where: `${r.deck.slug} #${r.i + 1} (${s.layout_template})`, detail });
   };
   for (const r of results) for (const detail of r.misfits) add("desenho fora de medida", r, detail);
+  for (const r of results) for (const detail of r.crooked) add("rótulo desalinhado", r, detail);
   for (const r of results) for (const it of r.items) {
     const label = `"${it.text.slice(0, 46)}"`;
     for (const issue of it.issues) add(issue.startsWith("sobre") ? "texto sobre texto" : issue.startsWith("fora") ? "fora do slide" : "texto cortado", r, `${label} ${issue}`);

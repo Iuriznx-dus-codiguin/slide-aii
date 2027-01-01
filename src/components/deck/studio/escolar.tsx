@@ -227,7 +227,8 @@ function Closing() {
       </div>
     );
   }
-  const quiet = !c.references?.length;
+  // Quem já deu ao slide este mesmo título não precisa dele duas vezes.
+  const quiet = !c.references?.length && c.headline?.trim().toLowerCase() !== labels.remember.toLowerCase();
   return (
     <Sky>
       <Art>{photo ? <Sun x={1720} y={150} r={110} /> : <Sun x={1640} y={300} r={140} rays />}<Hill layer="back" />{!photo && <Trees x={1500} y={890} />}</Art>
