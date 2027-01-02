@@ -29,8 +29,9 @@ O que muda também em apresentações antigas, porque era defeito e não estilo:
 número com separador de milhar ("1.840" virava "1.84"), movimento reduzido
 ignorado nos slides com foto e slide criado pelo botão "+" no modo errado. Nos
 **arquivos**: a foto sai parada (o PDF a capturava no meio do zoom lento) e, no
-PowerPoint editável, "90 %" com espaço, número fora do centro do círculo e texto
-deslocado na vertical. O PowerPoint das antigas também ganhou as trocas de slide.
+PowerPoint editável, "90 %" com espaço, número fora do centro do círculo, texto
+deslocado na vertical e subtítulo fino onde a fonte pesada não está instalada. O
+PowerPoint das antigas também ganhou as trocas de slide.
 A tela delas continua igual, pixel a pixel.
 
 ## Marca do slide
