@@ -10,7 +10,7 @@ import {
 } from "../../../supabase/functions/_shared/chartSpec.ts";
 import { quieter } from "../../../supabase/functions/_shared/palette.ts";
 import { itemSlot } from "./continuity";
-import { BigNumber, Count, delayOf, EASE_OUT, Enter, fs, gap, Piece, room, T, u, useBox, useDeck, useDraw, useEnter } from "./kit";
+import { BigNumber, Block, Count, delayOf, EASE_OUT, fs, gap, Piece, room, T, u, useBox, useDeck, useDraw, useEnter } from "./kit";
 import { Source, useLabels } from "./blocks";
 
 /** Fatias além da sexta viram "Outros": mais que isso não se distingue por cor. */
@@ -201,13 +201,15 @@ function Slices({ chart, order }: { chart: ChartSpec; order: number }) {
 
 /** Gráfico completo: título do que se mede, desenho e fonte. */
 export function ChartFigure({ chart, order = 2, bare, className = "", width = 1000 }: { chart: ChartSpec; order?: number; bare?: boolean; className?: string; width?: number }) {
-  const { p, skin } = useDeck();
+  const { p, skin, dynamic, still } = useDeck();
   const shape = shapeOf(chart, width);
+  // No modo dinâmico o painel chega antes, e as barras viajam por cima dele.
+  const apart = dynamic && !still;
   const Plot = shape === "bar" ? Columns : shape === "horizontal-bar" ? Rows : shape === "line" || shape === "area" ? Line : Slices;
   const panel = !bare || p.plate !== p.bg;
   return (
-    <Enter
-      data-b="" order={order} role="chart" kind="fade" className={`flex min-h-0 w-full flex-col ${className}`}
+    <Block
+      data-b="" slot={panel || apart ? "plate" : undefined} order={apart ? 0 : order} role="chart" kind="fade" className={`flex min-h-0 w-full flex-col ${className}`}
       style={{ minHeight: room(400), ...(panel ? { background: p.plate === p.bg ? p.bg2 : p.plate, borderRadius: u(skin.radius), padding: `${u(32)} ${u(36)} ${u(26)}`, ...skin.cardStyle } : {}) }}
     >
       <figure role="img" aria-label={chartSummary(chart)} className="m-0 flex min-h-0 flex-1 flex-col">
@@ -215,7 +217,7 @@ export function ChartFigure({ chart, order = 2, bare, className = "", width = 10
         <div className="min-h-0 flex-1"><Plot chart={chart} order={order + 1} /></div>
         {chart.source && <Source text={chart.source} order={order + 6} style={{ marginTop: u(16) }} />}
       </figure>
-    </Enter>
+    </Block>
   );
 }
 

@@ -134,8 +134,9 @@ export async function exportPresentationToPptx({
     if (notes) slide.addNotes(notes);
     // Entrada só nos slides com marca: nos antigos os cartões são parte da
     // imagem, e o texto surgiria sozinho por cima deles.
+    // O painel do gráfico não puxa o que está nele: cada barra entra na sua vez.
     const objects: PptxObject[] = !design || !editable ? [] : [
-      ...lifted[i].map((s, k) => ({ name: names.shapes[k], order: s.order, x: s.x, y: s.y, w: s.w, h: s.h, slot: !!s.slot && !s.part })),
+      ...lifted[i].map((s, k) => ({ name: names.shapes[k], order: s.order, x: s.x, y: s.y, w: s.w, h: s.h, slot: !!s.slot && s.slot !== "plate" && !s.part })),
       ...text.map((t, k) => ({ name: names.texts[k], order: t.order ?? k, x: t.x, y: t.y, w: t.w, h: t.h, title: names.texts[k] === names.title })),
     ];
     const steps = readingSteps(objects, names.kept);

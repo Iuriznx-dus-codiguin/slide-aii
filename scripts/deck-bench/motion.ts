@@ -4,15 +4,18 @@
 //   node --experimental-strip-types scripts/deck-bench/motion.ts
 //
 // Opções:
-//   --models, --types, --images, --lens, --modes, --themes   como em run.ts
-//   --check quadros   relógio controlado: captura a troca em vários instantes e
-//                     confere que, no fim, sobra só o slide novo, parado e legível
+//   --models, --types, --images, --lens, --modes, --themes, --catalog   como em run.ts
+//   --check quadros   relógio controlado: captura a troca em vários instantes,
+//                     confere que nenhuma forma viaja escondida nem cresce fora
+//                     da linha dela e que, no fim, sobra só o slide novo, parado
+//                     e legível
 //   --check ritmo     tempo real num celular simulado (processador 4× mais lento)
 //   --at 100,250,400,600,900   instantes capturados, em ms    --slides 2-6
 //   --shots 0   --par 4   --out pasta
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import type { Page } from "playwright";
+import { buildCatalog } from "./catalog.ts";
 import type { Len } from "./content.ts";
 import { buildDecks, type BenchDeck } from "./decks.ts";
 import { arg, CACHE, launch, openPage, pool, serve } from "./lib.ts";
@@ -22,16 +25,19 @@ const OUT = resolve(arg("out", join(CACHE, "movimento")));
 const RHYTHM = arg("check", "quadros") === "ritmo";
 const SHOTS = arg("shots", "1") === "1" && !RHYTHM;
 const AT = list("at", "100,250,400,600,900").map(Number);
+/** Instantes em que as formas são conferidas no meio da troca. */
+const WATCH = [60, 160, 300, 450, 600, 750, 900, 1050, 1200, 1400, 1700, 2100];
 const [first, last = first] = arg("slides", "2-999").split("-").map(Number);
 
-const decks = buildDecks({
-  models: list("models", "original"), types: list("types", ""), lens: list("lens", "curto") as Len[],
-  images: list("images", "sem").map((v) => v === "com"), modes: list("modes", "din").map((v) => v === "din"), themes: list("themes", "auto"),
+const options = { models: list("models", "original"), types: list("types", ""), lens: list("lens", "curto") as Len[], themes: list("themes", "auto") };
+const catalog = arg("catalog", "");
+const decks = catalog ? await buildCatalog({ ...options, crowded: catalog === "cheio" }) : buildDecks({
+  ...options, images: list("images", "sem").map((v) => v === "com"), modes: list("modes", "din").map((v) => v === "din"),
 });
 rmSync(OUT, { recursive: true, force: true });
 mkdirSync(OUT, { recursive: true });
 
-type Bench = { load(d: unknown): void; go(i: number): void; timed(i: number, ms: number): Promise<number[]>; fonts(): Promise<void> };
+type Bench = { load(d: unknown): void; go(i: number): void; timed(i: number, ms: number): Promise<number[]>; fonts(): Promise<void>; watch(): string[]; strayed(): string[] };
 const bench = <T>(page: Page, run: (b: Bench, v: never) => T, value?: unknown) =>
   page.evaluate(({ run, value }) => (0, eval)(`(${run})`)((window as unknown as { bench: unknown }).bench, value), { run: run.toString(), value }) as Promise<Awaited<T>>;
 
@@ -80,6 +86,21 @@ async function open() {
 
 async function play(deck: BenchDeck, page: Page) {
   const wait = (ms: number) => (RHYTHM ? page.waitForTimeout(ms) : page.clock.runFor(ms));
+  /** Uma troca inteira: confere as formas no caminho e o que sobrou no fim. */
+  const turn = async (where: string, to: number, shot?: (k: number) => Promise<unknown>) => {
+    const found: string[] = [];
+    await bench(page, (b, n) => b.go(n), to);
+    let now = 0;
+    for (const t of [...new Set([...WATCH, ...(SHOTS && shot ? AT : [])])].sort((a, b) => a - b)) {
+      await wait(t - now);
+      now = t;
+      found.push(...await bench(page, (b) => b.watch()));
+      if (SHOTS && shot && AT.includes(t)) await shot(AT.indexOf(t));
+    }
+    await wait(4200 - now);
+    found.push(...await bench(page, (b) => (b.watch(), b.strayed())), ...await leftovers(page));
+    for (const issue of new Set(found.map((f) => f.replace(/apagado \([\d.]+\)/, "apagado")))) problems.push(`${where}: ${issue}`);
+  };
   await bench(page, (b, d) => b.load(d), deck);
   await bench(page, (b) => b.fonts());
   if (first > 2) await bench(page, (b, i) => b.go(i), first - 2);
@@ -92,15 +113,7 @@ async function play(deck: BenchDeck, page: Page) {
       rhythm.push({ where, frames: gaps.length, slow: gaps.filter((g) => g > 50).length, worst: Math.round(Math.max(...gaps)) });
       continue;
     }
-    await bench(page, (b, n) => b.go(n), i);
-    let now = 0;
-    for (const [k, t] of (SHOTS ? AT : []).entries()) {
-      await wait(t - now);
-      now = t;
-      await page.screenshot({ path: join(OUT, `${deck.slug}_${String(i + 1).padStart(2, "0")}_${k}.jpg`), type: "jpeg", quality: 80 });
-    }
-    await wait(4200 - now);
-    for (const issue of await leftovers(page)) problems.push(`${where}: ${issue}`);
+    await turn(where, i, (k) => page.screenshot({ path: join(OUT, `${deck.slug}_${String(i + 1).padStart(2, "0")}_${k}.jpg`), type: "jpeg", quality: 80 }));
     if (SHOTS) await page.screenshot({ path: join(OUT, `${deck.slug}_${String(i + 1).padStart(2, "0")}_${AT.length}.jpg`), type: "jpeg", quality: 80 });
   }
   if (RHYTHM) return;
@@ -108,9 +121,11 @@ async function play(deck: BenchDeck, page: Page) {
   const end = deck.slides.length - 1;
   for (const [name, path] of [["voltando", [end - 1, end - 2]], ["correndo", [0, 1, 2, 3, 4, 3, 2, 3]]] as const) {
     for (const i of path) {
-      await bench(page, (b, n) => b.go(n), i);
-      await wait(name === "correndo" ? 120 : 4200);
-      if (name === "voltando") for (const issue of await leftovers(page)) problems.push(`${deck.slug} voltando ao ${i + 1}: ${issue}`);
+      if (name === "voltando") await turn(`${deck.slug} voltando ao ${i + 1}`, i);
+      else {
+        await bench(page, (b, n) => b.go(n), i);
+        await wait(120);
+      }
     }
     await wait(4200);
     for (const issue of await leftovers(page)) problems.push(`${deck.slug} ${name}: ${issue}`);

@@ -126,10 +126,21 @@ e aparecer. Quem herda de quem, nesta ordem:
 1. itens com o mesmo nome nos dois slides;
 2. o item que virou assunto do slide seguinte (o cartão "Colheita" vira o slide
    "Colheita") e a volta;
-3. os demais, na ordem de leitura.
+3. se só um dos dois tem foto, ela e o primeiro item livre: o cartão cresce com
+   a cor dele até o lugar da foto e só então a foto aparece; na volta, a foto
+   encolhe e vira o cartão;
+4. os demais, na ordem de leitura.
+
+Uma linha de tópico também é um lugar, sem cor própria: o cartão encolhe até ela
+e se desfaz quando o texto chega, e na volta o cartão nasce da linha.
+
+Gráfico de barras: cada cartão vira uma barra. Linha, área e fatia são desenho, e
+quem viaja é o painel do gráfico, que sai do primeiro cartão ou vira ele.
 
 Forma e texto são separados: a forma se transforma, e o texto troca por cima, sem
-esticar. São no máximo oito itens ligados por slide. Nada disso é gravado: é
+esticar; o título solto no fundo passa por cima das formas. Uma forma que viaja
+nunca fica dentro de um bloco que ainda está surgindo, nem vira um bloco da cor
+do fundo, senão ninguém a vê. São no máximo oito itens ligados por slide. Nada disso é gravado: é
 calculado na hora, e por isso vale para qualquer ordem de navegação e depois de
 editar. O roteiro do modo dinâmico pede à IA slides vizinhos que dividam itens,
 na mesma chamada de sempre.
@@ -142,9 +153,10 @@ nas proibidas quando o filtro esvazia a lista.
 Um padrão só, em `kit.tsx`: a mesma curva, a posição na leitura decide a vez de
 cada elemento e a energia do tipo (1 no Acadêmico, no Científico e no
 Corporativo; 3 no Marketing e no Criativo) decide duração e intervalo, sempre
-perto de meio segundo. O título entra primeiro; no modo dinâmico, o resto espera
-as formas chegarem. Conectores se desenham, barras crescem da base, números contam quando
-aparecem. Com movimento reduzido ligado no sistema, o slide aparece pronto.
+perto de meio segundo. O título entra primeiro; no modo dinâmico, o texto espera
+as formas chegarem, e a foto não, para a tela nunca ficar vazia no meio da troca.
+Conectores se desenham, barras crescem da base, números contam quando aparecem.
+Com movimento reduzido ligado no sistema, o slide aparece pronto.
 
 ## Vídeo como conteúdo
 

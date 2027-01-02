@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
+import { visualElementStore } from "framer-motion";
 import "../../src/index.css";
 import { SlideStage } from "../../src/components/SlideStage";
 import { ensureSlideFonts, slideFontsReady } from "../../src/lib/slideFonts";
@@ -68,8 +69,42 @@ async function clip() {
   return { url, poster };
 }
 
+/** Por forma que cresce, a distância das duas pontas até a caixa dela, instante a instante. */
+const ends = new Map<HTMLElement, number[][]>();
+
+/** Um instante da troca: anota as formas que crescem e devolve as que viajam dentro de um bloco ainda apagado. */
+function watch(): string[] {
+  const deck = [...document.querySelectorAll<HTMLElement>("#stage .deck")].pop();
+  const hidden: string[] = [];
+  for (const el of deck?.querySelectorAll<HTMLElement>("*") ?? []) {
+    const r = el.getBoundingClientRect(), box = el.parentElement!.getBoundingClientRect();
+    if (el.dataset.grow) ends.set(el, [...(ends.get(el) ?? []), el.dataset.grow === "x" ? [r.left - box.left, box.right - r.right] : [r.top - box.top, box.bottom - r.bottom]]);
+    const linked = (at: Element) => visualElementStore.get(at)?.props as { layoutId?: string; initial?: unknown } | undefined;
+    const own = linked(el);
+    // O título e o número viajam sempre; uma forma, só se veio do slide anterior.
+    if (!own?.layoutId || (own.initial !== false && !el.matches("[data-title]"))) continue;
+    let opacity = 1;
+    // A imagem de uma foto vai com a moldura, que é uma forma ligada e surge do jeito dela.
+    for (let a = el.parentElement; a && a !== deck && !linked(a)?.layoutId; a = a.parentElement) opacity *= +getComputedStyle(a).opacity;
+    if (opacity < 0.99) hidden.push(`forma viaja dentro de um bloco apagado (${opacity.toFixed(2)}): ${el.dataset.slot ?? el.parentElement!.textContent!.trim().slice(0, 24)}`);
+  }
+  return hidden;
+}
+
+/** Quem cresce parte sempre da mesma linha: uma das pontas, ou o meio, não sai do lugar. */
+function strayed(): string[] {
+  const out = [...ends].flatMap(([el, all]) => {
+    const rest = all[all.length - 1];
+    const fixed = [(at: number[]) => at[0], (at: number[]) => at[1], (at: number[]) => (at[0] - at[1]) / 2];
+    const off = Math.min(...fixed.map((point) => Math.max(...all.map((at) => Math.abs(point(at) - point(rest))))));
+    return off > 1.5 ? [`forma cresce fora da linha (${off.toFixed(0)} px): ${el.dataset.slot ?? el.parentElement!.textContent!.trim().slice(0, 24)}`] : [];
+  });
+  ends.clear();
+  return out;
+}
+
 (window as unknown as { bench: unknown }).bench = {
-  clip,
+  clip, watch, strayed,
   load: (deck: Deck) => flushSync(() => api.load(deck)),
   go: (i: number) => flushSync(() => api.go(i)),
   timed: (i: number, ms: number) => { const f = frames(ms); flushSync(() => api.go(i)); return f; },

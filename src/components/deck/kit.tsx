@@ -265,8 +265,11 @@ const KINDS: Record<Kind, [from: Record<string, number>, to: Record<string, numb
 export const delayOf = (order: number, energy: number) => 0.1 + order * (0.06 + energy * 0.012);
 export const durationOf = (energy: number) => 0.4 + energy * 0.06;
 
-/** Parado, só fica dito para que lado a peça cresce: é o que a exportação do PowerPoint lê. */
+/** Para que lado a peça cresce: a exportação do PowerPoint lê isto no slide parado. */
 const GROWS: Partial<Record<Kind, { "data-grow": "x" | "y" }>> = { growX: { "data-grow": "x" }, growY: { "data-grow": "y" } };
+
+/** Chegam logo, sem esperar as formas: é o que ocupa a tela enquanto o slide anterior some. */
+const PROMPT = new Set<ElementRole>(["title", "stat", "image"]);
 
 /** Props de entrada e saída de um elemento, na ordem de leitura. */
 export function useEnter() {
@@ -274,10 +277,11 @@ export function useEnter() {
   const choreo = useChoreo();
   const arrival = useArrival();
   return (order: number, role: ElementRole = "body", kind: Kind = "rise") => still ? GROWS[kind] ?? {} : {
+    ...GROWS[kind],
     initial: KINDS[kind][0],
     animate: KINDS[kind][1],
     exit: choreo.exitFor(role, order),
-    transition: { duration: durationOf(skin.energy), delay: delayOf(order, skin.energy) + (order >= 1 && role !== "title" && role !== "stat" ? arrival : 0), ease: EASE_OUT, layout: MOVE },
+    transition: { duration: durationOf(skin.energy), delay: delayOf(order, skin.energy) + (order >= 1 && !PROMPT.has(role) ? arrival : 0), ease: EASE_OUT, layout: MOVE },
   };
 }
 
@@ -298,24 +302,36 @@ export const MOVE = { duration: 0.75, ease: [0.45, 0, 0.1, 1] as const };
 /** Ordem em que aparece o texto que acompanha a forma em que está. */
 const RevealContext = createContext<number | null>(null);
 
-/** Medida em cqw → px: a biblioteca só corrige os cantos de uma forma esticada se o raio vier em px. */
-function useRadius() {
+const CORNERS = ["borderTopLeftRadius", "borderTopRightRadius", "borderBottomRightRadius", "borderBottomLeftRadius"];
+const ORIGIN: Record<string, MotionStyle> = { left: { originX: 0 }, right: { originX: 1 }, top: { originY: 0 }, bottom: { originY: 1 } };
+
+/**
+ * Cantos e lado preso no formato da biblioteca. Ela só corrige os cantos de uma
+ * forma esticada se o raio vier em px, um por canto, e só mede certo a que ainda
+ * cresce se souber de que lado: com o CSS comum a barra saía da linha de base.
+ */
+function useMeasured() {
   const width = useContext(WidthContext);
-  return (radius: CSSProperties["borderRadius"]) => {
-    const m = typeof radius === "string" && width ? radius.match(/^(-?[\d.]+)cqw$/) : null;
-    return m ? (Number(m[1]) * width) / 100 : radius;
+  const px = (v: string) => (v === "0" ? 0 : width && v.endsWith("cqw") ? (parseFloat(v) * width) / 100 : v);
+  return ({ borderRadius, transformOrigin, ...style }: MotionStyle = {}): MotionStyle => {
+    const [a, b = a, c = a, d = b] = typeof borderRadius === "string" && !borderRadius.includes("(") ? borderRadius.split(" ").map(px) : [borderRadius];
+    return {
+      ...style,
+      ...(a === b && a === c && b === d ? { borderRadius: a as MotionStyle["borderRadius"] } : Object.fromEntries([a, b, c, d].map((r, i) => [CORNERS[i], r]))),
+      ...(transformOrigin === undefined ? {} : ORIGIN[transformOrigin as string] ?? { transformOrigin }),
+    };
   };
 }
 
 /** Entrada de uma forma ligada: a que já estava na tela só viaja. */
 function useLinked() {
   const enter = useEnter();
-  const px = useRadius();
+  const measured = useMeasured();
   return (link: Link, order: number, role: ElementRole, kind: Kind, style?: MotionStyle) => ({
     layoutId: link.id,
     layoutDependency: link.slide,
     ...(link.kept ? { initial: false as const, transition: { layout: MOVE } } : { ...enter(order, role, kind), exit: undefined }),
-    style: { ...style, borderRadius: px(style?.borderRadius as CSSProperties["borderRadius"]) },
+    style: measured(style),
   });
 }
 
@@ -328,19 +344,50 @@ interface PieceProps extends Omit<HTMLMotionProps<"div">, "children"> {
   children?: ReactNode;
 }
 
+const LINE = /^(\S+) solid (.+)$/;
+const lineOf = (border: unknown) => (typeof border === "string" ? border.match(LINE) : null);
+
 /** Forma sem texto: barra, ponto, filete, desenho. */
 export function Piece({ slot, order, role = "card", kind = "pop", style, ...rest }: PieceProps) {
   const { still, dynamic } = useDeck();
-  const link = useLink(slot, dynamic && !still);
+  // A borda de um anel esticaria na viagem e viraria moldura: ele viaja cheio e se abre ao chegar.
+  const [, thick, color] = lineOf(style?.border) ?? [];
+  const link = useLink(slot, dynamic && !still, color ?? style?.background);
   const enter = useEnter();
   const linked = useLinked();
-  return <motion.div aria-hidden data-slot={slot} {...rest} {...(link ? linked(link, order, role, kind, style) : { ...enter(order, role, kind), style })} />;
+  if (!link || !color) return <motion.div aria-hidden data-slot={slot} {...rest} {...(link ? linked(link, order, role, kind, style) : { ...enter(order, role, kind), style })} />;
+  return (
+    <motion.div aria-hidden {...rest} {...linked(link, order, role, kind, { position: "relative", ...style, border: undefined, background: color })}>
+      <motion.div
+        className="absolute" initial={link.kept ? { opacity: 0, scale: 0.3 } : false} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.25, delay: 0.55, ease: EASE_OUT }}
+        style={{ inset: thick, borderRadius: style?.borderRadius, background: style?.background }}
+      />
+    </motion.div>
+  );
+}
+
+/**
+ * Lugar de uma linha de texto na sequência: o cartão do slide anterior encolhe
+ * até ela e se desfaz; na volta, o cartão nasce dela. Parada, não aparece.
+ */
+export function Trace({ slot }: { slot?: string }) {
+  const { skin, still, dynamic } = useDeck();
+  const link = useLink(slot, dynamic && !still);
+  const measured = useMeasured();
+  if (!link) return null;
+  return (
+    <motion.div
+      aria-hidden className="absolute" layoutId={link.id} layoutDependency={link.slide}
+      initial={{ opacity: link.paint ? 1 : 0 }} animate={{ opacity: 0 }} transition={{ duration: 0.3, delay: 0.4, ease: "easeOut", layout: MOVE }}
+      style={measured({ inset: 0, zIndex: -1, background: link.paint, borderRadius: u(skin.radius) })}
+    />
+  );
 }
 
 /** Para quem desenha a própria forma (a foto): as mesmas regras do Piece. */
 export function useSlot(slot?: string) {
-  const { still, dynamic } = useDeck();
-  const link = useLink(slot, dynamic && !still);
+  const { p, still, dynamic } = useDeck();
+  const link = useLink(slot, dynamic && !still, p.surface);
   const enter = useEnter();
   const linked = useLinked();
   return { link, place: (order: number, role: ElementRole, kind: Kind, style: MotionStyle) => (link ? linked(link, order, role, kind, style) : { ...enter(order, role, kind), style }) };
@@ -361,8 +408,7 @@ export function Mark({ children }: { children: ReactNode }) {
   return <motion.span {...enter(order, "mark", "fade")} className="flex flex-shrink-0">{children}</motion.span>;
 }
 
-const LINE = /^(\S+) solid/;
-const widthOf = (border: unknown) => (typeof border === "string" ? border.match(LINE)?.[1] : undefined) ?? "0px";
+const widthOf = (border: unknown) => lineOf(border)?.[1] ?? "0px";
 
 interface BlockProps extends Omit<HTMLMotionProps<"div">, "children" | "style"> {
   slot?: string;
@@ -378,11 +424,11 @@ interface BlockProps extends Omit<HTMLMotionProps<"div">, "children" | "style"> 
 /** Bloco com texto dentro: cartão, indicador, painel. */
 export function Block({ slot, order, role = "card", kind = "rise", style = {}, art, className = "", children, ...rest }: BlockProps) {
   const { still, dynamic } = useDeck();
-  const link = useLink(slot, dynamic && !still);
+  const link = useLink(slot, dynamic && !still, style.background);
   const enter = useEnter();
   const linked = useLinked();
   if (!link) return <motion.div data-slot={slot} {...enter(order, role, kind)} className={className} {...rest} style={style as MotionStyle}>{art}{children}</motion.div>;
-  const { background, borderRadius, border, borderTop, boxShadow, ...layout } = style;
+  const { background, borderRadius, border, borderTop, boxShadow, transformOrigin, ...layout } = style;
   const side = `calc(${widthOf(border)} * -1)`, top = `calc(${widthOf(borderTop ?? border)} * -1)`;
   // Cortar aqui esconderia a forma enquanto ela está maior que o lugar dela.
   const box = className.replace(/\boverflow-hidden\b/, "");
@@ -393,7 +439,7 @@ export function Block({ slot, order, role = "card", kind = "rise", style = {}, a
     >
       <motion.div
         aria-hidden className="absolute"
-        {...linked(link, order, role, kind, { background, borderRadius, ...(border ? { border } : {}), ...(borderTop ? { borderTop } : {}), boxShadow, zIndex: -1, inset: `${top} ${side} ${side}` } as MotionStyle)}
+        {...linked(link, order, role, kind, { background, borderRadius, transformOrigin, ...(border ? { border } : {}), ...(borderTop ? { borderTop } : {}), boxShadow, zIndex: -1, inset: `${top} ${side} ${side}` } as MotionStyle)}
       >
         {art}
       </motion.div>
@@ -404,6 +450,8 @@ export function Block({ slot, order, role = "card", kind = "rise", style = {}, a
 
 interface GroundProps extends Omit<HTMLMotionProps<"div">, "children" | "style"> {
   fill: string;
+  /** Da cor do fundo do slide: ninguém o vê, e a forma que herdasse o lugar dele sumiria. */
+  flat?: boolean;
   /** Com ordem, o bloco entra animado; sem, já está lá (fundo do slide). */
   order?: number;
   role?: ElementRole;
@@ -413,7 +461,7 @@ interface GroundProps extends Omit<HTMLMotionProps<"div">, "children" | "style">
 }
 
 /** Bloco de cor cheia: dentro dele, texto, marcador e fio já saem legíveis sobre `fill`. */
-export function Ground({ fill, order, role = "card", kind, style, children, ...rest }: GroundProps) {
+export function Ground({ fill, flat, order, role = "card", kind, style, children, ...rest }: GroundProps) {
   const deck = useDeck();
   const inner = useMemo<Deck>(() => {
     const p = paletteOn(fill, deck.p);
@@ -421,6 +469,7 @@ export function Ground({ fill, order, role = "card", kind, style, children, ...r
   }, [deck, fill]);
   const css = { background: fill, color: inner.p.ink, ...style };
   const content = <DeckProvider value={inner}>{children}</DeckProvider>;
+  if (flat) return <div {...(rest as Record<string, unknown>)} style={css}>{content}</div>;
   if (order === undefined && (deck.still || !deck.dynamic)) return <motion.div data-slot="panel" {...rest} style={css as MotionStyle}>{content}</motion.div>;
   return <Block slot="panel" order={order ?? 0} role={role} kind={kind ?? (order === undefined ? "fade" : undefined)} {...rest} style={css}>{content}</Block>;
 }
@@ -488,7 +537,6 @@ interface TitleProps {
   children?: ReactNode;
 }
 
-/** Título do slide: o elemento que viaja de um slide para o outro no modo dinâmico. */
 /**
  * Artigo, preposição e número andam com a palavra seguinte ("da Linha", "3 meses"):
  * o equilíbrio das linhas às vezes os deixava sozinhos numa delas. Só prende
@@ -506,6 +554,10 @@ export function tie(text: string): string {
   });
 }
 
+/** O que viaja com texto passa por cima das formas, e não por trás delas. */
+const ABOVE: CSSProperties = { position: "relative", zIndex: 1 };
+
+/** Título do slide: o elemento que viaja de um slide para o outro no modo dinâmico. */
 export function Title({ size = 66, lines = 3, as = "h2", order = 0, color, className, style, children }: TitleProps) {
   const { c, skin, dynamic, still } = useDeck();
   const enter = useEnter();
@@ -529,7 +581,7 @@ export function Title({ size = 66, lines = 3, as = "h2", order = 0, color, class
         fontFamily: skin.display, fontWeight: skin.title.weight, letterSpacing: skin.title.tracking ?? "-0.015em",
         lineHeight: skin.title.leading ?? 1.08, color: color ?? skin.title.color, margin: 0, textWrap: "balance",
         fontSize: `calc(${u(px)} * var(--title, 1) * (0.5 + 0.5 * var(--fit, 1)))`,
-        ...skin.title.style, ...style,
+        ...(active ? ABOVE : {}), ...skin.title.style, ...style,
       }}
     >
       {typeof text === "string" ? tie(text) : text}
@@ -562,7 +614,7 @@ export function BigNumber({ value, size, lines = 1, color, order = 1, className,
       {...enter(order, "stat", "pop")}
       style={{
         fontFamily: skin.display, fontWeight: skin.strong, letterSpacing: "-0.02em", lineHeight: 1.02, margin: 0,
-        color: color ?? p.accentText, whiteSpace: "nowrap", fontSize: `calc(${u(px)} * var(--title, 1) * var(--fit, 1))`, ...style,
+        color: color ?? p.accentText, whiteSpace: "nowrap", fontSize: `calc(${u(px)} * var(--title, 1) * var(--fit, 1))`, ...(active ? ABOVE : {}), ...style,
       }}
     >
       <Count value={value} order={order} />

@@ -10,8 +10,8 @@ import { splitBullet, videoOf } from "../../../supabase/functions/_shared/arrang
 import { DECK_LABELS } from "../../../supabase/functions/_shared/deckLabels.ts";
 import { identityOf } from "../../../supabase/functions/_shared/typeIdentity.ts";
 import type { CardItem, GalleryPhoto, Metric } from "../../../supabase/functions/_shared/deckFields.ts";
-import { itemSlot, useCarriesPhoto, type Link } from "./continuity";
-import { Block, bodySize, Count, Enter, fs, gap, Mark, MOVE, Piece, Shown, T, u, useDeck, useEnter, useSlot, volumeOf } from "./kit";
+import { itemSlot, listed, markSlot, useCarriesPhoto, type Link } from "./continuity";
+import { Block, bodySize, Count, Enter, fs, gap, Mark, MOVE, Piece, Shown, T, Trace, u, useDeck, useEnter, useSlot, volumeOf } from "./kit";
 
 // ── Foto ─────────────────────────────────────────────────────────────
 
@@ -31,13 +31,11 @@ function focusOf(insight: ImageInsight | null): string {
  * vai numa caixa com a proporção dela, do tamanho que cobre a moldura (o mesmo
  * recorte do `cover`), e por isso não achata nem estica.
  */
-function TravellingImage({ url, alt, focus, link }: { url: string; alt: string; focus: string; link: Link }) {
+function TravellingImage({ url, alt, focus, link, late }: { url: string; alt: string; focus: string; link: Link; /** Surge quando a moldura já está quase no lugar. */ late: boolean }) {
   const ref = useRef<HTMLImageElement>(null);
   const [ratio, setRatio] = useState(0);
   const read = () => { const el = ref.current; if (el?.naturalWidth) setRatio(el.naturalWidth / el.naturalHeight); };
   useLayoutEffect(read, [url]);
-  // Vinda de um painel, a foto surge quando a moldura já está quase no lugar.
-  const reveal = !useCarriesPhoto(link) && link.kept;
   const [x, y] = focus.split(" ").map((v) => parseFloat(v) / 100);
   const width = `max(100cqw, 100cqh * ${ratio})`, height = `max(100cqh, 100cqw / ${ratio})`;
   return (
@@ -45,7 +43,7 @@ function TravellingImage({ url, alt, focus, link }: { url: string; alt: string; 
       <motion.img
         ref={ref} src={url} alt={alt} draggable={false} onLoad={read}
         layoutId={link.id && `${link.id}-image`} layoutDependency={link.slide}
-        initial={reveal ? { opacity: 0 } : false} animate={{ opacity: 1 }} transition={{ duration: 0.35, delay: 0.35, layout: MOVE }}
+        initial={late ? { opacity: 0 } : false} animate={{ opacity: 1 }} transition={{ duration: 0.35, delay: 0.28, layout: MOVE }}
         className="absolute max-w-none"
         style={ratio ? { width, height, left: `calc((100cqw - ${width}) * ${x})`, top: `calc((100cqh - ${height}) * ${y})` } : { inset: 0, width: "100%", height: "100%", objectFit: "cover", objectPosition: focus }}
       />
@@ -99,6 +97,8 @@ interface PhotoProps {
 export function Photo({ url, alt = "", order = 1, radius, slot = "photo", className = "", style, children }: PhotoProps) {
   const { c, p, skin, still, enableVideo } = useDeck();
   const { place, link } = useSlot(slot);
+  // Um cartão ou painel cresce com a cor dele até o lugar da foto, e só então vira foto.
+  const late = !useCarriesPhoto(link) && !!link?.kept;
   const insight = useImageInsight(url);
   const video = enableVideo && !still && slot === "photo" ? videoOf(c) : null;
   return (
@@ -108,8 +108,8 @@ export function Photo({ url, alt = "", order = 1, radius, slot = "photo", classN
       {...place(order, "image", "fade", { borderRadius: u(radius ?? skin.photoRadius), ...skin.photoStyle, ...style } as MotionStyle)}
     >
       {/* Cor enquanto a foto carrega. Fica 1 px para dentro: rente à borda, ela vazava como um fio em volta da foto pronta. */}
-      <div aria-hidden className="absolute inset-px" style={{ background: `linear-gradient(135deg, ${p.accent}, ${p.accent2})` }} />
-      {url && (link ? <TravellingImage url={url} alt={alt} focus={focusOf(insight)} link={link} /> : (
+      <div aria-hidden className="absolute inset-px" style={{ background: late ? link?.paint ?? p.surface : `linear-gradient(135deg, ${p.accent}, ${p.accent2})` }} />
+      {url && (link ? <TravellingImage url={url} alt={alt} focus={focusOf(insight)} link={link} late={late} /> : (
         <motion.img
           src={url} alt={alt} draggable={false}
           className="absolute inset-0 h-full w-full"
@@ -125,13 +125,9 @@ export function Photo({ url, alt = "", order = 1, radius, slot = "photo", classN
 
 // ── Listas e texto corrido ───────────────────────────────────────────
 
-export function Marker({ size, color, slot }: { size: number; color: string; /** Lugar na sequência: um cartão do slide vizinho pode virar este ponto. */ slot?: string }) {
-  const { skin, dynamic, still } = useDeck();
+export function Marker({ size, color, slot }: { size: number; color: string; /** Lugar na sequência, para o Transformar do PowerPoint. */ slot?: string }) {
+  const { skin } = useDeck();
   const box: CSSProperties = { flexShrink: 0, background: color, width: u(size * 0.34), height: u(size * 0.34), marginTop: fs(size * 0.52, 14) };
-  if (slot && dynamic && !still && skin.marker !== "arrow" && skin.marker !== "check") {
-    const dash = skin.marker === "dash";
-    return <Piece slot={slot} order={0} kind="fade" style={{ ...box, ...(dash ? { width: u(size * 0.7), height: u(3), marginTop: fs(size * 0.68, 18) } : {}), borderRadius: u(skin.marker === "dot" ? size * 0.17 : skin.marker === "diamond" ? 3 : 0), rotate: skin.marker === "diamond" ? 45 : 0 } as MotionStyle} />;
-  }
   switch (skin.marker) {
     case "diamond": return <span aria-hidden data-slot={slot} style={{ ...box, borderRadius: u(3), transform: "rotate(45deg)" }} />;
     case "dot": return <span aria-hidden data-slot={slot} style={{ ...box, borderRadius: "50%" }} />;
@@ -156,8 +152,10 @@ interface BulletsProps {
 }
 
 export function Bullets({ items, columns = 1, order = 2, size, numbered }: BulletsProps) {
-  const { c, p, skin } = useDeck();
+  const { c, p, skin, dynamic, still } = useDeck();
   const enter = useEnter();
+  // Uma forma do slide anterior pode chegar até a linha: por isso a linha fica, e só o que está nela surge.
+  const apart = dynamic && !still && listed(c);
   const px = size ?? bodySize(volumeOf(c)) - (columns === 2 ? 3 : 0);
   return (
     <ul
@@ -169,13 +167,22 @@ export function Bullets({ items, columns = 1, order = 2, size, numbered }: Bulle
     >
       {items.map((text, i) => {
         const { label, detail } = splitBullet(text);
-        return (
-          <motion.li key={i} data-t="" {...enter(order + i, "bullet")} className="flex items-start" style={{ gap: u(px * 0.62), fontSize: fs(px), lineHeight: 1.36 }}>
+        const type = { fontSize: fs(px), lineHeight: 1.36 }, line = { gap: u(px * 0.62) };
+        const arrive = enter(order + i, "bullet");
+        const row = (
+          <>
             {numbered
               ? <span aria-hidden style={{ fontFamily: skin.display, fontWeight: skin.strong, color: p.accentText, minWidth: "1.1em" }}>{i + 1}</span>
-              : <Marker size={px} color={p.accent} slot={itemSlot(i)} />}
+              : <Marker size={px} color={p.accent} slot={markSlot(c, i)} />}
             <span className="min-w-0">{detail ? <><strong style={{ fontWeight: 700 }}>{label}:</strong> {detail}</> : label}</span>
-          </motion.li>
+          </>
+        );
+        if (!apart) return <motion.li key={i} data-t="" {...arrive} className="flex items-start" style={{ ...line, ...type }}>{row}</motion.li>;
+        return (
+          <li key={i} className="relative" style={{ isolation: "isolate" }}>
+            <Trace slot={itemSlot(i)} />
+            <motion.div data-t="" {...arrive} className="flex items-start" style={{ ...line, ...type }}>{row}</motion.div>
+          </li>
         );
       })}
     </ul>

@@ -40,14 +40,14 @@ export function Foot({ order = 7, columns = 2, only, style }: FootProps) {
   );
 }
 
-interface ColumnProps { children: ReactNode; /** Cor cheia: a coluna vira um bloco. */ fill?: string; order?: number; kind?: Kind; className?: string; style?: CSSProperties }
+interface ColumnProps { children: ReactNode; /** Cor cheia: a coluna vira um bloco. */ fill?: string; flat?: boolean; order?: number; kind?: Kind; className?: string; style?: CSSProperties }
 
 /** Coluna de texto que preenche a altura e avisa quando não cabe. */
-export function Column({ children, fill, order = 0, kind = "fade", className = "", style }: ColumnProps) {
+export function Column({ children, fill, flat, order = 0, kind = "fade", className = "", style }: ColumnProps) {
   const box = `relative flex h-full min-h-0 min-w-0 flex-col justify-center ${className}`;
   const css: CSSProperties = { padding: `${u(84)} ${u(104)}`, gap: gap(30), ...style };
   if (!fill) return <div data-box="" className={box} style={css}>{children}</div>;
-  return <Ground fill={fill} order={order} kind={kind} data-box="" className={box} style={css}>{children}</Ground>;
+  return <Ground fill={fill} flat={flat} order={order} kind={kind} data-box="" className={box} style={css}>{children}</Ground>;
 }
 
 interface WordsProps {

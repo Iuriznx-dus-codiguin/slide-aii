@@ -52,6 +52,14 @@ describe("slide com marca de modelo", () => {
     expect(html(designMark("original", "Escolar", TITLE))).toBe(html(original));
   });
 
+  it("título no fundo, ao lado de cartões colados, não toma o lugar de uma forma que se vê", () => {
+    const design = designMark("studio", "Marketing", TITLE);
+    const cards = ["Um", "Dois", "Três", "Quatro"].map((label) => ({ label }));
+    const slots = (layout: string, content: object) => [...draw(layout, { design, layout_variant: "a", ...content }).querySelectorAll("[data-slot]")].map((el) => el.getAttribute("data-slot"));
+    expect(slots("cards", { cards })).toEqual(["item-0", "item-1", "item-2", "item-3"]);
+    expect(slots("title-content", { body_text: "Texto corrido" })).toContain("panel");
+  });
+
   it("textos fixos seguem o idioma da apresentação", () => {
     const en = designMark("original", "Escolar", "Garden", { language: "en" });
     const text = draw("title-content", { design: en, body_text: "Text", source: "Garden log", aside: "Rain matters.", references: ["Guide, 2024"] }).textContent;

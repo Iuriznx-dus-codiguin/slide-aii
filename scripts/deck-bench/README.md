@@ -41,7 +41,9 @@ node --experimental-strip-types scripts/deck-bench/compare-legacy.ts --ref 45662
 
 Conferir o movimento: cada troca do modo dinâmico, na ida, na volta e passando
 correndo (`--check quadros`, com uma folha de fotos por deck), e o ritmo dos
-quadros num celular simulado (`--check ritmo`):
+quadros num celular simulado (`--check ritmo`). No meio da troca, nenhuma forma
+pode viajar dentro de um bloco apagado nem crescer fora da linha dela. Com
+`--catalog 1`, passa por todos os desenhos em vez dos decks:
 
 ```bash
 node --experimental-strip-types scripts/deck-bench/motion.ts --models studio --types corporativo

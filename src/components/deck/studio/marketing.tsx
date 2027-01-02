@@ -218,28 +218,29 @@ function Closing() {
 function Frame({ place, head, main, photo, bleed, fill, flush }: FrameProps) {
   const { c, p, index } = useDeck();
   // Ao lado de cartões coloridos, o título fica no fundo: dois blocos da mesma cor colados viram um só.
-  const block = flush && !c.gallery?.length ? p.bg : blockOf(p, index);
+  const flat = flush && !c.gallery?.length;
+  const block = flat ? p.bg : blockOf(p, index);
   const body = (style?: Parameters<typeof Column>[0]["style"]) => (fill ? <Stage style={style}>{main}</Stage> : <Column style={{ flex: 1, height: 0, ...style }}>{main}</Column>);
   if (place === "photo-left" || place === "photo-right") {
     const left = place === "photo-left";
     return (
       <div className="grid h-full" style={{ gridTemplateColumns: photoColumns(left, 50, fill) }}>
         <Photoside left={left}>{photo}</Photoside>
-        <Column fill={bleed ? block : undefined} kind="slide" style={{ order: 1, padding: `${u(76)} ${u(84)}` }}>{head}{main && (fill ? <Stage>{main}</Stage> : main)}<Foot /></Column>
+        <Column fill={bleed ? block : undefined} flat={flat} kind="slide" style={{ order: 1, padding: `${u(76)} ${u(84)}` }}>{head}{main && (fill ? <Stage>{main}</Stage> : main)}<Foot /></Column>
       </div>
     );
   }
   if (place === "beside") {
     return (
       <div className="grid h-full" style={{ gridTemplateColumns: "40fr 60fr" }}>
-        <Column fill={block} kind="slide" style={{ padding: `${u(84)} ${u(72)} ${u(84)} ${u(84)}` }}>{head}<Foot /></Column>
+        <Column fill={block} flat={flat} kind="slide" style={{ padding: `${u(84)} ${u(72)} ${u(84)} ${u(84)}` }}>{head}<Foot /></Column>
         <div className="flex min-h-0 min-w-0 flex-col">{body({ padding: flush ? 0 : `${u(84)} ${u(84)}` })}</div>
       </div>
     );
   }
   if (place === "center") {
     return (
-      <Ground fill={block} className="relative h-full overflow-hidden">
+      <Ground fill={block} flat={flat} className="relative h-full overflow-hidden">
         <Art><Disc x={0} y={1080} r={300} fill={loudOn(block, p.bg)} /><Disc x={1920} y={0} r={230} fill={loudOn(block, p.bg)} order={2} /></Art>
         <Box area={[250, 84, 1420, 912]} className="items-center" style={{ textAlign: "center" }}>{head}{main && <div className="flex flex-col items-center" style={{ gap: gap(28) }}>{main}</div>}<Foot /></Box>
       </Ground>
@@ -247,7 +248,7 @@ function Frame({ place, head, main, photo, bleed, fill, flush }: FrameProps) {
   }
   return (
     <div data-box="" className="flex h-full flex-col">
-      <Ground fill={block} order={0} kind="fade" className="flex-shrink-0" style={{ padding: `${u(60)} ${u(84)} ${u(52)}` }}>{head}</Ground>
+      <Ground fill={block} flat={flat} order={0} kind="fade" className="flex-shrink-0" style={{ padding: `${u(60)} ${u(84)} ${u(52)}` }}>{head}</Ground>
       {body({ padding: flush ? 0 : `${u(56)} ${u(84)}` })}
       <div data-b="" className="flex-shrink-0 empty:hidden"><Foot style={{ padding: `${u(flush ? 28 : 0)} ${u(84)} ${u(40)}` }} /></div>
     </div>

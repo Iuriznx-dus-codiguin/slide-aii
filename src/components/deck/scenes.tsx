@@ -7,7 +7,7 @@ import { useImageInsight } from "@/lib/imageAnalysis";
 import { rgba } from "@/lib/scene/color";
 import { photoOf, photosOf, type SceneName } from "../../../supabase/functions/_shared/arrangement.ts";
 import { GalleryGrid, Photo } from "./blocks";
-import { BigNumber, Enter, gap, Ground, T, Title, u, useDeck, useSlot } from "./kit";
+import { BigNumber, Block, Enter, gap, Ground, T, Title, u, useDeck, useSlot } from "./kit";
 import { useLook } from "./look";
 import { ClosingBody, ClosingHead, Column, QuoteMark, QuoteWords, statTitle, StatWords, Words } from "./words";
 
@@ -250,7 +250,7 @@ function FullImage() {
   return (
     <div className="relative h-full">
       <Photo url={photo.image_url} radius={0} style={{ position: "absolute", inset: 0 }} />
-      <Enter data-box="" order={1} role="card" className="absolute flex flex-col justify-center" style={{ ...ANCHORS[insight?.safeAnchor ?? "bottom-left"], margin: u(72), maxHeight: `calc(100% - ${u(144)})`, width: "44%", background: p.bg, borderRadius: u(skin.radius), padding: `${u(52)} ${u(60)}`, gap: gap(22) }}>{words}</Enter>
+      <Block slot="panel" data-box="" order={1} role="card" className="absolute flex flex-col justify-center" style={{ ...ANCHORS[insight?.safeAnchor ?? "bottom-left"], margin: u(72), maxHeight: `calc(100% - ${u(144)})`, width: "44%", background: p.bg, borderRadius: u(skin.radius), padding: `${u(52)} ${u(60)}`, gap: gap(22) }}>{words}</Block>
     </div>
   );
 }
