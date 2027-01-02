@@ -111,7 +111,9 @@ export async function exportPresentationToPptx({
   const pptx = new pptxgen();
   pptx.layout = "LAYOUT_WIDE";
   pptx.title = title;
-  pptx.company = "SlideAI";
+  // Sem isto as propriedades do arquivo mostram o nome da biblioteca.
+  pptx.subject = "";
+  pptx.author = pptx.company = "SlideAI";
 
   const cast = new Cast();
   const finish: ((xml: string) => string)[] = [];

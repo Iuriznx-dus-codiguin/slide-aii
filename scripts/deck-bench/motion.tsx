@@ -76,9 +76,12 @@ const ends = new Map<HTMLElement, number[][]>();
 function watch(): string[] {
   const deck = [...document.querySelectorAll<HTMLElement>("#stage .deck")].pop();
   const hidden: string[] = [];
+  // Nas trocas clássicas o slide inteiro gira e se desloca: só dá para medir dentro dele quando está no lugar.
+  const at = deck?.getBoundingClientRect(), stage = document.getElementById("stage")!.getBoundingClientRect();
+  const settled = !!at && [at.left - stage.left, at.top - stage.top, at.width - stage.width, at.height - stage.height].every((d) => Math.abs(d) < 0.5);
   for (const el of deck?.querySelectorAll<HTMLElement>("*") ?? []) {
     const r = el.getBoundingClientRect(), box = el.parentElement!.getBoundingClientRect();
-    if (el.dataset.grow) ends.set(el, [...(ends.get(el) ?? []), el.dataset.grow === "x" ? [r.left - box.left, box.right - r.right] : [r.top - box.top, box.bottom - r.bottom]]);
+    if (el.dataset.grow && settled) ends.set(el, [...(ends.get(el) ?? []), el.dataset.grow === "x" ? [r.left - box.left, box.right - r.right] : [r.top - box.top, box.bottom - r.bottom]]);
     const linked = (at: Element) => visualElementStore.get(at)?.props as { layoutId?: string; initial?: unknown } | undefined;
     const own = linked(el);
     // O título e o número viajam sempre; uma forma, só se veio do slide anterior.
@@ -93,7 +96,8 @@ function watch(): string[] {
 
 /** Quem cresce parte sempre da mesma linha: uma das pontas, ou o meio, não sai do lugar. */
 function strayed(): string[] {
-  const out = [...ends].flatMap(([el, all]) => {
+  // No modo clássico o slide antigo sai antes de o novo entrar: as peças dele, já fora da página, não contam.
+  const out = [...ends].filter(([el]) => el.isConnected).flatMap(([el, all]) => {
     const rest = all[all.length - 1];
     const fixed = [(at: number[]) => at[0], (at: number[]) => at[1], (at: number[]) => (at[0] - at[1]) / 2];
     const off = Math.min(...fixed.map((point) => Math.max(...all.map((at) => Math.abs(point(at) - point(rest))))));

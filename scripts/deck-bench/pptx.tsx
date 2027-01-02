@@ -5,6 +5,9 @@ import { exportPresentationToPptx } from "../../src/lib/exportPptx";
 
 interface Deck { slug: string; theme: string; fontId: string; dynamicTheme: Record<string, unknown> | null; slides: never[] }
 
+/** Metade do slide, em EMU². */
+const HALF = (12_192_000 * 6_858_000) / 2;
+
 /** Confere o XML de um slide. `before`: nomes que se ligam ao slide anterior. */
 function inspect(xml: string, { index, dynamic, marked, before }: { index: number; dynamic: boolean; marked: boolean; before: string[] }) {
   const doc = new DOMParser().parseFromString(xml, "text/xml");
@@ -28,8 +31,12 @@ function inspect(xml: string, { index, dynamic, marked, before }: { index: numbe
   if (morph !== (dynamic && index > 0)) issues.push(morph ? "Transformar fora do modo dinâmico" : "sem Transformar");
   if (!dynamic && linked.length) issues.push("peça ligada fora do modo dinâmico");
   if (!marked && targets.length) issues.push("entrada animada em apresentação antiga");
-  // Página só com o título: ele já chega com a troca de slide.
-  if (marked && index && objects.length > 1 && !targets.length && !linked.some((n) => before.includes(n))) issues.push("nada entra nem se move");
+  // O título e o que cobre a tela já chegam com a troca de slide: sem mais nada, não há o que entrar.
+  const later = objects.filter((n, i) => {
+    const size = [...n.parentElement!.parentElement!.getElementsByTagName("a:ext")].find((e) => e.hasAttribute("cx"))!;
+    return !/^(Título|!!titulo)/.test(names[i]!) && +size.getAttribute("cx")! * +size.getAttribute("cy")! < HALF;
+  });
+  if (marked && index && later.length && !targets.length && !linked.some((n) => before.includes(n))) issues.push("nada entra nem se move");
   return { issues, linked, entering: targets.length, objects: objects.length };
 }
 

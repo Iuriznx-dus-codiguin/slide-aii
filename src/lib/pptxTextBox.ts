@@ -10,6 +10,8 @@ export const PPTX_SLIDE_H_IN = 7.5;
 export const INCH_PER_PX = PPTX_SLIDE_W_IN / SLIDE_W;
 export const PT_PER_PX = 0.5;
 const PX = INCH_PER_PX;
+/** Fonte de um peso só, já pesada: onde ela não está instalada, a substituta sairia fina. */
+const HEAVY = /\bBlack$/;
 
 /**
  * A caixa ganha uma folga na largura (do lado oposto ao alinhamento): se a
@@ -52,7 +54,7 @@ export function textBoxFor(block: TextBlock, lang = "pt-BR") {
       fontFace: r.fontFamily,
       fontSize: Math.max(1, Math.round(r.fontSize * PT_PER_PX * 10) / 10),
       color: r.color,
-      bold: r.bold,
+      bold: r.bold || HEAVY.test(r.fontFamily),
       italic: r.italic,
       underline: r.underline ? { style: "sng" as const } : undefined,
       strike: r.strike ? ("sngStrike" as const) : undefined,

@@ -80,6 +80,11 @@ describe("caixa de texto do PowerPoint editável", () => {
     expect(options.margin).toBe(0);
   });
 
+  it("fonte que só existe pesada vai em negrito: a substituta não sai fina", () => {
+    const bold = (fontFamily: string) => textBoxFor(block({ lineRuns: [run("Leve como o verão", { fontFamily })] })).runs[0].options.bold;
+    expect([bold("Archivo Black"), bold("Archivo"), bold("Unbounded")]).toEqual([true, false, false]);
+  });
+
   it("títulos curtos mantêm as quebras da tela e não quebram de novo", () => {
     const { options, runs } = textBoxFor(block({}));
     expect(options.wrap).toBe(false);

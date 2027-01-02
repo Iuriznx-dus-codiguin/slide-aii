@@ -140,10 +140,10 @@ quem viaja é o painel do gráfico, que sai do primeiro cartão ou vira ele.
 Forma e texto são separados: a forma se transforma, e o texto troca por cima, sem
 esticar; o título solto no fundo passa por cima das formas. Uma forma que viaja
 nunca fica dentro de um bloco que ainda está surgindo, nem vira um bloco da cor
-do fundo, senão ninguém a vê. São no máximo oito itens ligados por slide. Nada disso é gravado: é
-calculado na hora, e por isso vale para qualquer ordem de navegação e depois de
-editar. O roteiro do modo dinâmico pede à IA slides vizinhos que dividam itens,
-na mesma chamada de sempre.
+do fundo, senão ninguém a vê. São no máximo oito itens ligados por slide. Nada
+disso é gravado: é calculado na hora, e por isso vale para qualquer ordem de
+navegação e depois de editar. O roteiro do modo dinâmico pede à IA slides
+vizinhos que dividam itens, na mesma chamada de sempre.
 
 O modo clássico não liga formas: usa as trocas cinematográficas, agora sem cair
 nas proibidas quando o filtro esvazia a lista.
@@ -185,9 +185,10 @@ conectores, decoração) vai como imagem.
 
 **Não vai:** número contando, conector se desenhando ponto a ponto, zoom lento da
 foto e o vídeo tocando. As fontes não são embutidas: sem a fonte instalada, o
-PowerPoint usa outra. "Transformar" existe no Microsoft 365 e a partir do
-PowerPoint 2019; nos outros, a troca é um esmaecer. O arquivo "em imagens" leva só
-a troca de slide.
+PowerPoint usa outra do mesmo jeito (com serifa, sem serifa, de largura fixa), e
+as que só existem pesadas vão marcadas como negrito, para a substituta não sair
+fina. "Transformar" existe no Microsoft 365 e a partir do PowerPoint 2019; nos
+outros, a troca é um esmaecer. O arquivo "em imagens" leva só a troca de slide.
 
 O arquivo foi conferido com o validador do formato e no LibreOffice, que não toca
 "Transformar". **Falta abrir no PowerPoint.**
@@ -225,10 +226,12 @@ sem imagens × textos curtos e longos; 680 slides por modelo).
 | Mesmo arranjo em slides seguidos | 12 casos | 0 |
 | Rótulos de cartões vizinhos fora da mesma linha | 25 em 680 slides, na primeira versão destes modelos | 0 |
 | O mesmo conteúdo nos sete tipos do Estúdio | um desenho só | sete desenhos |
+| Forma que viaja escondida ou fora da linha dela, no modo dinâmico | 99 em 312 trocas, na primeira versão | 0 em 2.472 (624 de decks e 1.848 do catálogo) |
+| Troca que termina com sobra do slide anterior, texto apagado ou forma fora do lugar, nos dois modos | — | 0 em 3.096 |
 | Apresentações antigas na tela | — | 1.020 de 1.020 slides idênticos aos da versão 456626a |
 | Apresentações antigas no arquivo, fora os slides com foto | — | 306 de 306 idênticos |
 | Desenho do PDF comparado com a tela, em 1920 × 1080 | ícones com margem saíam cortados | igual, fora desvios menores que um pixel |
-| Desenho do PowerPoint, aberto no LibreOffice, comparado com a tela | uma imagem só, sem peças | diferença de até 0,2% dos pixels |
+| Desenho do PowerPoint, aberto no LibreOffice, comparado com a tela | uma imagem só, sem peças | diferença de até 0,2% dos pixels, em 1.952 slides |
 
 Também sem problemas:
 
@@ -242,6 +245,22 @@ Também sem problemas:
 A geração limita o texto de cada página, então o slide lotado só aparece quando
 alguém acrescenta conteúdo depois, no editor ou no chat. Nele o texto pode ficar
 menor que 26 px, mas nada é cortado nem fica por cima de outra coisa.
+
+### No celular
+
+Medido com `motion.ts --check ritmo`: tela de 844 × 475, processador 4× mais
+lento e sem placa de vídeo, uma apresentação por vez. Conta cada quadro que demora
+mais de 50 ms, da troca até o slide parar.
+
+| | Estúdio | Original | Antes (versão 456626a) |
+| --- | --- | --- | --- |
+| Dinâmico, com imagens | 0,7% | 0,6% | 3,5% |
+| Dinâmico, sem imagens | 0,5% | 0,5% | 4,3% |
+| Clássico, com imagens | 1,0% | 1,0% | 4,0% |
+
+O vídeo não toca no celular: vai a capa. A página de apresentação baixa 543 KB
+comprimidos, 53 KB a mais que antes, por causa do desenho dos dois modelos; o
+código de exportação continua vindo só quando alguém exporta.
 
 ### Quem cede quando falta espaço
 
@@ -269,7 +288,7 @@ desenho ficava torto (`src/test/deckFit.test.tsx`).
 | 7 · Construção dentro do slide em ordem de leitura | feita |
 | 8 · Vídeo como conteúdo, com imagem de reserva | feita |
 | 9 · PowerPoint com transições, formas próprias e entrada em ordem de leitura | feita |
-| 10 · Validação final e desempenho no celular | em andamento |
+| 10 · Validação final e desempenho no celular | feita |
 
 ## O que aplicar na Lovable
 
