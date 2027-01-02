@@ -49,9 +49,12 @@ export function aiSlideToContentCore(ai: Json, previous?: Json | null): Json {
     animation_intent: keep(ai.animation_intent, prev.animation_intent),
     transition: keep(ai.transition, prev.transition),
   };
-  // Motor v2 — só aparecem no conteúdo quando existem (decks v1 continuam
-  // com exatamente as mesmas chaves de antes).
-  for (const k of ["engine_version", "visual", "background", "motion", "anchor_key", "asset"] as const) {
+  // Motor v2 e modelos de design: só aparecem no conteúdo quando existem (decks
+  // antigos continuam com exatamente as mesmas chaves de antes).
+  for (const k of [
+    "engine_version", "visual", "background", "motion", "anchor_key", "asset",
+    "layout_variant", "cards", "metrics", "gallery", "aside", "source", "references",
+  ] as const) {
     const v = keep(ai[k], prev[k]);
     if (v !== undefined && v !== null) out[k] = v;
     else delete out[k];

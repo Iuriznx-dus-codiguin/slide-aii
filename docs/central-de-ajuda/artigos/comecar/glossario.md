@@ -17,6 +17,7 @@ Os termos usados na plataforma, nos Termos de Uso e na Central de Ajuda.
 | **Profundidade do texto** | Quanto contexto e detalhe cada slide traz: curto, equilibrado ou longo. |
 | **Falas dos apresentadores** | Roteiro do que cada apresentador vai dizer em cada slide. Opção paga (+50 créditos). |
 | **Notas do apresentador** | Anotações por slide, visíveis no editor e no painel de falas. |
+| **Modelo de design** | Aparência da apresentação inteira: Original (o visual do SlideAI) ou Estúdio (um visual para cada tipo). |
 | **Tema inteligente** | Escolha automática de cores e fontes de acordo com o assunto. |
 | **Slide Dinâmico (Magic Move)** | Animação em que título e imagem "viajam" de um slide para o outro. |
 | **Uso justo** | Limites técnicos de frequência, como 12 gerações por hora, iguais para todos os planos. |

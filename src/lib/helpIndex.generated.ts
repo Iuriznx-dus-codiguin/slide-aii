@@ -173,6 +173,7 @@ export const HELP_INDEX: HelpIndexEntry[] = [
       "configuração",
       "opções",
       "formulário",
+      "modelo de design",
       "tema inteligente",
       "descrição",
       "profundidade",
@@ -744,6 +745,21 @@ export const HELP_INDEX: HelpIndexEntry[] = [
     ]
   },
   {
+    "slug": "modelo-de-design",
+    "title": "Original ou Estúdio: qual modelo de design escolher",
+    "category": "geracao",
+    "keywords": [
+      "modelo de design",
+      "original",
+      "estúdio",
+      "visual",
+      "aparência",
+      "estilo",
+      "identidade",
+      "design"
+    ]
+  },
+  {
     "slug": "modo-apresentacao",
     "title": "Modo apresentação (visualizador)",
     "category": "apresentacao",
@@ -900,7 +916,11 @@ export const HELP_INDEX: HelpIndexEntry[] = [
       "fonte",
       "trocada",
       "layout",
-      "animação"
+      "animação",
+      "transição",
+      "transformar",
+      "morph",
+      "vídeo"
     ]
   },
   {
@@ -1140,7 +1160,9 @@ export const HELP_INDEX: HelpIndexEntry[] = [
       "magic move",
       "transição",
       "animação",
-      "continuidade"
+      "continuidade",
+      "transformar",
+      "morph"
     ]
   },
   {
@@ -1209,7 +1231,9 @@ export const HELP_INDEX: HelpIndexEntry[] = [
     "keywords": [
       "imagem",
       "foto",
+      "vídeo",
       "trocar imagem",
+      "galeria",
       "pexels",
       "ia",
       "link",

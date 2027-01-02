@@ -10,12 +10,14 @@ O editor tem três áreas: a **lista de slides** à esquerda, o **slide** ao cen
 
 | Aba | O que você ajusta |
 | --- | --- |
-| **Texto** | Título, subtítulo, tópicos, destaques numéricos e citações |
-| **Visual** | Elementos visuais do slide: ícones, gráficos, blocos e cores |
-| **Imagem** | Imagem do slide: busca de foto, imagem por IA ou link próprio |
-| **Animação** | Transição e coreografia de entrada dos elementos |
-| **Layout** | Disposição do conteúdo no slide |
-| **Slide** | Tipo do slide e notas do apresentador |
+| **Texto** | Título, subtítulo, tópicos, destaques numéricos, citações, recado, fonte e referências |
+| **Visual** | Bloco visual do slide: diagrama, gráfico, indicadores ou cartões |
+| **Imagem** | Imagem do slide (busca de foto, imagem por IA ou link próprio) e fotos da galeria |
+| **Animação** | Transição entre os slides |
+| **Layout** | Modelo da página: miniaturas do seu próprio slide em cada desenho que o conteúdo comporta |
+| **Slide** | Notas do apresentador e exclusão do slide |
+
+Em apresentações criadas antes da opção [Modelo de design](/ajuda/modelo-de-design), as abas **Layout** e **Animação** mostram listas no lugar das miniaturas.
 
 ## Passo a passo
 

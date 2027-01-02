@@ -35,7 +35,9 @@ import {
   type NarrativeActName,
   type VisualIntent,
 } from "./sceneCatalog.ts";
+import { identityForType } from "./designModel.ts";
 import { textFallbackRoute, textRoute, readUsage, type TokenUsage } from "./modelRegistry.ts";
+import { outlineFor, type OutlineSection } from "./typeIdentity.ts";
 
 export type { NarrativeActName };
 
@@ -69,9 +71,13 @@ interface OutlineInput {
   description?: string;
   type: string;
   slidesCount: number;
-  /** Motor v2: pede visual_intent + key_objects por beat. O v1 fica idêntico. */
+  /** Motor v2: pede visual_intent + key_objects por beat, sem as seções do tipo. */
   withVisualPlan?: boolean;
 }
+
+/** Seções do tipo para os slides depois da capa (só no motor principal). */
+const sectionsOf = (input: OutlineInput): OutlineSection[] =>
+  input.withVisualPlan ? [] : outlineFor(identityForType(input.type), input.slidesCount - 1);
 
 /** Telemetria da etapa (generation_logs.metadata.stages.story). */
 export interface StageMeta {
@@ -177,9 +183,11 @@ export function buildDefaultOutline(input: OutlineInput): StoryOutline {
   const middle = MIDDLE_PATTERNS[typeKey] ?? DEFAULT_MIDDLE;
   const title = input.title || "o tema";
 
+  const sections = sectionsOf(input);
   const acts: NarrativeActName[] = [];
   for (let i = 0; i < n; i++) {
     if (i === 0) acts.push("hook");
+    else if (sections.length) acts.push(sections[i - 1].act);
     else if (i === n - 1) acts.push("climax");
     else acts.push(middle[(i - 1) % middle.length]);
   }
@@ -191,6 +199,8 @@ export function buildDefaultOutline(input: OutlineInput): StoryOutline {
       ...beatCopy(act, title),
       connects_to_previous: i === 0 ? "" : connectionFor(acts[i - 1], act),
     };
+    const section = sections[i - 1];
+    if (section) beat.function = section === sections[i - 2] ? `${section.job} (continuação)` : section.job;
     if (input.withVisualPlan) {
       beat.visual_intent = defaultIntentForAct(act, i);
       // Offline não dá para saber os objetos do slide 4; a capa e o
@@ -253,7 +263,8 @@ function outlineTool(withVisualPlan: boolean) {
   }];
 }
 
-function outlinePrompt(input: OutlineInput): string {
+export function outlinePrompt(input: OutlineInput): string {
+  const sections = [...new Set(sectionsOf(input))].map((s) => `- [${s.act}] ${s.job}`);
   return `Você é um roteirista/story editor sênior (nível TED Talks, Pitch.com, Apple keynote).
 
 Planeje o ESBOÇO NARRATIVO completo (não o conteúdo final) de uma apresentação de ${input.slidesCount} slides:
@@ -273,7 +284,12 @@ journey×N, proof, climax". Seja específico sobre O QUE cada slide comunica, n�
 
 Para cada slide defina também visual_intent (o que o público precisa VER: processo, comparação, decomposição,
 dado, escala, metáfora…) e key_objects: 2-5 substantivos concretos e literais do assunto que o visual deve conter.
-Varie as intenções ao longo do arco — não repita a mesma intenção em slides vizinhos sem motivo.` : ""}`;
+Varie as intenções ao longo do arco — não repita a mesma intenção em slides vizinhos sem motivo.` : `
+
+Uma apresentação deste tipo costuma passar por estas seções depois da capa. Use-as como base, na ordem que
+fizer sentido para o tema: funda duas em um slide ou desdobre uma em dois para fechar os ${input.slidesCount} slides,
+e troque o que não se aplicar. O último slide sempre conclui.
+${sections.join("\n")}`}`;
 }
 
 /**

@@ -11,7 +11,7 @@
 // fica só com glass + orbs — sem layout shift.
 // ============================================================
 import { motion } from "framer-motion";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, type RefObject } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 import type { ThemeColors } from "@/lib/slugify";
@@ -45,11 +45,11 @@ interface Props {
 const cache = new Map<string, { url: string | null; poster: string | null }>();
 
 /**
- * Vídeo de fundo só onde ele não pesa: sem economia de dados, sem rede lenta,
+ * Vídeo só onde ele não pesa: sem economia de dados, sem rede lenta,
  * com memória e núcleos razoáveis e fora de celular/tablet (bateria e dados).
- * Nos demais, o fundo é o mesmo degradê com orbes — sem download de vídeo.
+ * Nos demais, fica a imagem ou o degradê — sem download de vídeo.
  */
-function canAffordAmbientVideo(): boolean {
+export function canAffordVideo(): boolean {
   if (typeof navigator === "undefined" || typeof window === "undefined") return false;
   const nav = navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string }; deviceMemory?: number };
   if (nav.connection?.saveData) return false;
@@ -79,6 +79,39 @@ async function fetchVideo(query: string): Promise<{ url: string | null; poster: 
   }
 }
 
+/** Aba em segundo plano: o vídeo pausa (antes seguia decodificando). */
+export function usePauseWhenHidden(ref: RefObject<HTMLVideoElement>, active: boolean) {
+  useEffect(() => {
+    if (!active) return;
+    const onVisibility = () => {
+      const v = ref.current;
+      if (!v) return;
+      if (document.hidden) v.pause();
+      else void v.play().catch(() => {});
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => document.removeEventListener("visibilitychange", onVisibility);
+  }, [ref, active]);
+}
+
+/** Vídeo de fundo do slide: busca quando pode e pausa com a aba em segundo plano. */
+export function useAmbientVideo(query: string | null | undefined, enabled: boolean) {
+  const [video, setVideo] = useState<{ url: string | null; poster: string | null }>({ url: null, poster: null });
+  const ref = useRef<HTMLVideoElement>(null);
+  const src = video.url;
+
+  useEffect(() => {
+    if (!enabled || !query || !canAffordVideo()) return;
+    let cancelled = false;
+    void fetchVideo(query).then((r) => { if (!cancelled) setVideo(r); });
+    return () => { cancelled = true; };
+  }, [query, enabled]);
+
+  usePauseWhenHidden(ref, !!src);
+
+  return { src, poster: video.poster, ref };
+}
+
 export const AmbientBackdrop = ({
   theme,
   videoQuery,
@@ -88,46 +121,19 @@ export const AmbientBackdrop = ({
   orbCount = 3,
   className = "",
 }: Props) => {
-  const [videoSrc, setVideoSrc] = useState<string | null>(null);
-  const [poster, setPoster] = useState<string | null>(null);
-  const videoRef = useRef<HTMLVideoElement>(null);
+  const prefersReducedMotion = usePrefersReducedMotion();
+  const { src: videoSrc, poster, ref: videoRef } = useAmbientVideo(videoQuery, enableVideo && !noVideo && !prefersReducedMotion);
   // Id único por instância — antes, o id="grain" fixo colidia (HTML inválido,
   // comportamento indefinido entre navegadores) sempre que várias miniaturas
   // renderizavam ao mesmo tempo (barra lateral do Editor, tira do Generate,
   // grid do Dashboard), já que cada uma monta seu próprio AmbientBackdrop.
   const grainId = useId();
-  const prefersReducedMotion = usePrefersReducedMotion();
   // Contexto estático (thumbnail/export/print) OU preferência de sistema por
   // menos movimento: os orbs ainda aparecem (fazem parte do visual do tema),
   // mas param de rodar animação Infinity — antes, todo thumbnail em escala
   // 0.25x continuava animando indefinidamente um efeito imperceptível naquele
   // tamanho, desperdiçando GPU/CPU sem ganho visual nenhum.
   const staticOrbs = noVideo || prefersReducedMotion;
-
-  useEffect(() => {
-    if (noVideo || !enableVideo || !videoQuery || prefersReducedMotion || !canAffordAmbientVideo()) return;
-    let cancelled = false;
-    fetchVideo(videoQuery).then((r) => {
-      if (!cancelled) {
-        setVideoSrc(r.url);
-        setPoster(r.poster);
-      }
-    });
-    return () => { cancelled = true; };
-  }, [videoQuery, noVideo, enableVideo, prefersReducedMotion]);
-
-  // Aba em segundo plano: o vídeo pausa (antes seguia decodificando).
-  useEffect(() => {
-    if (!videoSrc) return;
-    const onVisibility = () => {
-      const v = videoRef.current;
-      if (!v) return;
-      if (document.hidden) v.pause();
-      else void v.play().catch(() => {});
-    };
-    document.addEventListener("visibilitychange", onVisibility);
-    return () => document.removeEventListener("visibilitychange", onVisibility);
-  }, [videoSrc]);
 
   const accent = theme.accent;
   const accent2 = theme.accent2 || theme.accent;

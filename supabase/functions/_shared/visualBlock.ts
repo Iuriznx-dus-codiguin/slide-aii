@@ -10,6 +10,7 @@
 // saneia o que vem da IA/Editor/chat-editor, mede o que os itens de fato
 // contêm e valida contra o contrato do comando, sem nunca lançar exceção.
 
+import { parseLocaleNumber } from "./numbers.ts";
 import { isVisualIntent, type VisualIntent } from "./sceneCatalog.ts";
 import { isSceneIcon, type SceneIconName } from "./sceneIcons.ts";
 import { getCommand, MVP_COMMAND_IDS, type RenderMode, type VisualCommandSpec } from "./visualCommands.ts";
@@ -52,20 +53,16 @@ const clean = (v: unknown, max: number): string | undefined => {
   return s ? s.slice(0, max) : undefined;
 };
 
-/** "45%", "R$ 1,2 mi", "3.4k", 12 → { value, unit }. */
+/** "45%", "R$ 1,2 mi", "1.840", "3.4k", 12 → { value, unit }. */
 export function parseValue(raw: unknown): { value?: number; unit?: string } {
   if (typeof raw === "number") return Number.isFinite(raw) ? { value: raw } : {};
   if (typeof raw !== "string") return {};
   const s = raw.trim();
   const m = s.match(/-?\d[\d.,]*/);
   if (!m) return {};
-  let num = m[0];
-  // Formato brasileiro (1.234,5) e americano (1,234.5).
-  if (/,\d{1,2}$/.test(num) && num.includes(".")) num = num.replace(/\./g, "").replace(",", ".");
-  else if (/,\d{1,2}$/.test(num)) num = num.replace(",", ".");
-  else num = num.replace(/,/g, "");
-  const value = Number(num);
-  if (!Number.isFinite(value)) return {};
+  const parsed = parseLocaleNumber(m[0]);
+  if (!parsed) return {};
+  const value = parsed.value;
   const unit = (s.slice(0, m.index).trim() + " " + s.slice((m.index ?? 0) + m[0].length).trim()).trim().slice(0, 8);
   return unit ? { value, unit } : { value };
 }

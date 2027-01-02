@@ -52,7 +52,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { buildCreativeBriefWithMeta, type CreativeBrief } from "../_shared/creativeDirector.ts";
 import { buildStoryOutlineWithMeta, type StoryOutline } from "../_shared/storyEngine.ts";
 import { createLogger } from "../_shared/observability.ts";
-import { slideDisplaysMedia, type SlideAsset } from "../_shared/sceneMedia.ts";
+import { assetsOf, slideDisplaysMedia } from "../_shared/sceneMedia.ts";
 import { composeDeck, type ComposeReport } from "../_shared/deckComposer.ts";
 import { resolveDeckTitle, type DeckTitleResult } from "../_shared/deckTitle.ts";
 import { planDeck, stableHash } from "../_shared/visualPlanner.ts";
@@ -60,6 +60,8 @@ import { resolveScenes, type ResolveReport } from "../_shared/sceneResolver.ts";
 import { ensureReadableTheme } from "../_shared/qualityGate.ts";
 import { resolveTheme } from "../_shared/themes.ts";
 import { autoFontForContext, resolveFontPairingId } from "../_shared/typography.ts";
+import { designMark, normalizeDesignModel } from "../_shared/designModel.ts";
+import { studioPalette } from "../_shared/typeIdentity.ts";
 import {
   budgetModeFromUsd,
   estimateAiImageUsd,
@@ -133,6 +135,8 @@ interface GenerateRequest {
   preferDynamic?: boolean;
   /** 1 = motor atual, 2 = motor de cenas. Ausente = rollout do servidor. */
   engineVersion?: 1 | 2;
+  /** Modelo de design escolhido no formulário (_shared/designModel.ts). Ausente = original. */
+  designModel?: string;
   /** "server" = o cliente espera receber o slug de um deck já gravado. */
   persist?: "server";
 }
@@ -526,6 +530,7 @@ Deno.serve(async (req) => {
     const budgetMode = budgetModeFromUsd(imageBudgetUsd);
     const pexelsOnly = budgetMode === "economy";
     const preferDynamic = body.preferDynamic !== false;
+    const designModel = normalizeDesignModel(body.designModel);
 
     // ───────────── Direção: Creative Director + Story Engine em paralelo ─────────────
     // Nenhum lança exceção: qualquer falha cai no fallback determinístico
@@ -680,6 +685,8 @@ Deno.serve(async (req) => {
           depthText: depthGuide(body.textDepth),
           textDepth: body.textDepth ?? "balanced",
           presenterNames,
+          designModel,
+          preferDynamic,
         },
         creativeBrief,
         storyOutline,
@@ -697,9 +704,13 @@ Deno.serve(async (req) => {
       aiDeckTitle = content.deck_title;
       deckTitle = resolveDeckTitle(body.title, content.deck_title, body.language);
 
-      // Tema da IA só com "De acordo com o tema": com paleta fixa, a escolha
-      // do usuário vale (antes a paleta da IA era gravada mesmo assim).
-      dynamicTheme = isAutoTheme ? ensureReadableTheme(content.dynamic_theme as { bg?: string; text?: string } | null).theme ?? null : null;
+      // O id da geração varia a composição de quem gera de novo o mesmo tema.
+      const design = designMark(designModel, body.type, deckTitle.title, { salt: attemptRef, language: body.language });
+      // Com paleta fixa, vale a escolha do usuário. Em "De acordo com o tema",
+      // o Estúdio usa a paleta do tipo para o assunto; o Original, a da IA.
+      dynamicTheme = !isAutoTheme ? null
+        : designModel === "studio" ? { ...studioPalette(design.identity, creativeBrief.domain, design.seed) }
+        : ensureReadableTheme(content.dynamic_theme as { bg?: string; text?: string } | null).theme ?? null;
       const palette = resolveTheme(body.theme, dynamicTheme as any);
 
       const tResolve = Date.now();
@@ -715,6 +726,8 @@ Deno.serve(async (req) => {
           budgetMode,
           textDepth: body.textDepth ?? "balanced",
           palette: { bg: palette.bg, text: palette.text, accent: palette.accent, accent2: palette.accent2 },
+          design,
+          userText: `${body.title}\n${body.description ?? ""}`,
         },
       });
       resolveMs = Date.now() - tResolve;
@@ -749,7 +762,7 @@ Deno.serve(async (req) => {
     const contentMs = Date.now() - tContent - planMs - resolveMs;
 
     // Direção de arte tipográfica escolhida pela IA para este assunto.
-    const fontStyle = resolveFontPairingId(fontPairingRaw, autoFontForContext(body.type, body.theme, body.title));
+    const fontStyle = resolveFontPairingId(fontPairingRaw, autoFontForContext(body.type, body.theme, body.title, designModel));
 
     // ───────────── Métricas: tokens reais, custo e imagens ─────────────
     const textCalls = [
@@ -773,11 +786,10 @@ Deno.serve(async (req) => {
     let imagesDisplayed = 0;
     if (persistOnServer) {
       for (const r of rows) {
-        const a = r.content.asset as SlideAsset | undefined;
-        if (!a) continue;
-        if (a.source === "ai") imagesAi++;
-        else imagesPexels++;
-        if (slideDisplaysMedia(r)) imagesDisplayed++;
+        const assets = assetsOf(r.content);
+        imagesAi += assets.filter((a) => a.source === "ai").length;
+        imagesPexels += assets.filter((a) => a.source !== "ai").length;
+        if (assets.length && slideDisplaysMedia(r)) imagesDisplayed += assets.length;
       }
     } else {
       imagesPexels = legacySlides.filter((s: any) => s.image_strategy === "pexels").length;
@@ -918,6 +930,7 @@ Deno.serve(async (req) => {
           ai_visuals_used: resolveReport.ai_visuals_used,
         } : {}),
         ...(composeReport ? {
+          design_model: designModel,
           elements: composeReport.elements,
           layouts: composeReport.layouts,
           commands: composeReport.visuals,

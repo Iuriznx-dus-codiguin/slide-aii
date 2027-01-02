@@ -11,6 +11,7 @@
 //   • Ken Burns para fundos (drift contínuo)
 // ============================================================
 
+import { parseLocaleNumber } from "../../supabase/functions/_shared/numbers.ts";
 import type { Variants, Transition } from "framer-motion";
 import { useEffect, useState } from "react";
 import { useReducedMotion } from "framer-motion";
@@ -259,19 +260,28 @@ export function pickCameraDirection(prevIdx: number, nextIdx: number): CameraDir
    Detecta números em strings tipo "78%" e anima de 0 ao alvo.
 --------------------------------------------- */
 
-export function parseNumberFromString(value?: string): { num: number; prefix: string; suffix: string; decimalSep: "," | "." } | null {
+export interface ParsedNumber {
+  num: number;
+  prefix: string;
+  suffix: string;
+  decimalSep: "," | ".";
+  groupSep?: "," | ".";
+  decimals: number;
+}
+
+export function parseNumberFromString(value?: string): ParsedNumber | null {
   if (!value) return null;
-  const match = value.match(/^([^\d-]*)(-?\d+(?:[.,]\d+)?)([^\d]*)$/);
+  const match = value.match(/^([^\d-]*)(-?\d(?:[\d.,]*\d)?)([^\d]*)$/);
   if (!match) return null;
   const [, prefix, numStr, suffix] = match;
-  const num = parseFloat(numStr.replace(",", "."));
-  if (isNaN(num)) return null;
-  // O separador que o texto usa volta na contagem ("1,46 tri" não vira "1.46 tri").
-  return { num, prefix, suffix, decimalSep: numStr.includes(",") ? "," : "." };
+  const n = parseLocaleNumber(numStr);
+  if (!n) return null;
+  // Os separadores que o texto usa voltam na contagem ("1,46 tri" não vira "1.46 tri" nem "1.840" vira "1.84").
+  return { num: n.value, prefix, suffix, decimalSep: n.decimalSep, groupSep: n.groupSep, decimals: n.decimals };
 }
 
 /** Hook que anima de 0 ao valor alvo com easing inertia. */
-export function useAnimatedNumber(target: number, durationMs = 1400, enabled = true) {
+export function useAnimatedNumber(target: number, durationMs = 1400, enabled = true, delayMs = 0) {
   const [value, setValue] = useState(enabled ? 0 : target);
   const reduceMotion = useReducedMotion();
 
@@ -281,10 +291,14 @@ export function useAnimatedNumber(target: number, durationMs = 1400, enabled = t
       return;
     }
     let raf = 0;
-    const start = performance.now();
+    const start = performance.now() + delayMs;
     const from = 0;
     const tick = (now: number) => {
       const t = Math.min(1, (now - start) / durationMs);
+      if (delayMs && t < 0) {
+        raf = requestAnimationFrame(tick);
+        return;
+      }
       // ease-out-expo
       const eased = t === 1 ? 1 : 1 - Math.pow(2, -10 * t);
       setValue(from + (target - from) * eased);
@@ -292,16 +306,19 @@ export function useAnimatedNumber(target: number, durationMs = 1400, enabled = t
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [target, durationMs, enabled, reduceMotion]);
+  }, [target, durationMs, enabled, reduceMotion, delayMs]);
 
   return value;
 }
 
-/** Formata número animado preservando casas decimais do alvo. */
-export function formatAnimatedNumber(value: number, target: number, decimalSep: "," | "." = "."): string {
-  const decimals = (target.toString().split(".")[1]?.length) ?? 0;
-  const s = value.toFixed(decimals);
-  return decimalSep === "," ? s.replace(".", ",") : s;
+/** Formata número animado preservando as casas decimais e os separadores do texto original. */
+export function formatAnimatedNumber(
+  value: number, target: number, decimalSep: "," | "." = ".", groupSep?: "," | ".",
+  decimals = (target.toString().split(".")[1]?.length) ?? 0,
+): string {
+  const [int, frac] = value.toFixed(decimals).split(".");
+  const grouped = groupSep ? int.replace(/\B(?=(\d{3})+(?!\d))/g, groupSep) : int;
+  return frac ? `${grouped}${decimalSep}${frac}` : grouped;
 }
 
 /* ---------- Ken Burns para fundos ---------- */

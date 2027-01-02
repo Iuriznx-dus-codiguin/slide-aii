@@ -35,6 +35,7 @@ import { HOSTING_GRACE_DAYS } from "@/lib/hosting";
 import { SlideRendererWithChoreo } from "@/components/SlideRendererWithChoreo";
 import { SlideStage } from "@/components/SlideStage";
 import { ExportMenu, type ExportDeck } from "@/components/ExportMenu";
+import { newSlideContent } from "@/lib/newSlide";
 import { mergeAiEdits } from "@/lib/aiEditMerge";
 import { THEMES, FONTS, resolveTheme, type ThemeColors } from "@/lib/slugify";
 import { toast } from "sonner";
@@ -45,13 +46,17 @@ import { LEGACY_SLIDE_LAYOUTS, SLIDE_LAYOUTS } from "../../supabase/functions/_s
 import { MOTION_PRESETS, MOTION_PRESET_LABELS } from "../../supabase/functions/_shared/motionPresets.ts";
 import { getCommand } from "../../supabase/functions/_shared/visualCommands.ts";
 import { aiAssetFor, photoAssetFor } from "../../supabase/functions/_shared/sceneResolver.ts";
-import { isSceneContent, type SlideAsset } from "../../supabase/functions/_shared/sceneMedia.ts";
+import { imageUrlsOf, isSceneContent, type SlideAsset } from "../../supabase/functions/_shared/sceneMedia.ts";
 import { isDomain } from "../../supabase/functions/_shared/sceneCatalog.ts";
 import { useProgressiveAssets, type AssetPatch } from "@/hooks/useProgressiveAssets";
 import { saveResolvedAsset } from "@/lib/assetWrite";
 import { useAuth } from "@/hooks/useAuth";
 import { useDeveloperRole } from "@/hooks/useDeveloperRole";
+import { DeckBlock, DeckGallery, DeckTexts, DeckVideo, PagePicker } from "@/components/editor/DeckPanels";
+import { LinesField, TextField } from "@/components/editor/fields";
 import { VisualPanel } from "@/components/editor/VisualPanel";
+import { numberSlides, videoOf } from "../../supabase/functions/_shared/arrangement.ts";
+import { readDesign } from "../../supabase/functions/_shared/designModel.ts";
 
 // Fonte única compartilhada com o backend — ver _shared/slideComposition.ts.
 // Slides clássicos (v1) só oferecem os layouts que o renderer clássico
@@ -111,9 +116,10 @@ const SortableThumbInner = ({ slide, idx, active, onClick, onDelete, themeId, fo
           {lazyHide ? (
             <div className="absolute inset-0" style={{ background: dynamicTheme?.bg ?? "#0a0a0a" }} />
           ) : (
-            // 0,155 × 800px = 124px: a largura interna da miniatura do celular (w-32 menos a
-            // borda de 2px); no desktop segue 0,25.
-            <div className="origin-top-left scale-[0.155] lg:scale-[0.25] w-[800px] h-[450px]">
+            // Slide com marca se ajusta sozinho ao espaço; o antigo é reduzido. 0,155 × 800px =
+            // 124px: a largura interna da miniatura do celular (w-32 menos a borda de 2px); no
+            // desktop segue 0,25.
+            <div className={readDesign(slide.content) ? "absolute inset-0" : "origin-top-left scale-[0.155] lg:scale-[0.25] w-[800px] h-[450px]"}>
               <SlideRendererWithChoreo
                 slide={{ slide_type: slide.slide_type, layout_template: slide.layout_template, content: slide.content }}
                 themeId={themeId} fontId={fontId} dynamicTheme={dynamicTheme} index={idx} noAnimate
@@ -185,7 +191,11 @@ const Editor = () => {
   const userId = user?.id ?? null;
 
   const [pres, setPres] = useState<(Pres & { dynamic_theme?: any; creative_brief?: CreativeBrief | null }) | null>(null);
-  const [slides, setSlides] = useState<SlideRow[]>([]);
+  const [slides, setRows] = useState<SlideRow[]>([]);
+  // Toda mudança passa por aqui: partes e figuras seguem numeradas na ordem atual.
+  const setSlides = useCallback((next: React.SetStateAction<SlideRow[]>) => {
+    setRows((prev) => numberSlides(typeof next === "function" ? next(prev) : next));
+  }, []);
   const [activeIdx, setActiveIdx] = useState(0);
   // Usado pelo SlideStage para saber a direção (avançar/voltar) da navegação
   // entre slides — necessário para os Overlays de transição que dependem de
@@ -326,10 +336,10 @@ const Editor = () => {
       const { data: s } = await supabase.from("slides")
         .select("id,position,slide_type,layout_template,animation_transition,speaker_notes,content,presenters_data")
         .eq("presentation_id", p.id).order("position");
-      const normalized = ((s as any[]) ?? []).map((row) => ({
+      const normalized = numberSlides(((s as any[]) ?? []).map((row) => ({
         ...row,
         presenters_data: Array.isArray(row.presenters_data) ? row.presenters_data : [],
-      })) as SlideRow[];
+      })) as SlideRow[]);
       setSlides(normalized);
       savedSnapshotRef.current = deckSignature(normalized);
       savedRowsRef.current = JSON.parse(JSON.stringify(normalized));
@@ -337,7 +347,7 @@ const Editor = () => {
       if (presLoaded.include_speeches && window.matchMedia?.("(min-width: 1024px)").matches) setNotesOpen(true);
       setLoading(false);
     })();
-  }, [slug, userId, authLoading, navigate]);
+  }, [slug, userId, authLoading, navigate, setSlides]);
 
   // Bloco 12.2: dynamic_theme prioriza presentations.dynamic_theme; fallback p/ slides legados.
   const dynamicTheme: Partial<ThemeColors> | null = useMemo(
@@ -358,10 +368,11 @@ const Editor = () => {
     const saved = savedRowsRef.current.find((r) => r.id === slideId);
     if (!saved) return;
     saved.content = { ...saved.content, ...patch };
+    savedRowsRef.current = numberSlides(savedRowsRef.current);
     savedSnapshotRef.current = deckSignature(savedRowsRef.current);
     setSavedMark((m) => m + 1);
     await saveResolvedAsset(saved, patch);
-  }, []);
+  }, [setSlides]);
 
   const assets = useProgressiveAssets({
     presentationId: pres?.id,
@@ -427,11 +438,13 @@ const Editor = () => {
     });
   };
 
-  const updateContent = (idx: number, patch: any) => {
+  /** `patch` pode ser uma função do conteúdo atual (resposta que chega depois de outra edição). */
+  const updateContent = (idx: number, patch: any, layout?: string) => {
     pushSnapshot();
     setSlides((prev) => {
       const copy = [...prev];
-      copy[idx] = { ...copy[idx], content: { ...copy[idx].content, ...patch } };
+      const content = copy[idx].content;
+      copy[idx] = { ...copy[idx], ...(layout ? { layout_template: layout } : {}), content: { ...content, ...(typeof patch === "function" ? patch(content) : patch) } };
       return copy;
     });
   };
@@ -528,7 +541,7 @@ const Editor = () => {
       layout_template: "title-content",
       animation_transition: "fade",
       speaker_notes: "",
-      content: { headline: "Novo slide", subtitle: "", body_text: "", animation: "fade" },
+      content: newSlideContent(slides),
     };
     setSlides((p) => [...p, newSlide]);
     setActiveIdx(slides.length);
@@ -809,6 +822,23 @@ const Editor = () => {
 
   const current = slides[activeIdx];
   const c = current?.content || {};
+  // Slide com marca de modelo de design: campos e modelos de página próprios.
+  const marked = !!readDesign(c);
+  const canvasWidth = Math.round(1280 * zoom);
+  const deckPanel = { slide: current, change: (patch: Parameters<typeof updateContent>[1], layout?: string) => updateContent(activeIdx, patch, layout) };
+  // Imagem que o próprio diagrama pede (cenas do motor v2).
+  const sceneMedia = !marked && isSceneContent(c) && c.visual ? getCommand(c.visual.command) : undefined;
+  const mediaSpec = sceneMedia && sceneMedia.renderMode !== "native" ? sceneMedia : undefined;
+  const visualPanel = current && (
+    <VisualPanel
+      slide={current}
+      theme={resolvedTheme}
+      brief={pres.creative_brief ?? null}
+      onContentChange={(patch) => updateContent(activeIdx, patch)}
+      onLayoutChange={(layout) => updateSlide(activeIdx, { layout_template: layout })}
+      onRequestMedia={() => requestMediaFor(activeIdx)}
+    />
+  );
 
   // Celular e tablet (< 1024px): um painel por vez, numa gaveta abaixo do slide
   // (ao lado dele com o aparelho deitado), como no Canva e no Google Slides.
@@ -1012,7 +1042,8 @@ const Editor = () => {
             {current && (
               <div
                 className="m-auto shadow-elegant rounded-2xl overflow-hidden bg-black flex-shrink-0 relative"
-                style={{ width: `${1280 * zoom}px`, height: `${720 * zoom}px` }}
+                // Medida inteira: uma fração de pixel deixava um fio preto embaixo dos slides claros.
+                style={{ width: canvasWidth, height: Math.floor(canvasWidth * 9 / 16) }}
               >
                 {/*
                   ANTES: SlideRendererWithChoreo com noAnimate fixo — o canvas
@@ -1027,7 +1058,7 @@ const Editor = () => {
                   elemento (que já carrega o scale() e o tamanho-fonte de
                   1920x1080 que o SlideRenderer espera preencher).
                 */}
-                <div className="relative origin-top-left" style={{ transform: `scale(${zoom * (1280/1920)})`, width: 1920, height: 1080 }}>
+                <div className="relative origin-top-left" style={{ transform: `scale(${canvasWidth / 1920})`, width: 1920, height: 1080 }}>
                   <SlideStage
                     slideId={current.id}
                     slide={{ slide_type: current.slide_type, layout_template: current.layout_template, content: c }}
@@ -1188,59 +1219,28 @@ const Editor = () => {
               </TabsList>
               <ScrollArea className="flex-1 min-h-0 px-3 pb-4">
                 <TabsContent value="text" className="space-y-3 mt-0">
-                  <div className="space-y-1.5">
-                    <Label htmlFor="insp-headline" className="text-xs">Headline</Label>
-                    <Textarea id="insp-headline" value={c.headline || ""} onChange={(e) => updateContent(activeIdx, { headline: e.target.value })} rows={2} />
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label htmlFor="insp-subtitle" className="text-xs">Subtítulo</Label>
-                    <Textarea id="insp-subtitle" value={c.subtitle || ""} onChange={(e) => updateContent(activeIdx, { subtitle: e.target.value })} rows={2} />
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label htmlFor="insp-body" className="text-xs">Texto principal</Label>
-                    <Textarea id="insp-body" value={c.body_text || ""} onChange={(e) => updateContent(activeIdx, { body_text: e.target.value })} rows={5} />
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label htmlFor="insp-bullets" className="text-xs">Bullets (um por linha)</Label>
-                    <Textarea id="insp-bullets" value={(c.bullets || []).join("\n")}
-                      onChange={(e) => updateContent(activeIdx, { bullets: e.target.value.split("\n").filter(Boolean) })}
-                      rows={5} />
-                  </div>
-                  {(current.layout_template === "stat-highlight") && (
+                  <TextField id="insp-headline" label="Headline" rows={2} value={c.headline} onChange={(headline) => updateContent(activeIdx, { headline })} />
+                  <TextField id="insp-subtitle" label="Subtítulo" rows={2} value={c.subtitle} onChange={(subtitle) => updateContent(activeIdx, { subtitle })} />
+                  <TextField id="insp-body" label="Texto principal" rows={5} value={c.body_text} onChange={(body_text) => updateContent(activeIdx, { body_text })} />
+                  <LinesField id="insp-bullets" label="Bullets (um por linha)" value={c.bullets || []} onChange={(bullets) => updateContent(activeIdx, { bullets })} />
+                  {/* Número e citação também aparecem em outros layouts: quem já tem, edita. */}
+                  {(current.layout_template === "stat-highlight" || c.stat_value) && (
                     <>
-                      <div className="space-y-1.5">
-                        <Label htmlFor="insp-stat-value" className="text-xs">Stat (número)</Label>
-                        <Input id="insp-stat-value" value={c.stat_value || ""} onChange={(e) => updateContent(activeIdx, { stat_value: e.target.value })} />
-                      </div>
-                      <div className="space-y-1.5">
-                        <Label htmlFor="insp-stat-label" className="text-xs">Stat (descrição)</Label>
-                        <Input id="insp-stat-label" value={c.stat_label || ""} onChange={(e) => updateContent(activeIdx, { stat_label: e.target.value })} />
-                      </div>
+                      <TextField id="insp-stat-value" label="Stat (número)" value={c.stat_value} onChange={(stat_value) => updateContent(activeIdx, { stat_value })} />
+                      <TextField id="insp-stat-label" label="Stat (descrição)" value={c.stat_label} onChange={(stat_label) => updateContent(activeIdx, { stat_label })} />
                     </>
                   )}
-                  {(current.slide_type === "quote" || current.layout_template === "quote") && (
+                  {(current.slide_type === "quote" || current.layout_template === "quote" || c.quote_text) && (
                     <>
-                      <div className="space-y-1.5">
-                        <Label htmlFor="insp-quote" className="text-xs">Citação</Label>
-                        <Textarea id="insp-quote" value={c.quote_text || ""} onChange={(e) => updateContent(activeIdx, { quote_text: e.target.value })} rows={3} />
-                      </div>
-                      <div className="space-y-1.5">
-                        <Label htmlFor="insp-quote-author" className="text-xs">Autor</Label>
-                        <Input id="insp-quote-author" value={c.quote_author || ""} onChange={(e) => updateContent(activeIdx, { quote_author: e.target.value })} />
-                      </div>
+                      <TextField id="insp-quote" label="Citação" rows={3} value={c.quote_text} onChange={(quote_text) => updateContent(activeIdx, { quote_text })} />
+                      <TextField id="insp-quote-author" label="Autor" value={c.quote_author} onChange={(quote_author) => updateContent(activeIdx, { quote_author })} />
                     </>
                   )}
+                  {marked && <DeckTexts {...deckPanel} last={activeIdx === slides.length - 1} />}
                 </TabsContent>
 
                 <TabsContent value="visual" className="mt-0">
-                  <VisualPanel
-                    slide={current}
-                    theme={resolvedTheme}
-                    brief={pres.creative_brief ?? null}
-                    onContentChange={(patch) => updateContent(activeIdx, patch)}
-                    onLayoutChange={(layout) => updateSlide(activeIdx, { layout_template: layout })}
-                    onRequestMedia={() => requestMediaFor(activeIdx)}
-                  />
+                  {marked ? <DeckBlock {...deckPanel} diagram={visualPanel} /> : visualPanel}
                   {assets.pending > 0 && (
                     <p className="mt-3 text-[11px] text-muted-foreground">
                       {assets.pending} {assets.pending === 1 ? "imagem sendo preparada" : "imagens sendo preparadas"} em segundo plano.
@@ -1249,15 +1249,12 @@ const Editor = () => {
                 </TabsContent>
 
                 <TabsContent value="image" className="space-y-3 mt-0">
-                  <div className="space-y-1.5">
-                    <Label htmlFor="insp-image-url" className="text-xs">URL da imagem</Label>
-                    <Input id="insp-image-url" value={c.image_url || ""} onChange={(e) => updateContent(activeIdx, { image_url: e.target.value })} placeholder="https://..." />
-                  </div>
-                  {c.image_url && <img src={c.image_url} alt="" className="w-full rounded-lg aspect-video object-cover" />}
-                  <div className="space-y-1.5">
-                    <Label htmlFor="insp-image-query" className="text-xs">Termo de busca (Pexels) / prompt</Label>
-                    <Input id="insp-image-query" value={c.image_query || ""} onChange={(e) => updateContent(activeIdx, { image_query: e.target.value })} placeholder="ex: spanish flag sunset" />
-                  </div>
+                  {marked && <DeckGallery {...deckPanel} taken={slides.flatMap((s) => imageUrlsOf(s.content))} />}
+                  {/* Galeria sem foto principal: só as linhas dela. */}
+                  {!(marked && c.gallery?.length && !c.image_url) && <>
+                  <TextField id="insp-image-url" label="URL da imagem" value={c.image_url} placeholder="https://..." onChange={(image_url) => updateContent(activeIdx, { image_url })} />
+                  {c.image_url && !(marked && videoOf(c)) && <img src={c.image_url} alt="" className="w-full rounded-lg aspect-video object-cover" />}
+                  <TextField id="insp-image-query" label="Termo de busca (Pexels) / prompt" value={c.image_query} placeholder="ex: spanish flag sunset" onChange={(image_query) => updateContent(activeIdx, { image_query })} />
                   <div className="space-y-1.5">
                     <Label htmlFor="insp-image-strategy" className="text-xs">Estratégia</Label>
                     <Select value={c.image_strategy || "pexels"} onValueChange={(v) => updateContent(activeIdx, { image_strategy: v })}>
@@ -1270,17 +1267,13 @@ const Editor = () => {
                     </Select>
                   </div>
                   {c.image_strategy === "ai" && (
-                    <div className="space-y-1.5">
-                      <Label htmlFor="insp-ai-prompt" className="text-xs">Prompt de IA</Label>
-                      <Textarea id="insp-ai-prompt" value={c.ai_image_prompt || ""} onChange={(e) => updateContent(activeIdx, { ai_image_prompt: e.target.value })} rows={3} />
-                    </div>
+                    <TextField id="insp-ai-prompt" label="Prompt de IA" rows={3} value={c.ai_image_prompt} onChange={(ai_image_prompt) => updateContent(activeIdx, { ai_image_prompt })} />
                   )}
-                  <Button variant="outline" size="sm" className="w-full" disabled={!c.image_query && !(isSceneContent(c) && c.visual)}
+                  <Button variant="outline" size="sm" className="w-full" disabled={!c.image_query && !mediaSpec}
                     onClick={async () => {
                       // Motor v2: a imagem do bloco visual vem da receita do
                       // Image Director e entra na fila de ativos do deck.
-                      const spec = isSceneContent(c) && c.visual ? getCommand(c.visual.command) : undefined;
-                      if (spec && spec.renderMode !== "native") {
+                      if (mediaSpec) {
                         const briefDomain = pres.creative_brief?.domain;
                         const ctx = {
                           palette: { bg: resolvedTheme.bg, text: resolvedTheme.text, accent: resolvedTheme.accent, accent2: resolvedTheme.accent2 },
@@ -1289,9 +1282,9 @@ const Editor = () => {
                           budgetMode: "balanced" as const,
                           fallbackSubject: c.headline ?? "",
                         };
-                        const asset: SlideAsset = spec.photoEligible
-                          ? photoAssetFor(spec, c.visual, ctx, c.image_query || c.visual.subject || c.headline || "", true)
-                          : aiAssetFor(spec, c.visual, ctx, current.layout_template);
+                        const asset: SlideAsset = mediaSpec.photoEligible
+                          ? photoAssetFor(mediaSpec, c.visual, ctx, c.image_query || c.visual.subject || c.headline || "", true)
+                          : aiAssetFor(mediaSpec, c.visual, ctx, current.layout_template);
                         updateContent(activeIdx, { asset, image_url: null, visual: { ...c.visual, render_mode: undefined } });
                         requestMediaFor(activeIdx);
                         toast.success("Imagem na fila — ela aparece no slide assim que ficar pronta.");
@@ -1313,10 +1306,18 @@ const Editor = () => {
                     }}>
                     <ImageIcon className="h-4 w-4" /> Buscar / gerar imagem
                   </Button>
+                  {marked && <DeckVideo {...deckPanel} />}
+                  {marked && (c.image_url || c.asset?.status === "pending") && (
+                    <Button variant="ghost" size="sm" className="w-full text-destructive" onClick={() => updateContent(activeIdx, { image_url: null, asset: null })}>
+                      <Trash2 className="h-4 w-4" /> Remover imagem
+                    </Button>
+                  )}
+                  </>}
                 </TabsContent>
 
                 <TabsContent value="anim" className="space-y-3 mt-0">
-                  <div className="space-y-1.5">
+                  {/* Nos slides com marca, a entrada segue a ordem de leitura do próprio desenho. */}
+                  {!marked && <div className="space-y-1.5">
                     <Label htmlFor="insp-motion" className="text-xs">Animação de entrada (per-elemento)</Label>
                     {/* Antes gravava o campo legado `animation`, que sempre perdia
                         para animation_intent — o seletor não tinha efeito visível.
@@ -1329,7 +1330,7 @@ const Editor = () => {
                         {MOTION_PRESETS.map((m) => <SelectItem key={m} value={m}>{MOTION_PRESET_LABELS[m]}</SelectItem>)}
                       </SelectContent>
                     </Select>
-                  </div>
+                  </div>}
                   {/* Bloco 1.5: transição cinematográfica do slide */}
                   <div className="space-y-1.5">
                     <Label htmlFor="insp-transition" className="text-xs">Transição entre slides</Label>
@@ -1364,7 +1365,7 @@ const Editor = () => {
                     </Select>
                   </div>
                   {/* Bloco 7.3: cover_variant apenas para title_slide */}
-                  {current.slide_type === "title_slide" && (
+                  {!marked && current.slide_type === "title_slide" && (
                     <div className="space-y-1.5">
                       <Label htmlFor="insp-cover" className="text-xs">Variação da capa</Label>
                       <Select value={(c as any).cover_variant || ""}
@@ -1377,12 +1378,14 @@ const Editor = () => {
                     </div>
                   )}
                   <p className="text-[11px] text-muted-foreground leading-relaxed">
-                    A animação afeta cada elemento; a transição é como o slide inteiro entra e sai. Veja em <strong>Apresentar</strong>.
+                    {!marked && "A animação afeta cada elemento; "}{marked ? "A" : "a"} transição é como o slide inteiro entra e sai. Veja em <strong>Apresentar</strong>.
                   </p>
                 </TabsContent>
 
                 <TabsContent value="layout" className="space-y-3 mt-0">
-                  <div className="space-y-1.5">
+                  {marked ? (
+                    <PagePicker {...deckPanel} look={{ themeId: pres.theme, fontId: pres.font_style, dynamicTheme, index: activeIdx, creativeBrief: pres.creative_brief }} />
+                  ) : <div className="space-y-1.5">
                     <Label htmlFor="insp-layout" className="text-xs">Layout</Label>
                     <Select value={current.layout_template} onValueChange={(v) => updateSlide(activeIdx, { layout_template: v })}>
                       <SelectTrigger id="insp-layout"><SelectValue /></SelectTrigger>
@@ -1390,7 +1393,7 @@ const Editor = () => {
                         {layoutsFor(current.content).map((l) => <SelectItem key={l} value={l}>{l}</SelectItem>)}
                       </SelectContent>
                     </Select>
-                  </div>
+                  </div>}
                   <div className="space-y-1.5">
                     <Label htmlFor="insp-slide-type" className="text-xs">Tipo de slide</Label>
                     <Select value={current.slide_type} onValueChange={(v) => updateSlide(activeIdx, { slide_type: v })}>

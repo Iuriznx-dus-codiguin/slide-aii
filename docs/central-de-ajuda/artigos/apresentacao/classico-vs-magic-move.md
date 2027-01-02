@@ -11,6 +11,7 @@ Os dois estilos seguem linguagens diferentes, e a escolha feita na geração ori
 | Como é | Transições tradicionais entre slides | Elementos mudam de posição, escala e forma entre slides |
 | Indicado para | Apresentações formais, bancas, leitura linear | Narrativas visuais, lançamentos, pitches |
 | Desempenho | Leve em qualquer computador | Pede um computador com boa capacidade gráfica |
+| No PowerPoint exportado | A transição mais parecida com a da tela | A transição **Transformar** |
 
 ## Como escolher
 

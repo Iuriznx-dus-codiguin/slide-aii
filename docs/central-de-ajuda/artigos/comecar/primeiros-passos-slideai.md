@@ -14,7 +14,7 @@ No primeiro acesso, escolha como você usa o SlideAI (estudante, professor, prof
 
 ## 2. Descreva a apresentação
 
-Clique em **Criar apresentação**. Preencha o **título/tema** e, de preferência, a **descrição**: público, objetivo, tópicos obrigatórios e tom. Ajuste o número de slides (5 a 20), o tipo, o idioma, o tema visual e a profundidade do texto. Veja [Como escrever um bom tema](/ajuda/escrever-bom-prompt).
+Clique em **Criar apresentação**. Preencha o **título/tema** e, de preferência, a **descrição**: público, objetivo, tópicos obrigatórios e tom. Ajuste o número de slides (5 a 20), o tipo, o idioma, o modelo de design, o tema visual e a profundidade do texto. Veja [Como escrever um bom tema](/ajuda/escrever-bom-prompt).
 
 ## 3. Confira o custo e gere
 

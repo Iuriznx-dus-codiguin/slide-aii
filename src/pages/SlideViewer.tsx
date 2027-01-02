@@ -20,6 +20,8 @@ import { ensurePresenterSpeeches } from "@/lib/presenterSpeech";
 import { useAuth } from "@/hooks/useAuth";
 import { useProgressiveAssets, type AssetPatch } from "@/hooks/useProgressiveAssets";
 import { saveResolvedAsset } from "@/lib/assetWrite";
+import { numberSlides } from "../../supabase/functions/_shared/arrangement.ts";
+import { imageUrlsOf } from "../../supabase/functions/_shared/sceneMedia.ts";
 import { PresentationOffline } from "@/components/PresentationOffline";
 
 interface Pres {
@@ -67,7 +69,7 @@ const SlideViewer = () => {
       const p = deck?.presentation;
       if (!p) { setLoading(false); return; }
       setPres({ ...p, presenters_names: Array.isArray(p.presenters_names) ? p.presenters_names : [] });
-      setSlides((deck.slides ?? []).map((row) => ({ ...row, presenters_data: Array.isArray(row.presenters_data) ? row.presenters_data : [] })));
+      setSlides(numberSlides((deck.slides ?? []).map((row) => ({ ...row, presenters_data: Array.isArray(row.presenters_data) ? row.presenters_data : [] }))));
       setLoading(false);
       // O servidor só conta deck publicado, sem o dono e sem repetir o visitante.
       if (p.is_published && !p.is_owner) supabase.rpc("record_slide_view", { _presentation_id: p.id }).then(() => {});
@@ -83,7 +85,7 @@ const SlideViewer = () => {
   const slidesRef = useRef(slides);
   useEffect(() => { slidesRef.current = slides; }, [slides]);
   const onAssetResolved = useCallback(async (slideId: string, patch: AssetPatch) => {
-    setSlides((prev) => prev.map((r) => (r.id === slideId ? { ...r, content: { ...r.content, ...patch } } : r)));
+    setSlides((prev) => numberSlides(prev.map((r) => (r.id === slideId ? { ...r, content: { ...r.content, ...patch } } : r))));
     const row = slidesRef.current.find((r) => r.id === slideId);
     if (row) await saveResolvedAsset(row, patch);
   }, []);
@@ -216,9 +218,7 @@ const SlideViewer = () => {
   // Fluidez: a imagem do PRÓXIMO slide (e a do anterior) já fica no cache do
   // navegador — a transição não espera o download. Só os vizinhos: memória baixa.
   useEffect(() => {
-    const urls = [slides[idx + 1], slides[idx - 1]]
-      .map((s) => (s?.content?.image_url as string | undefined) ?? null)
-      .filter((u): u is string => !!u);
+    const urls = [slides[idx + 1], slides[idx - 1]].flatMap((s) => imageUrlsOf(s?.content));
     for (const u of urls) {
       const img = new Image();
       img.decoding = "async";

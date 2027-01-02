@@ -2,21 +2,28 @@
 // com os itens atuais, edita os itens, regenera a imagem e muda fundo e
 // preset de movimento. Tudo escreve em `content` (visual/background/motion/
 // asset), com merge sobre o valor anterior — o mesmo contrato do chat-editor.
+// Nos slides com marca de modelo de design só aparecem os diagramas que eles
+// desenham; fundo, movimento e foto não pertencem ao diagrama.
 import { useMemo } from "react";
-import { ArrowDown, ArrowUp, ImagePlus, Plus, Shapes, Trash2, Wand2 } from "lucide-react";
+import { ImagePlus, List, Shapes, Trash2, Wand2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import type { ThemeColors } from "@/lib/slugify";
+import { DIAGRAM_LABELS } from "@/lib/pageLabels";
+import { itemFromBullet } from "@/lib/visualItems";
+import { DECK_DIAGRAMS, type DeckDiagram } from "../../../supabase/functions/_shared/arrangement.ts";
+import { itemLine } from "../../../supabase/functions/_shared/deckContent.ts";
+import { readDesign } from "../../../supabase/functions/_shared/designModel.ts";
 import { checkCommand, compatibleCommands, type SceneVisual, type VisualItem } from "../../../supabase/functions/_shared/visualBlock.ts";
-import { getCommand, needsMedia } from "../../../supabase/functions/_shared/visualCommands.ts";
-import { SCENE_ICONS } from "../../../supabase/functions/_shared/sceneIcons.ts";
+import { getCommand, needsMedia, type VisualCommandSpec } from "../../../supabase/functions/_shared/visualCommands.ts";
 import { MOTION_PRESETS, MOTION_PRESET_LABELS } from "../../../supabase/functions/_shared/motionPresets.ts";
 import { BACKGROUND_KINDS, SCENE_ENGINE_VERSION } from "../../../supabase/functions/_shared/sceneMedia.ts";
 import { aiAssetFor, photoAssetFor, type AssetContext } from "../../../supabase/functions/_shared/sceneResolver.ts";
 import { isDomain } from "../../../supabase/functions/_shared/sceneCatalog.ts";
+import { IconSelect, RowList } from "./fields";
 
 const BACKGROUND_LABELS: Record<string, string> = {
   solid: "Sólido",
@@ -44,21 +51,22 @@ interface Props {
   onRequestMedia: () => void;
 }
 
-const NONE = "__none__";
-
-/** "Rótulo: detalhe" → item; bullet curto → só rótulo. */
-function itemFromBullet(b: string): VisualItem {
-  const [head, ...rest] = b.split(/:\s+|\s+[—–-]\s+/);
-  if (rest.length) return { label: head.trim().slice(0, 60), detail: rest.join(" — ").trim().slice(0, 160) };
-  const words = b.trim().split(/\s+/);
-  return words.length <= 5 ? { label: b.trim() } : { label: words.slice(0, 4).join(" "), detail: b.trim() };
+/** Campo esvaziado sai do item (o rótulo continua, vazio). */
+function tidy(item: VisualItem): VisualItem {
+  const next = Object.fromEntries(Object.entries(item).filter(([, v]) => v !== "" && v !== undefined && !(typeof v === "number" && !Number.isFinite(v)))) as unknown as VisualItem;
+  next.label ??= "";
+  return next;
 }
 
 export const VisualPanel = ({ slide, theme, brief, onContentChange, onLayoutChange, onRequestMedia }: Props) => {
   const c = slide.content ?? {};
   const visual: SceneVisual | undefined = c.visual;
   const spec = visual ? getCommand(visual.command) : undefined;
-  const compatible = useMemo(() => (visual ? compatibleCommands(visual) : []), [visual]);
+  const deck = !!readDesign(c);
+  const compatible = useMemo(
+    () => (visual ? compatibleCommands(visual).filter((s) => !deck || (DECK_DIAGRAMS as readonly string[]).includes(s.id)) : []),
+    [visual, deck],
+  );
   const check = visual && spec ? checkCommand(spec, visual) : null;
 
   const briefDomain = brief?.domain;
@@ -87,6 +95,7 @@ export const VisualPanel = ({ slide, theme, brief, onContentChange, onLayoutChan
     if (!visual) return;
     const s = getCommand(id);
     if (!s) return;
+    if (deck) return setVisual({ ...visual, command: id, render_mode: "native" }, { motion: { preset: s.motion } });
     const next: SceneVisual = { ...visual, command: id, render_mode: undefined };
     if (!s.layouts.includes(slide.layout_template as never)) onLayoutChange(s.layouts[0]);
     if (needsMedia(s) && !c.image_url) {
@@ -96,28 +105,7 @@ export const VisualPanel = ({ slide, theme, brief, onContentChange, onLayoutChan
     }
   };
 
-  const updateItems = (items: VisualItem[]) => visual && setVisual({ ...visual, items });
-  const updateItem = (i: number, patch: Partial<VisualItem>) => {
-    if (!visual) return;
-    const items = visual.items.map((it, k) => {
-      if (k !== i) return it;
-      const next: VisualItem = { ...it, ...patch };
-      for (const key of Object.keys(next) as (keyof VisualItem)[]) {
-        if (next[key] === "" || next[key] === undefined || (typeof next[key] === "number" && !Number.isFinite(next[key] as number))) delete next[key];
-      }
-      if (next.label === undefined) next.label = "";
-      return next;
-    });
-    updateItems(items);
-  };
-  const moveItem = (i: number, dir: -1 | 1) => {
-    if (!visual) return;
-    const j = i + dir;
-    if (j < 0 || j >= visual.items.length) return;
-    const items = [...visual.items];
-    [items[i], items[j]] = [items[j], items[i]];
-    updateItems(items);
-  };
+  const updateItems = (items: VisualItem[]) => visual && setVisual({ ...visual, items: items.map(tidy) });
 
   if (!visual || !spec) {
     const bullets: string[] = Array.isArray(c.bullets) ? c.bullets : [];
@@ -147,83 +135,67 @@ export const VisualPanel = ({ slide, theme, brief, onContentChange, onLayoutChan
     );
   }
 
-  const media = spec.renderMode !== "native";
+  const media = !deck && spec.renderMode !== "native";
   const graph = spec.itemShape === "graph";
   const rows = spec.id === "BEFORE_AFTER";
   const grouped = spec.id === "WORKFLOW" || spec.id === "FEATURE_COMPARISON" || graph;
   const status: string | undefined = c.asset?.status;
+  const nameOf = (s: VisualCommandSpec) => deck
+    ? DIAGRAM_LABELS[s.id as DeckDiagram] ?? s.id
+    : `${s.id.replace(/_/g, " ").toLowerCase()} · ${s.renderMode === "native" ? "nativo" : s.renderMode === "hybrid" ? "híbrido" : "imagem"}`;
 
   return (
     <div className="space-y-4">
       <div className="space-y-1.5">
-        <Label className="text-xs">Comando visual</Label>
+        <Label htmlFor="visual-command" className="text-xs">{deck ? "Diagrama" : "Comando visual"}</Label>
         <Select value={visual.command} onValueChange={changeCommand}>
-          <SelectTrigger><SelectValue /></SelectTrigger>
+          <SelectTrigger id="visual-command"><SelectValue /></SelectTrigger>
           <SelectContent>
             {[spec, ...compatible.filter((s) => s.id !== spec.id)].map((s) => (
-              <SelectItem key={s.id} value={s.id}>
-                {s.id.replace(/_/g, " ").toLowerCase()} · {s.renderMode === "native" ? "nativo" : s.renderMode === "hybrid" ? "híbrido" : "imagem"}
-              </SelectItem>
+              <SelectItem key={s.id} value={s.id}>{nameOf(s)}</SelectItem>
             ))}
           </SelectContent>
         </Select>
-        <p className="text-[11px] text-muted-foreground">{spec.contract}</p>
+        {!deck && <p className="text-[11px] text-muted-foreground">{spec.contract}</p>}
         {check && !check.ok && <p className="text-[11px] text-amber-500">Atenção: {check.reason}.</p>}
       </div>
 
       {(spec.requires?.subject || media || spec.component === "ConceptMap" || spec.component === "CycleDiagram") && (
         <div className="space-y-1.5">
-          <Label className="text-xs">Assunto (objeto, cena ou conceito central)</Label>
-          <Input value={visual.subject ?? ""} onChange={(e) => setVisual({ ...visual, subject: e.target.value || undefined })} />
+          <Label htmlFor="visual-subject" className="text-xs">Assunto (objeto, cena ou conceito central)</Label>
+          <Input id="visual-subject" value={visual.subject ?? ""} onChange={(e) => setVisual({ ...visual, subject: e.target.value || undefined })} />
         </div>
       )}
 
-      <div className="space-y-2">
-        <div className="flex items-center justify-between">
-          <Label className="text-xs">Itens ({visual.items.length}/{spec.maxItems})</Label>
-          <Button
-            size="sm" variant="ghost" className="h-7 px-2"
-            disabled={visual.items.length >= spec.maxItems + (graph ? spec.maxItems : 0)}
-            onClick={() => updateItems([...visual.items, { label: `Item ${visual.items.length + 1}` }])}
-          >
-            <Plus className="h-3.5 w-3.5" /> Item
-          </Button>
-        </div>
-        {visual.items.map((item, i) => (
-          <div key={i} className="rounded-lg border border-border p-2 space-y-1.5">
-            <div className="flex items-center gap-1">
-              <Input className="h-8 text-base" value={item.label} placeholder="Rótulo" onChange={(e) => updateItem(i, { label: e.target.value })} />
-              <Button size="icon" variant="ghost" className="h-7 w-7 shrink-0" onClick={() => moveItem(i, -1)} disabled={i === 0}><ArrowUp className="h-3 w-3" /></Button>
-              <Button size="icon" variant="ghost" className="h-7 w-7 shrink-0" onClick={() => moveItem(i, 1)} disabled={i === visual.items.length - 1}><ArrowDown className="h-3 w-3" /></Button>
-              <Button size="icon" variant="ghost" className="h-7 w-7 shrink-0 hover:text-destructive" onClick={() => updateItems(visual.items.filter((_, k) => k !== i))}><Trash2 className="h-3 w-3" /></Button>
-            </div>
-            <Textarea className="text-base md:text-xs min-h-[44px]" rows={2} value={item.detail ?? ""} placeholder="Detalhe" onChange={(e) => updateItem(i, { detail: e.target.value })} />
+      <RowList<VisualItem>
+        label="Itens" unit="item" items={visual.items} max={spec.maxItems} room={spec.maxItems + (graph ? spec.maxItems : 0)}
+        onChange={updateItems}
+        create={(n) => ({ label: `Item ${n}` })}
+        main={(item, set, name) => <Input className="h-8 text-base" aria-label={`Rótulo do ${name}`} value={item.label} placeholder="Rótulo" onChange={(e) => set({ label: e.target.value })} />}
+      >
+        {(item, set, name) => (
+          <>
+            <Textarea className="text-base md:text-xs min-h-[44px]" rows={2} aria-label={`Detalhe do ${name}`} value={item.detail ?? ""} placeholder="Detalhe" onChange={(e) => set({ detail: e.target.value })} />
             <div className="grid grid-cols-2 gap-1.5">
               <Input
-                className="h-8 text-base" type="number" placeholder="Valor"
+                className="h-8 text-base" type="number" placeholder="Valor" aria-label={`Valor do ${name}`}
                 value={item.value ?? ""}
-                onChange={(e) => updateItem(i, { value: e.target.value === "" ? undefined : Number(e.target.value) })}
+                onChange={(e) => set({ value: e.target.value === "" ? undefined : Number(e.target.value) })}
               />
-              <Select value={item.icon ?? NONE} onValueChange={(v) => updateItem(i, { icon: v === NONE ? undefined : (v as VisualItem["icon"]) })}>
-                <SelectTrigger className="h-8 text-xs"><SelectValue placeholder="Ícone" /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value={NONE}>Sem ícone</SelectItem>
-                  {SCENE_ICONS.map((ic) => <SelectItem key={ic} value={ic}>{ic}</SelectItem>)}
-                </SelectContent>
-              </Select>
+              <IconSelect label={`Ícone do ${name}`} value={item.icon} onChange={(icon) => set({ icon })} />
               {grouped && (
-                <Input className="h-8 text-base col-span-2" placeholder={graph ? "Camada (group)" : "Grupo / lado"} value={item.group ?? ""} onChange={(e) => updateItem(i, { group: e.target.value })} />
+                <Input className="h-8 text-base col-span-2" aria-label={`Grupo do ${name}`} placeholder={graph ? "Camada (group)" : "Grupo / lado"} value={item.group ?? ""} onChange={(e) => set({ group: e.target.value })} />
               )}
               {(graph || rows) && (
                 <>
-                  <Input className="h-8 text-base" placeholder={rows ? "Antes (from)" : "De (from)"} value={item.from ?? ""} onChange={(e) => updateItem(i, { from: e.target.value })} />
-                  <Input className="h-8 text-base" placeholder={rows ? "Depois (to)" : "Para (to)"} value={item.to ?? ""} onChange={(e) => updateItem(i, { to: e.target.value })} />
+                  <Input className="h-8 text-base" aria-label={`Início do ${name}`} placeholder={rows ? "Antes (from)" : "De (from)"} value={item.from ?? ""} onChange={(e) => set({ from: e.target.value })} />
+                  <Input className="h-8 text-base" aria-label={`Fim do ${name}`} placeholder={rows ? "Depois (to)" : "Para (to)"} value={item.to ?? ""} onChange={(e) => set({ to: e.target.value })} />
                 </>
               )}
             </div>
-          </div>
-        ))}
-      </div>
+          </>
+        )}
+      </RowList>
 
       {media && (
         <div className="space-y-1.5 rounded-lg border border-border p-2">
@@ -244,12 +216,12 @@ export const VisualPanel = ({ slide, theme, brief, onContentChange, onLayoutChan
         </div>
       )}
 
-      <div className="space-y-1.5">
+      {!deck && <div className="space-y-1.5">
         <Label className="text-xs">Nota do visual</Label>
         <Input value={visual.annotation ?? ""} onChange={(e) => setVisual({ ...visual, annotation: e.target.value || undefined })} placeholder="Fonte, legenda curta…" />
-      </div>
+      </div>}
 
-      <div className="grid grid-cols-2 gap-2">
+      {!deck && <div className="grid grid-cols-2 gap-2">
         <div className="space-y-1.5">
           <Label className="text-xs">Fundo</Label>
           <Select value={c.background?.kind ?? "solid"} onValueChange={(v) => onContentChange({ background: { kind: v, intensity: c.background?.intensity ?? 0.32 } })}>
@@ -268,20 +240,22 @@ export const VisualPanel = ({ slide, theme, brief, onContentChange, onLayoutChan
             </SelectContent>
           </Select>
         </div>
-      </div>
+      </div>}
 
       <Button
-        variant="ghost" size="sm" className="w-full text-destructive"
+        variant={deck ? "outline" : "ghost"} size="sm" className={`w-full ${deck ? "" : "text-destructive"}`}
         onClick={() => {
           onContentChange({
             visual: undefined,
-            asset: undefined,
-            bullets: visual.items.filter((it) => !(it.from && it.to)).map((it) => (it.detail ? `${it.label}: ${it.detail}` : it.label)),
+            ...(deck ? {} : { asset: undefined }),
+            bullets: deck
+              ? [...(c.bullets ?? []), ...visual.items.map(itemLine)]
+              : visual.items.filter((it) => !(it.from && it.to)).map((it) => (it.detail ? `${it.label}: ${it.detail}` : it.label)),
           });
           onLayoutChange("title-content");
         }}
       >
-        <Trash2 className="h-4 w-4" /> Remover bloco visual
+        {deck ? <><List className="h-4 w-4" /> Transformar em lista</> : <><Trash2 className="h-4 w-4" /> Remover bloco visual</>}
       </Button>
     </div>
   );

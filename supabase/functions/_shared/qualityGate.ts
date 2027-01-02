@@ -15,7 +15,7 @@
 //
 // Nada aqui apaga informação: texto que não cabe vai para as notas do orador.
 
-import { capacityFor, trimChars, trimToWords, wordCount, type TextDepth } from "./textMetrics.ts";
+import { capacityFor, splitHeadline, trimChars, trimToWords, wordCount, type TextCapacity, type TextDepth } from "./textMetrics.ts";
 
 // ────────────────────────────────────────────────────────────────
 // Contraste (WCAG)
@@ -94,7 +94,11 @@ export function fitTextToLayout<T extends FitInput>(
   hasVisual: boolean,
   depth: TextDepth = "balanced",
 ): FitResult<T> {
-  const cap = capacityFor(layout, hasVisual, input.items?.length ?? 0, depth);
+  return fitToCapacity(input, capacityFor(layout, hasVisual, input.items?.length ?? 0, depth));
+}
+
+/** O mesmo, com a capacidade já calculada. */
+export function fitToCapacity<T extends FitInput>(input: T, cap: TextCapacity, detailsLabel = "Detalhes adicionais"): FitResult<T> {
   const out: T = { ...input };
   // Prosa (subtítulo/corpo) e pontos (bullets e detalhes de itens) separados:
   // os pontos são curtos e sempre preservados; o teto vale só para a prosa.
@@ -103,7 +107,13 @@ export function fitTextToLayout<T extends FitInput>(
   let trims = 0;
 
   if (out.headline && out.headline.length > cap.headlineChars) {
-    out.headline = trimChars(out.headline, cap.headlineChars);
+    if (cap.totalWords === undefined) out.headline = trimChars(out.headline, cap.headlineChars);
+    else {
+      const { kept, rest } = splitHeadline(out.headline, cap.headlineChars);
+      out.headline = kept;
+      if (!out.subtitle && cap.subtitleWords) out.subtitle = rest;
+      else if (rest) overflow.push(rest);
+    }
     trims++;
   }
   if (out.subtitle && wordCount(out.subtitle) > cap.subtitleWords) {
@@ -112,8 +122,10 @@ export function fitTextToLayout<T extends FitInput>(
     if (t.overflow) overflow.push(t.overflow);
     trims++;
   }
-  if (out.body_text && wordCount(out.body_text) > cap.bodyWords) {
-    const t = trimToWords(out.body_text, cap.bodyWords);
+  const bulletBudget = (out.bullets ?? []).slice(0, cap.bullets).reduce((n, b) => n + Math.min(wordCount(b), cap.bulletWords), 0);
+  const bodyWords = cap.totalWords === undefined ? cap.bodyWords : Math.max(0, Math.min(cap.bodyWords, cap.totalWords - bulletBudget));
+  if (out.body_text && wordCount(out.body_text) > bodyWords) {
+    const t = trimToWords(out.body_text, bodyWords);
     out.body_text = t.kept || undefined;
     if (t.overflow) overflow.push(t.overflow);
     trims++;
@@ -151,7 +163,7 @@ export function fitTextToLayout<T extends FitInput>(
   }
   if (overflow.length || points.length) {
     const parts: string[] = [];
-    if (overflow.length) parts.push(`Detalhes adicionais: ${trimChars(overflow.join(" "), 1500)}`);
+    if (overflow.length) parts.push(`${detailsLabel}: ${trimChars(overflow.join(" "), 1500)}`);
     if (points.length) parts.push(points.map((p) => `• ${p}`).join("\n"));
     const extra = parts.join("\n");
     out.speaker_notes = out.speaker_notes ? `${out.speaker_notes}\n\n${extra}` : extra;

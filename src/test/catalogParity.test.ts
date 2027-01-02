@@ -25,7 +25,7 @@ import { BACKGROUND_KINDS, IMAGE_COVER_VARIANTS } from "../../supabase/functions
 import { COVER_VARIANTS, SLIDE_TYPES } from "../../supabase/functions/_shared/sceneResolver.ts";
 import { LEGACY_SLIDE_LAYOUTS, SCENE_ONLY_LAYOUTS, SLIDE_LAYOUTS } from "../../supabase/functions/_shared/slideComposition.ts";
 import { autoFontForContext, FONT_PAIRING_IDS } from "../../supabase/functions/_shared/typography.ts";
-import { EDIT_TOOL } from "../../supabase/functions/_shared/editDirector.ts";
+import { editTool } from "../../supabase/functions/_shared/editDirector.ts";
 import { THEMES as SHARED_THEMES } from "../../supabase/functions/_shared/themes.ts";
 import { buildToolV2, type ContentV2Request } from "../../supabase/functions/generate-presentation/contentV2.ts";
 import { FONTS, THEMES } from "../lib/slugify";
@@ -100,7 +100,7 @@ describe("comandos visuais — schema da IA (Deno) × renderer (Vite)", () => {
   });
 
   it("o chat-editor aceita os mesmos comandos, fundos e movimentos", () => {
-    const patch = (EDIT_TOOL[0].function.parameters.properties.edits as any).items.properties;
+    const patch = (editTool(false)[0].function.parameters.properties.edits as any).items.properties;
     expect(sorted(patch.visual.properties.command.enum)).toEqual(sorted(MVP_COMMAND_IDS));
     expect(sorted(patch.background.properties.kind.enum)).toEqual(sorted(BACKGROUND_KINDS));
     expect(sorted(patch.motion.properties.preset.enum)).toEqual(sorted(MOTION_PRESETS));

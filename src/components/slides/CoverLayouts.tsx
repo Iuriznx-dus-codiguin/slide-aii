@@ -52,7 +52,7 @@ const SplitHero = ({ headline, subtitle, imageUrl, theme, fontFamily, noAnimate,
       </motion.div>
       <div className="relative overflow-hidden">
         {imageUrl ? (
-          <motion.img src={imageUrl} alt="" layoutId={anchorLayoutId("hero-media", titleActive)} className="absolute inset-0 w-full h-full object-cover" variants={kenBurnsVariants} initial="initial" animate="animate" />
+          <motion.img src={imageUrl} alt="" layoutId={anchorLayoutId("hero-media", titleActive)} className="absolute inset-0 w-full h-full object-cover" variants={kenBurnsVariants} initial="initial" animate={noAnimate ? "initial" : "animate"} />
         ) : (
           <div className="absolute inset-0" style={{ background: `linear-gradient(135deg, ${theme.accent}, ${theme.accent2 || theme.accent})` }} />
         )}
@@ -104,7 +104,7 @@ const FullBleedImage = ({ headline, subtitle, imageUrl, theme, fontFamily, noAni
   return (
     <div className="relative w-full h-full overflow-hidden" style={{ background: theme.bg, color: theme.text, fontFamily }}>
       {imageUrl ? (
-        <motion.img src={imageUrl} alt="" layoutId={anchorLayoutId("hero-media", titleActive)} className="absolute inset-0 w-full h-full object-cover" variants={kenBurnsVariants} initial="initial" animate="animate" />
+        <motion.img src={imageUrl} alt="" layoutId={anchorLayoutId("hero-media", titleActive)} className="absolute inset-0 w-full h-full object-cover" variants={kenBurnsVariants} initial="initial" animate={noAnimate ? "initial" : "animate"} />
       ) : (
         <div className="absolute inset-0" style={{ background: `linear-gradient(135deg, ${theme.accent}, ${theme.bg})` }} />
       )}

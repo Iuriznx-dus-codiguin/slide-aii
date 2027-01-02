@@ -7,6 +7,9 @@
 // slide para que o painel nunca fique vazio.
 // ============================================================
 
+import { spokenPoints } from "../../supabase/functions/_shared/deckContent.ts";
+import type { DeckFields } from "../../supabase/functions/_shared/deckFields.ts";
+
 export interface PresenterLike {
   id: string;
   name: string;
@@ -17,7 +20,7 @@ export interface PresenterLike {
 
 interface SlideLike {
   speaker_notes?: string | null;
-  content?: {
+  content?: Pick<DeckFields, "cards" | "metrics"> & {
     headline?: string;
     subtitle?: string;
     body_text?: string;
@@ -39,7 +42,7 @@ export function buildFallbackSpeech(slide: SlideLike | undefined, index: number)
     parts.push(index === 0 ? `Vamos começar falando sobre ${c.headline}.` : `Agora, sobre ${c.headline}.`);
   }
   if (c.subtitle) parts.push(String(c.subtitle).trim());
-  const bullets = Array.isArray(c.bullets) ? c.bullets.slice(0, 3) : [];
+  const bullets = spokenPoints(c).slice(0, 3);
   if (bullets.length) parts.push(`Destaco três pontos: ${bullets.join("; ")}.`);
   if (c.stat_value) parts.push(`Repare no número ${c.stat_value}${c.stat_label ? ` — ${c.stat_label}` : ""}.`);
   if (c.quote_text) parts.push(`Como disse ${c.quote_author || "o autor"}: "${c.quote_text}".`);

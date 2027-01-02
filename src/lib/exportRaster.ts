@@ -33,6 +33,8 @@ import { FONTS, type ThemeColors } from "@/lib/slugify";
 import { slideFontsReady } from "@/lib/slideFonts";
 import type { CreativeBrief } from "@/lib/creativeBrief";
 import { throwIfAborted } from "@/lib/exportFiles";
+import { readDesign } from "../../supabase/functions/_shared/designModel.ts";
+import { imageUrlsOf } from "../../supabase/functions/_shared/sceneMedia.ts";
 
 export const SLIDE_W = 1920;
 export const SLIDE_H = 1080;
@@ -99,6 +101,10 @@ export interface TextBlock {
   /** Os mesmos trechos com quebra forçada onde o navegador quebrou cada linha. */
   lineRuns: TextRun[];
   lines: TextLine[];
+  /** Texto torto: as medidas acima são do texto reto, girado `deg` graus (sentido horário) em torno deste ponto. */
+  tilt?: { deg: number; x: number; y: number };
+  /** Posição do elemento no slide: a ordem de leitura. */
+  order?: number;
 }
 
 export interface CaptureOptions {
@@ -110,6 +116,8 @@ export interface CaptureOptions {
   collectText?: boolean;
   /** Pinta o slide SEM o texto (fica só no que foi medido). */
   hideText?: boolean;
+  /** Mexe no clone do slide antes da pintura (as formas que viram objetos no PowerPoint saem dele). */
+  prepare?: (root: HTMLElement) => void;
   render?: SceneRenderOptions;
 }
 
@@ -144,7 +152,7 @@ export function primaryFamily(stack: string): string {
   return first.replace(/^['"]|['"]$/g, "") || "Calibri";
 }
 
-function cssColorToHex(color: string): { hex: string; alpha: number } {
+export function cssColorToHex(color: string): { hex: string; alpha: number } {
   const m = color.match(/rgba?\(([^)]+)\)/i);
   if (!m) {
     const h = color.match(/^#([0-9a-f]{6})/i);
@@ -159,12 +167,7 @@ function cssColorToHex(color: string): { hex: string; alpha: number } {
 
 /** URLs de imagem do deck (para baixar e analisar uma vez, em paralelo). */
 function deckImageUrls(slides: RasterSlide[]): string[] {
-  const urls = new Set<string>();
-  for (const s of slides) {
-    const u = s?.content?.image_url;
-    if (typeof u === "string" && u.length > 0) urls.add(u);
-  }
-  return [...urls];
+  return [...new Set(slides.flatMap((s) => imageUrlsOf(s?.content)))];
 }
 
 function preloadImage(url: string): Promise<void> {
@@ -271,6 +274,8 @@ async function waitImages(root: HTMLElement, timeoutMs: number): Promise<void> {
         img.addEventListener("load", () => res(), { once: true });
         img.addEventListener("error", () => res(), { once: true });
       })))), timeoutMs);
+  // No clone a imagem ainda pode estar chegando: quem falhou fica anotado aqui.
+  for (const img of imgs) if (!img.naturalWidth) img.dataset.broken = "";
 }
 
 /** Resolve quando o DOM do slide fica `quietMs` sem mudar (estado assíncrono, medições). */
@@ -423,6 +428,24 @@ const applyTransform = (text: string, transform: string): string =>
     : transform === "capitalize" ? text.replace(/(^|\s)(\S)/g, (_m, a, b) => a + b.toLocaleUpperCase("pt-BR"))
     : text;
 
+/** Giro que os ancestrais dão ao elemento: graus no sentido horário e quem gira. */
+function tiltOf(el: HTMLElement, win: Window, root: HTMLElement): { deg: number; turned: HTMLElement[] } {
+  let deg = 0;
+  const turned: HTMLElement[] = [];
+  for (let cur: HTMLElement | null = el; cur && cur !== root; cur = cur.parentElement) {
+    const [, a, b] = /^matrix\(([^,]+),([^,]+)/.exec(win.getComputedStyle(cur).transform) ?? [];
+    const own = a ? (Math.atan2(Number(b), Number(a)) * 180) / Math.PI : 0;
+    if (Math.abs(own) > 0.2) { deg += own; turned.push(cur); }
+  }
+  return { deg, turned };
+}
+
+/** Centralizado pela caixa (número dentro do círculo), sem text-align. */
+function centredByBox(cs: CSSStyleDeclaration): boolean {
+  if (cs.display === "flex") return (cs.flexDirection.startsWith("column") ? cs.alignItems : cs.justifyContent) === "center";
+  return cs.display === "grid" && cs.justifyItems === "center";
+}
+
 /**
  * Mede os blocos de texto HTML do slide. Texto de SVG (eixos de gráfico,
  * rótulos de diagrama) fica no desenho: dezenas de caixinhas soltas só
@@ -456,14 +479,13 @@ export function extractTextBlocks(root: HTMLElement): TextBlock[] {
 
   type RunStyle = Omit<TextRun, "text" | "breakBefore">;
   const range = doc.createRange();
-  const blocks: TextBlock[] = [];
   const clipCache = new Map<Element, ClipBox>();
   const clipFor = (el: Element) => {
     let c = clipCache.get(el);
     if (!c) { c = clipBoxOf(el, win, root); clipCache.set(el, c); }
     return c;
   };
-  for (const [block, nodes] of groups) {
+  const measure = (block: HTMLElement, nodes: (Text | HTMLBRElement)[]): TextBlock | null => {
     const bcs = win.getComputedStyle(block);
     // Escala de transform nos ancestrais (getBoundingClientRect já vem
     // escalado; font-size não): corrige o tamanho que vai para o PowerPoint.
@@ -472,14 +494,18 @@ export function extractTextBlocks(root: HTMLElement): TextBlock[] {
     const scale = Number.isFinite(scaleRaw) && Math.abs(scaleRaw - 1) > 0.02 ? scaleRaw : 1;
     const runs: TextRun[] = [];
     const styles: RunStyle[] = [];
-    const words: { text: string; r: DOMRect; fontSize: number; style: number }[] = [];
+    // `glued`: nada separa a palavra da anterior ("90" e "%" em nós vizinhos).
+    const words: { text: string; r: DOMRect; fontSize: number; style: number; glued: boolean }[] = [];
     let pendingBreak = false;
     let pendingSpace = false;
+    let open = false;
     for (const node of nodes) {
-      if (node.nodeType === 1) { pendingBreak = runs.length > 0; pendingSpace = false; continue; }
+      if (node.nodeType === 1) { pendingBreak = runs.length > 0; pendingSpace = open = false; continue; }
       const textNode = node as Text;
       const raw = textNode.nodeValue ?? "";
-      if (!/\S/.test(raw)) { pendingSpace = runs.length > 0; continue; }
+      if (!/\S/.test(raw)) { pendingSpace = runs.length > 0; open = false; continue; }
+      const touches = open;
+      open = !/\s$/.test(raw);
       const el = textNode.parentElement!;
       const cs = win.getComputedStyle(el);
       if (cs.visibility === "hidden" || cs.display === "none") continue;
@@ -511,7 +537,7 @@ export function extractTextBlocks(root: HTMLElement): TextBlock[] {
         if (r.width <= 0 || r.height <= 0) continue;
         if (!insideClip(r, clip)) { clipped = true; continue; }
         visible.push(m[0]);
-        words.push({ text: applyTransform(m[0], cs.textTransform), r, fontSize: style.fontSize, style: styles.length });
+        words.push({ text: applyTransform(m[0], cs.textTransform), r, fontSize: style.fontSize, style: styles.length, glued: touches && m.index === 0 });
       }
       if (!visible.length) continue;
       styles.push(style);
@@ -523,7 +549,7 @@ export function extractTextBlocks(root: HTMLElement): TextBlock[] {
       pendingBreak = false;
       pendingSpace = false;
     }
-    if (!runs.length || !words.length) continue;
+    if (!runs.length || !words.length) return null;
     // Espaços nas pontas do bloco não fazem parte do texto.
     runs[0].text = runs[0].text.replace(/^\s+/, "");
     runs[runs.length - 1].text = runs[runs.length - 1].text.replace(/\s+$/, "");
@@ -538,6 +564,7 @@ export function extractTextBlocks(root: HTMLElement): TextBlock[] {
       cur.push(w);
     }
     if (cur.length) lineWords.push(cur);
+    const spaced = (lw: typeof words, i: number) => (i === 0 || (lw[i].glued && lw[i].r.left - lw[i - 1].r.right < lw[i].fontSize * 0.15) ? "" : " ") + lw[i].text;
     const lines: TextLine[] = lineWords.map((lw) => {
       lw.sort((a, b) => a.r.left - b.r.left);
       const left = Math.min(...lw.map((w) => w.r.left));
@@ -545,7 +572,7 @@ export function extractTextBlocks(root: HTMLElement): TextBlock[] {
       const top = Math.min(...lw.map((w) => w.r.top));
       const bottom = Math.max(...lw.map((w) => w.r.bottom));
       return {
-        text: lw.map((w) => w.text).join(" "),
+        text: lw.map((_w, i) => spaced(lw, i)).join(""),
         x: left - origin.left, y: top - origin.top, w: right - left, h: bottom - top,
         fontSize: Math.max(...lw.map((w) => w.fontSize)),
       };
@@ -557,9 +584,9 @@ export function extractTextBlocks(root: HTMLElement): TextBlock[] {
       lw.forEach((w, wi) => {
         const last = lineRuns[lineRuns.length - 1];
         if (wi > 0 && last && sameStyle(last, styles[w.style])) {
-          last.text += ` ${w.text}`;
+          last.text += spaced(lw, wi);
         } else {
-          lineRuns.push({ ...styles[w.style], text: wi > 0 ? ` ${w.text}` : w.text, breakBefore: li > 0 && wi === 0 ? true : undefined });
+          lineRuns.push({ ...styles[w.style], text: spaced(lw, wi), breakBefore: li > 0 && wi === 0 ? true : undefined });
         }
       });
     });
@@ -575,15 +602,44 @@ export function extractTextBlocks(root: HTMLElement): TextBlock[] {
     const boxLeft = Math.min(textLeft, br.left - origin.left + padL);
     const boxRight = Math.max(textRight, br.right - origin.left - padR);
     const ta = bcs.textAlign;
-    const align: TextBlock["align"] = ta === "center" ? "center" : ta === "right" || ta === "end" ? "right" : ta === "justify" ? "justify" : "left";
-    blocks.push({
+    const align: TextBlock["align"] = ta === "center" || (lines.length === 1 && centredByBox(bcs)) ? "center" : ta === "right" || ta === "end" ? "right" : ta === "justify" ? "justify" : "left";
+    return {
       x: boxLeft, y: top, w: Math.max(1, boxRight - boxLeft), h: Math.max(1, bottom - top),
       align,
       lineHeight: (parseFloat(bcs.lineHeight) || 0) * scale,
       runs: runs.filter((r) => r.text.length > 0),
       lineRuns,
       lines,
-    });
+    };
+  };
+
+  const centre = (el: HTMLElement) => {
+    const r = el.getBoundingClientRect();
+    return { x: r.left + r.width / 2 - origin.left, y: r.top + r.height / 2 - origin.top };
+  };
+  const blocks: TextBlock[] = [];
+  const all = Array.from(root.querySelectorAll("*"));
+  for (const [block, nodes] of groups) {
+    const { deg, turned } = tiltOf(block, win, root);
+    const order = all.indexOf(block);
+    if (!turned.length) {
+      const found = measure(block, nodes);
+      if (found) blocks.push({ ...found, order });
+      continue;
+    }
+    // Girado, cada palavra só informa o retângulo em volta dela: mede o texto
+    // reto e guarda o giro. O centro da caixa é o mesmo ponto antes e depois.
+    const seen = centre(block);
+    const before = turned.map((el) => el.getAttribute("style"));
+    turned.forEach((el) => el.style.setProperty("transform", "none", "important"));
+    const straight = centre(block);
+    const found = measure(block, nodes);
+    turned.forEach((el, i) => (before[i] === null ? el.removeAttribute("style") : el.setAttribute("style", before[i]!)));
+    if (!found) continue;
+    const dx = seen.x - straight.x;
+    const dy = seen.y - straight.y;
+    const move = <T extends { x: number; y: number }>(box: T): T => ({ ...box, x: box.x + dx, y: box.y + dy });
+    blocks.push({ ...move(found), lines: found.lines.map(move), tilt: { deg, ...seen }, order });
   }
   return blocks;
 }
@@ -591,6 +647,29 @@ export function extractTextBlocks(root: HTMLElement): TextBlock[] {
 function sameStyle(a: Omit<TextRun, "text">, b: Omit<TextRun, "text">): boolean {
   return a.color === b.color && a.alpha === b.alpha && a.bold === b.bold && a.italic === b.italic && a.underline === b.underline
     && a.strike === b.strike && a.fontSize === b.fontSize && a.fontFamily === b.fontFamily && a.letterSpacing === b.letterSpacing;
+}
+
+/** Estilos da caixa do desenho, que não dizem nada sobre o que está dentro dela. */
+const BOX_STYLE = /^(margin|inset|(top|right|bottom|left|transform|rotate|scale|translate|opacity)$)/;
+
+/**
+ * O html2canvas pinta cada SVG como imagem, com todo o estilo copiado para
+ * dentro: margem, giro e opacidade valiam para o elemento e de novo na cópia (o
+ * ícone com margem saía cortado; a figura girada, reta). Numa folha de estilos,
+ * a regra vale para o elemento e fica fora da cópia.
+ */
+export function styleDrawingsOnce(root: HTMLElement): void {
+  const doc = root.ownerDocument;
+  const rules: string[] = [];
+  for (const svg of root.querySelectorAll<SVGSVGElement>("svg")) {
+    const own = Array.from(svg.style).filter((name) => BOX_STYLE.test(name));
+    if (svg.ownerSVGElement || !own.length) continue;
+    const moved = own.map((name) => `${name}: ${svg.style.getPropertyValue(name)} !important;`);
+    own.forEach((name) => svg.style.removeProperty(name));
+    svg.dataset.drawing = `${rules.length}`;
+    rules.push(`svg[data-drawing="${rules.length}"] { ${moved.join(" ")} }`);
+  }
+  if (rules.length) doc.head.append(Object.assign(doc.createElement("style"), { textContent: rules.join("\n") }));
 }
 
 /** Esconde o texto HTML no clone (o PPTX o recoloca como caixa editável). */
@@ -761,6 +840,9 @@ export async function createSlideRasterizer(
             // senão a quebra de linha sai medida com a fonte reserva.
             void cloneDoc.body?.offsetHeight;
             await loadFonts([cloneDoc], specs, 4000);
+            opts.prepare?.(cloneEl);
+            // Nas apresentações antigas o arquivo segue como sempre foi.
+            if (readDesign(slide.content)) styleDrawingsOnce(cloneEl);
             replaceObjectFit(cloneEl);
             if (opts.collectText) text = extractTextBlocks(cloneEl);
             if (opts.hideText) hideHtmlText(cloneEl);

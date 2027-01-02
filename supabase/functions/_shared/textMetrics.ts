@@ -47,6 +47,8 @@ export interface TextCapacity {
   /** Palavras por `detail` de item do bloco visual. */
   itemDetailWords: number;
   itemLabelChars: number;
+  /** Teto de corpo + tópicos somados (slides com marca de modelo). */
+  totalWords?: number;
 }
 
 // Medido nas caixas reais dos layouts em 1920×1080 com a escala tipográfica
@@ -80,6 +82,80 @@ export function capacityFor(layout: string | undefined, hasVisual: boolean, item
     itemDetailWords: Math.max(6, Math.round(base.itemDetailWords * f * crowd)),
     itemLabelChars: base.itemLabelChars,
   };
+}
+
+// Slides com marca de modelo: o que cabe em cada arranjo de _shared/arrangement.ts
+// sem o texto descer do corpo mínimo. Medido com a bancada (scripts/deck-bench).
+type DeckBox = [headlineChars: number, subtitleWords: number, bodyWords: number, bullets: number, bulletWords: number, totalWords: number];
+const DECK_BOXES: Record<string, DeckBox> = {
+  cover: [96, 32, 40, 0, 0, 40],
+  section: [90, 26, 30, 0, 0, 30],
+  statement: [110, 28, 34, 0, 0, 34],
+  quote: [90, 0, 26, 0, 0, 26],
+  stat: [80, 20, 36, 3, 12, 48],
+  closing: [90, 26, 60, 4, 16, 78],
+  "full-image": [80, 22, 34, 3, 12, 40],
+  gallery: [80, 20, 30, 3, 10, 34],
+  "text/under": [96, 30, 150, 6, 26, 160],
+  "text/beside": [84, 26, 130, 6, 22, 130],
+  "text/center": [84, 26, 60, 3, 16, 66],
+  "text/photo": [84, 24, 84, 5, 17, 88],
+  "video/beside": [84, 24, 46, 3, 13, 50],
+  "video/under": [96, 26, 32, 3, 10, 36],
+  "cards/under": [96, 28, 34, 6, 24, 150],
+  "cards/beside": [84, 24, 36, 6, 24, 130],
+  "cards/photo": [80, 20, 0, 0, 0, 0],
+  "chart/beside": [84, 22, 40, 3, 14, 52],
+  "chart/under": [96, 24, 56, 3, 18, 60],
+  "chart/photo": [72, 14, 14, 0, 0, 14],
+  "metrics/under": [96, 26, 34, 3, 12, 40],
+  "metrics/photo": [80, 20, 0, 0, 0, 0],
+  "diagram/under": [96, 26, 32, 3, 10, 36],
+  "diagram/beside": [84, 24, 46, 3, 13, 50],
+  "diagram/photo": [80, 18, 0, 0, 0, 0],
+};
+/** Palavras por explicação conforme a quantidade de itens (índice = itens). */
+const DETAIL_WORDS = {
+  under: [30, 30, 30, 26, 20, 16, 13, 11, 11],
+  beside: [24, 24, 24, 20, 17, 14, 11, 10, 10],
+  photo: [14, 14, 14, 12, 10, 8, 7, 6, 6],
+} as const;
+
+export function deckCapacity(slide: { block: string; place: string; scene: string | null }, itemCount = 0, depth: TextDepth = "balanced"): TextCapacity {
+  const place = slide.place.startsWith("photo") ? "photo" : slide.place === "beside" ? "beside" : slide.place === "center" ? "center" : "under";
+  const block = slide.block === "metrics-lead" ? "metrics" : slide.block;
+  const box = DECK_BOXES[slide.scene ?? `${block}/${place}`] ?? DECK_BOXES[`diagram/${place}`] ?? DECK_BOXES["text/under"];
+  const [headlineChars, subtitleWords, bodyWords, bullets, bulletWords, totalWords] = box;
+  const f = { short: 0.8, balanced: 1, long: 1.12 }[depth] ?? 1;
+  const details = DETAIL_WORDS[place === "center" ? "under" : place];
+  return {
+    headlineChars, subtitleWords, bullets,
+    bodyWords: Math.round(bodyWords * f),
+    bulletWords: Math.round(bulletWords * f),
+    totalWords: Math.round(totalWords * f),
+    itemLabelChars: itemCount > 5 ? 34 : 44,
+    itemDetailWords: Math.round(details[Math.min(itemCount, details.length - 1)] * f),
+  };
+}
+
+/** Palavras que não podem encerrar um título cortado. */
+const DANGLING = /\s+(?:a|o|as|os|um|uma|de|da|do|das|dos|e|ou|em|na|no|nas|nos|que|com|por|para|sem|sob|sobre|entre|ao|à|the|of|and|or|in|on|to|for|with|el|la|los|las|y|del|en|con)$/i;
+
+/**
+ * Título longo demais: corta na pausa natural mais próxima do limite e devolve
+ * o resto, que vira linha de apoio. Sem reticências: o título continua lendo
+ * como uma frase inteira.
+ */
+export function splitHeadline(text: string, max: number): { kept: string; rest: string } {
+  const src = text.trim();
+  if (src.length <= max) return { kept: src, rest: "" };
+  // Dois-pontos, travessão e ponto separam ideias; a vírgula só serve sem eles.
+  const last = (pause: RegExp) => [...src.matchAll(pause)].map((m) => m.index!).filter((i) => i >= max * 0.35 && i <= max).pop();
+  const at = last(/\s[–—-]\s|[:;.!?]\s/g) ?? last(/,\s/g) ?? src.lastIndexOf(" ", max);
+  let kept = src.slice(0, at > 0 ? at + (/[!?]/.test(src[at]) ? 1 : 0) : max).trim();
+  while (DANGLING.test(kept)) kept = kept.replace(DANGLING, "");
+  const rest = src.slice(kept.length).replace(/^[\s:;,.–—-]+/, "").trim();
+  return { kept, rest: rest ? rest[0].toLocaleUpperCase() + rest.slice(1) : "" };
 }
 
 /**

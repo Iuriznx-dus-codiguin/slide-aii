@@ -22,13 +22,14 @@ import {
   applyEdits,
   buildEditContext,
   classifyEditIntent,
-  EDIT_SYSTEM_PROMPT,
-  EDIT_TOOL,
+  editSystemPrompt,
+  editTool,
   normalizeSceneEdits,
   summarizeDeck,
 } from "../_shared/editDirector.ts";
 import { textFallbackRoute, textRoute } from "../_shared/modelRegistry.ts";
 import { withDefaults, type CreativeBrief } from "../_shared/creativeDirector.ts";
+import { readDesign } from "../_shared/designModel.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -379,14 +380,15 @@ Devolva SOMENTE os patches dos slides realmente alterados (índices permitidos: 
     const model = route.model;
     const fallbackRoute = textFallbackRoute("editApply", { openaiKey: OPENAI_API_KEY, lovableKey: LOVABLE_API_KEY });
 
+    const marked = slides.some((s: unknown) => !!readDesign(s));
     const requestPayload = {
       model,
       messages: [
-        { role: "system", content: EDIT_SYSTEM_PROMPT },
+        { role: "system", content: editSystemPrompt(marked) },
         ...historyMessages,
         { role: "user", content: userPrompt },
       ],
-      tools: EDIT_TOOL,
+      tools: editTool(marked),
       tool_choice: { type: "function", function: { name: "apply_slide_edits" } },
       // Patches só dos campos que mudam: o teto acompanha o escopo, com folga
       // (é só limite; o fallback do gateway conta o raciocínio na saída).
@@ -434,7 +436,7 @@ Devolva SOMENTE os patches dos slides realmente alterados (índices permitidos: 
     }
 
     // ── Fase 3: patch aplicado no servidor sobre o deck original ──
-    const applied = applyEdits(slides, parsed.edits ?? [], targets);
+    const applied = applyEdits(slides, parsed.edits ?? [], targets, safeInstruction);
     const changed = applied.changed;
     const deleted = applied.deleted;
     // Mudança de cores também é alteração (antes contava como "nada mudou").

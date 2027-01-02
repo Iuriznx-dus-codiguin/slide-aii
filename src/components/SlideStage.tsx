@@ -17,11 +17,12 @@
 import { useEffect, useRef, useState } from "react";
 import { motion, AnimatePresence, LayoutGroup } from "framer-motion";
 import { SlideRenderer, type SlideData } from "@/components/SlideRenderer";
-import { ChoreographyProvider, useSlideChoreography, type ChoreographyName, type AnimationIntent } from "@/lib/slideChoreography";
-import { pickTransition, getTransitionConfig, REDUCED_MOTION_TRANSITION_CONFIG, type SlideTransition } from "@/lib/slideTransitions";
-import type { NarrativeAct } from "@/components/CinematicHUD";
+import { ChoreographyProvider, NEUTRAL_CHOREOGRAPHY, useSlideChoreography, type ChoreographyName, type AnimationIntent } from "@/lib/slideChoreography";
+import { DECK_DYNAMIC_TRANSITION_CONFIG, getTransitionConfig, REDUCED_MOTION_TRANSITION_CONFIG, transitionOf } from "@/lib/slideTransitions";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 import type { CreativeBrief } from "@/lib/creativeBrief";
+import { readDesign } from "../../supabase/functions/_shared/designModel.ts";
+import { Thread, ThreadProvider } from "@/components/deck/continuity";
 
 export interface SlideStageProps {
   /** Identificador estável do slide (id do banco, ou um id de rascunho local) — usado como key do AnimatePresence. Cai para `idx` se ausente. */
@@ -56,29 +57,34 @@ export const SlideStage = ({
   slideId, slide, themeId, fontId, dynamicTheme, idx, prevIdxRef, enableVideo = false, layoutGroupId, accent: accentProp, creativeBrief,
 }: SlideStageProps) => {
   const accent = accentProp ?? dynamicTheme?.accent ?? "#A855F7";
-  const transitionHint = slide?.content?.transition as SlideTransition | undefined;
   const choreoHint = slide?.content?.choreography as ChoreographyName | undefined;
   const animationIntent = slide?.content?.animation_intent as AnimationIntent | undefined;
-  const narrativeAct = slide?.content?.narrative_act as NarrativeAct | undefined;
+  // Slide com a marca do modelo de design; sem ela, tudo segue como antes.
+  const marked = !!readDesign(slide?.content);
 
   // Fase 3 (Motion Director): decide a transição a partir de narrative_act/
   // animation_intent (sempre presentes em conteúdo gerado por IA) e, quando
   // disponível, das restrições do Creative Brief. Ver src/lib/slideTransitions.tsx.
-  const slideTransition = pickTransition(idx, slide?.slide_type, transitionHint, {
-    narrativeAct,
-    animationIntent,
-    allowed: creativeBrief?.allowed_transitions as SlideTransition[] | undefined,
-    forbidden: creativeBrief?.forbidden_effects,
-  });
+  const slideTransition = transitionOf(slide, idx, creativeBrief);
   const prefersReducedMotion = usePrefersReducedMotion();
-  const cfg = prefersReducedMotion ? REDUCED_MOTION_TRANSITION_CONFIG : getTransitionConfig(slideTransition, accent);
-  const choreo = useSlideChoreography(idx, slide?.slide_type, choreoHint, animationIntent);
+  const cfg = prefersReducedMotion ? REDUCED_MOTION_TRANSITION_CONFIG
+    : marked && slideTransition === "dynamic" ? DECK_DYNAMIC_TRANSITION_CONFIG
+    : getTransitionConfig(slideTransition, accent);
+  const classicChoreo = useSlideChoreography(idx, slide?.slide_type, choreoHint, animationIntent);
   const dynamicMode = slideTransition === "dynamic" && !prefersReducedMotion;
+  const choreo = marked && dynamicMode ? NEUTRAL_CHOREOGRAPHY : classicChoreo;
 
   const direction: 1 | -1 = idx >= prevIdxRef.current ? 1 : -1;
   const Overlay = cfg.Overlay;
   useEffect(() => { prevIdxRef.current = idx; }, [idx, prevIdxRef]);
   const key = slideId ?? idx;
+
+  // Formas do slide na tela, ligadas às do que acabou de sair.
+  const thread = useRef<Thread | null>(null);
+  if (thread.current?.slide !== String(key)) {
+    const seen = thread.current;
+    thread.current = marked && dynamicMode ? new Thread(String(key), slide?.content, seen) : null;
+  }
   const overlayKey = `${key}-${slideTransition}`;
 
   // Overlay da transição só DURANTE a troca: antes ficava montado para sempre
@@ -103,7 +109,8 @@ export const SlideStage = ({
 
   return (
     <LayoutGroup id={`stage-${layoutGroupId}`}>
-      <AnimatePresence mode={cfg.mode ?? "sync"} initial={false}>
+      {/* Com marca, o primeiro slide também entra animado; antes a capa abria parada. */}
+      <AnimatePresence mode={cfg.mode ?? "sync"} initial={marked}>
         <motion.div
           key={key}
           initial={cfg.enter.initial}
@@ -126,6 +133,7 @@ export const SlideStage = ({
               style={{ background: `radial-gradient(circle at 50% 50%, ${accent}33 0%, transparent 65%)` }}
             />
           )}
+          <ThreadProvider value={thread.current}>
           <ChoreographyProvider value={choreo}>
             {slide && (
               <SlideRenderer
@@ -143,6 +151,7 @@ export const SlideStage = ({
               />
             )}
           </ChoreographyProvider>
+          </ThreadProvider>
         </motion.div>
       </AnimatePresence>
       {Overlay && overlayOn && !prefersReducedMotion && (

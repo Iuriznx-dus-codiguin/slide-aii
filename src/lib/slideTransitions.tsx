@@ -25,6 +25,7 @@ import {
   CINEMATIC_TRANSITIONS,
   type SlideTransitionName,
 } from "../../supabase/functions/_shared/transitionNames.ts";
+import { readDesign } from "../../supabase/functions/_shared/designModel.ts";
 
 // Os NOMES vêm do módulo compartilhado com as edge functions (Deno) — antes
 // esta união e a lista do Creative Director eram duas cópias mantidas à mão.
@@ -73,6 +74,12 @@ export interface MotionDirectorContext {
   allowed?: SlideTransition[];
   /** creative_brief.forbidden_effects (Creative Director Engine), quando disponível. */
   forbidden?: string[];
+  /**
+   * Proibido é proibido: quando o filtro esvazia as opções da narrativa, a
+   * escolha fica no que a direção criativa permite. Decks antigos (sem marca de
+   * modelo) seguem na regra anterior, que nesse caso voltava a sortear todas.
+   */
+  strict?: boolean;
 }
 
 // Mapeamento por posição no Círculo Narrativo — usado quando não há
@@ -114,6 +121,13 @@ function candidateTransitions(context: MotionDirectorContext | undefined, exclud
   if (pool.length === 0) pool = universe;
   if (context?.forbidden?.length) pool = pool.filter((t) => !context.forbidden!.includes(t));
   if (excludeDynamic) pool = pool.filter((t) => t !== "dynamic");
+  if (pool.length === 0 && context?.strict) {
+    const legal = (list: SlideTransition[]) =>
+      list.filter((t) => !(excludeDynamic && t === "dynamic") && !context.forbidden?.includes(t));
+    const allowed = legal(universe);
+    const rest = allowed.length ? allowed : legal(ALL_TRANSITIONS);
+    return rest.length ? rest : ["morph"];
+  }
   if (pool.length === 0) pool = excludeDynamic ? ALL_TRANSITIONS : (["dynamic", ...ALL_TRANSITIONS] as SlideTransition[]);
   return pool;
 }
@@ -158,6 +172,22 @@ export function pickTransition(
   return "dynamic";
 }
 
+/** A transição de um slide do deck: a mesma na tela e no PowerPoint exportado. */
+export function transitionOf(
+  slide: { slide_type?: string; content?: object | null } | undefined,
+  index: number,
+  brief?: { allowed_transitions?: string[]; forbidden_effects?: string[] } | null,
+): SlideTransition {
+  const content = (slide?.content ?? {}) as Record<string, unknown>;
+  return pickTransition(index, slide?.slide_type, content.transition as string | undefined, {
+    narrativeAct: content.narrative_act as NarrativeAct | undefined,
+    animationIntent: content.animation_intent as MotionAnimationIntent | undefined,
+    allowed: brief?.allowed_transitions as SlideTransition[] | undefined,
+    forbidden: brief?.forbidden_effects,
+    // Slide com a marca do modelo de design; sem ela, a regra de antes.
+    strict: !!readDesign(content),
+  });
+}
 
 /* ---------- helpers ---------- */
 const T = (duration: number, ease: readonly number[] = EASE_EDITORIAL): Transition => ({
@@ -607,6 +637,18 @@ export const REDUCED_MOTION_TRANSITION_CONFIG: TransitionConfig = {
   mode: "sync",
   enter: { initial: { opacity: 0 }, animate: { opacity: 1 }, transition: T(0.3) },
   exit: { exit: { opacity: 0 }, transition: T(0.25) },
+};
+
+/**
+ * Troca dinâmica dos slides com marca de modelo. O slide que sai continua opaco
+ * por baixo até o novo cobri-lo: com os dois apagando ao mesmo tempo, as formas
+ * que permanecem piscavam no meio do caminho.
+ */
+export const DECK_DYNAMIC_TRANSITION_CONFIG: TransitionConfig = {
+  duration: 0.75,
+  mode: "sync",
+  enter: { initial: { opacity: 0 }, animate: { opacity: 1 }, transition: T(0.4, EASE_SMOOTH) },
+  exit: { exit: { opacity: 0, transition: { duration: 0.1, delay: 0.75 } }, transition: T(0.1) },
 };
 
 /** Variants estáticas (não usadas diretamente, exportadas p/ futuro). */

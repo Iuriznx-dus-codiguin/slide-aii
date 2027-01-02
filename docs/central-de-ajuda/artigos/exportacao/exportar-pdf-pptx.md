@@ -8,7 +8,7 @@ O botão **Exportar** fica no editor, no visualizador e no painel (Minhas aprese
 
 | Formato | O que gera | Observações |
 | --- | --- | --- |
-| **PowerPoint (.pptx)** | Arquivo editável no PowerPoint, Keynote ou Google Slides | Animações avançadas viram estáticas; veja [PPTX diferente do editor](/ajuda/pptx-diferente-do-editor) |
+| **PowerPoint (.pptx)** | Arquivo editável no PowerPoint, Keynote ou Google Slides | Leva as transições entre slides e a entrada dos elementos; vídeos viram imagem. Veja [PPTX diferente do editor](/ajuda/pptx-diferente-do-editor) |
 | **PDF (alta fidelidade)** | Um slide por página, com a paleta e as fontes da apresentação | Ideal para enviar, imprimir e arquivar |
 | **Imagem (.png)** | Imagem do slide que está na tela | Funciona no visualizador: abra o slide desejado e exporte |
 

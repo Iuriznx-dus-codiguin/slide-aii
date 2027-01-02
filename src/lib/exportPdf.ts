@@ -10,7 +10,7 @@
 // selecionado e copiado. Cada slide vira também um marcador (sumário lateral).
 import { jsPDF } from "jspdf";
 import { captureEach, encodeLater, createSlideRasterizer, SLIDE_W, type RasterSlide, type TextBlock } from "@/lib/exportRaster";
-import { downloadBlob, exportFileName, throwIfAborted, toPdfText, type ExportProgress } from "@/lib/exportFiles";
+import { downloadBlob, exportFileName, throwIfAborted, tiltPoint, toPdfText, type ExportProgress } from "@/lib/exportFiles";
 import type { ThemeColors } from "@/lib/slugify";
 import type { CreativeBrief } from "@/lib/creativeBrief";
 
@@ -55,8 +55,10 @@ export function addInvisibleText(pdf: jsPDF, blocks: TextBlock[], pageScale: num
       if (natural <= 0) continue;
       const horizontalScale = Math.min(4, Math.max(0.25, (line.w * pageScale) / natural));
       // Linha da base aproximada: 80% da altura da caixa da linha.
-      const baseline = offsetY + (line.y + line.h * 0.8) * pageScale;
-      pdf.text(text, offsetX + line.x * pageScale, baseline, { renderingMode: "invisible", horizontalScale });
+      const [x, baseline] = tiltPoint(block.tilt, line.x, line.y + line.h * 0.8);
+      // O ângulo do jsPDF gira no sentido anti-horário.
+      const angle = block.tilt ? { angle: -block.tilt.deg } : {};
+      pdf.text(text, offsetX + x * pageScale, offsetY + baseline * pageScale, { renderingMode: "invisible", horizontalScale, ...angle });
     }
   }
 }
